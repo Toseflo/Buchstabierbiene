@@ -555,7 +555,20 @@ public final class BeeChatBar {
             pendingCheck.cancel(false);
         }
         this.lastText = updated;
-        this.currentIssues = List.of();
+        // Optimistically remove the fixed issue and shift remaining issue offsets so there is ZERO 1-frame flicker!
+        int delta = replacement.length() - (issue.end() - issue.start());
+        List<SpellEngine.Issue> remaining = new ArrayList<>();
+        for (SpellEngine.Issue other : this.currentIssues) {
+            if (other.start() == issue.start() && other.end() == issue.end()) continue;
+            if (other.start() >= issue.end()) {
+                remaining.add(new SpellEngine.Issue(
+                    other.start() + delta, other.end() + delta, other.typed(), other.joinedCompound(), other.suggestions()
+                ));
+            } else {
+                remaining.add(other);
+            }
+        }
+        this.currentIssues = remaining;
         Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
         pendingCheck = CHECK_EXECUTOR.schedule(() -> {
             List<SpellEngine.Issue> computed = BuchstabierbieneClient.engine().checkMessage(updated, playersSnapshot);
