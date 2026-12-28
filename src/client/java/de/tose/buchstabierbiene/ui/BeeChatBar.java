@@ -565,15 +565,19 @@ public final class BeeChatBar {
     }
 
     public void onMessageSent(String message) {
-        if (!ModConfig.get().enabled || message == null || message.startsWith("/")) return;
+        if (!ModConfig.get().enabled || message == null) return;
+        int bodyStart = TextTokenizer.extractChatBodyStart(message);
+        if (bodyStart < 0) return;
+        String chatBody = (bodyStart == 0) ? message : message.substring(bodyStart);
+
         Collection<String> online = ServerContextScanner.getOnlinePlayerNames();
         if (NicknameStore.rememberOnlineNames(online)) {
             BuchstabierbieneClient.engine().addPersistentNicknames(NicknameStore.getAll());
         }
-        for (String verified : BuchstabierbieneClient.engine().observeSentMessage(message, online)) {
+        for (String verified : BuchstabierbieneClient.engine().observeSentMessage(chatBody, online)) {
             NicknameStore.rememberVerifiedNickname(verified);
         }
-        List<String> mastered = BienenHeft.checkMasteredInSentMessage(message);
+        List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody);
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
             Minecraft mc = Minecraft.getInstance();

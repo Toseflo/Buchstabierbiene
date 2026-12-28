@@ -19,8 +19,8 @@ public final class BienenHeft {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path HEFT_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_heft.json");
 
-    private static final long SELF_TYPE_COOLDOWN_MS = 120_000L; // 2 minutes per word
-    private static final long MASTERY_COOLDOWN_MS = 180_000L;   // 3 minutes for genuine retention
+    private static final long SELF_TYPE_COOLDOWN_MS = 30_000L; // 30 seconds per word against spam farming
+    private static final long MASTERY_COOLDOWN_MS = 30_000L;   // 30 seconds for genuine retention in chat
     public static final int MASTERY_GOAL = 3;
 
     public static final class WordEntry {
@@ -107,6 +107,9 @@ public final class BienenHeft {
 
         boolean earnedBee = false;
         if (selfTyped && (now - entry.lastBeeMs >= SELF_TYPE_COOLDOWN_MS)) {
+            if (!entry.isMastered()) {
+                entry.timesMastered++;
+            }
             data.totalBienchen++;
             entry.lastBeeMs = now;
             earnedBee = true;
