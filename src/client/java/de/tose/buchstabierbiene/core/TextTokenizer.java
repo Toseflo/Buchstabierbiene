@@ -68,6 +68,10 @@ public final class TextTokenizer {
             int end = i;
             String word = input.substring(start, end);
 
+            // Skip inline slash-commands mentioned in chat (e.g. "/hsphere", "/plot", "/ai")
+            if (start > 0 && input.charAt(start - 1) == '/') {
+                continue;
+            }
             // Skip single letters, pure numbers, alphanumeric tokens (usernames/coords), non-Latin scripts
             if (word.length() < 2 || hasDigit || hasNonLatin) {
                 continue;

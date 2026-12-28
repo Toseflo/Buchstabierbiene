@@ -145,6 +145,7 @@ eww
 hinbauen
 shader
 shaders
+shadern
 inv
 msg
 tpen
@@ -154,6 +155,37 @@ judgen
 dev
 ip
 teammeeting
+map
+minimap
+ai
+mergen
+farmt
+hsphere
+dorfies
+ehm
+hm
+ohje
+vllt
+vlt
+bissl
+ca
+kay
+ner
+nem
+dus
+wär
+drinne
+kannste
+siehste
+wa
+nh
+tada
+mano
+kinders
+pöhse
+gm
+wd
+acc
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe

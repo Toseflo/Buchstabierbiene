@@ -856,6 +856,9 @@ public final class SpellEngine {
     /** German colloquial short prefixes ("raus-" -> "heraus-", "rum-" -> "herum-", etc.). */
     private static final String[] HER_PREFIXES = {"raus", "rein", "runter", "rauf", "rüber", "rum"};
 
+    /** 3-letter English words that are overwhelmingly German kid typos in German chat ("get"->geht, "bet"->Bett, etc.). */
+    private static final Set<String> EN_FALSE_FRIENDS_3 = Set.of("get", "bet", "sat", "sin", "nit");
+
     private boolean isCorrectInDictionaries(String original, String lower) {
         if (deHunspell != null) {
             if (deHunspell.spell(original) || deHunspell.spell(lower) || deHunspell.spell(capitalize(lower))) {
@@ -909,8 +912,10 @@ public final class SpellEngine {
                 }
             }
         }
-        // Only check English dictionary for words >= 4 chars (or English contractions with apostrophe like "let's", "it's", "I'm")
-        if (enableEnglish && enHunspell != null && (lower.length() >= 4 || lower.indexOf('\'') > 0 || lower.indexOf('’') > 0)) {
+        // Allow English dictionary words >= 3 chars (plus contractions like "I'm") while keeping German 3-letter false friends caught!
+        if (enableEnglish && enHunspell != null
+                && ((lower.length() >= 3 && !EN_FALSE_FRIENDS_3.contains(lower) && !isForceFlagged(lower) && phonetics.overrideSuggestions(lower).isEmpty())
+                    || lower.indexOf('\'') > 0 || lower.indexOf('’') > 0)) {
             String normEn = original.replace('’', '\'');
             String normEnLow = lower.replace('’', '\'');
             if (enHunspell.spell(normEn) || enHunspell.spell(normEnLow) || enHunspell.spell(capitalize(normEnLow))) {
