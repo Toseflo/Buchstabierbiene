@@ -3,8 +3,10 @@ package de.tose.buchstabierbiene;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import de.tose.buchstabierbiene.core.SpellEngine;
+import de.tose.buchstabierbiene.core.TextTokenizer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.resources.Resource;
@@ -39,6 +41,46 @@ public final class ServerContextScanner {
     private ServerContextScanner() {}
 
     /**
+     * Collects all online player usernames plus TabList /nick display tokens.
+     * Shared across BeeChatBar, BeeSignBar, and ChatComponentMixin.
+     */
+    public static Collection<String> getOnlinePlayerNames() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) return List.of();
+        List<String> names = new ArrayList<>();
+        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+            if (info.getProfile() != null && info.getProfile().name() != null) {
+                names.add(info.getProfile().name());
+            }
+            if (info.getTabListDisplayName() != null) {
+                String tabText = info.getTabListDisplayName().getString();
+                for (TextTokenizer.Token tok : TextTokenizer.tokenize(tabText)) {
+                    if (tok.text().length() >= 3) {
+                        names.add(tok.text());
+                    }
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Ultra-cheap reference check so disconnecting or switching servers immediately wipes RAM-only
+     * session state (even before the player opens the chat bar).
+     */
+    public static void ensureSessionCurrent() {
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return;
+        ClientPacketListener conn = Minecraft.getInstance().getConnection();
+        if (conn != lastConnection) {
+            engine.clearSessionState();
+            lastConnection = conn;
+            lastScanMs = 0L;
+            lastPackScanMs = 0L;
+        }
+    }
+
+    /**
      * Refreshes Tier-1 server vocabulary (throttled to once every 5 seconds, zero tick overhead).
      * Automatically resets RAM-only session state on disconnect or server switch.
      */
@@ -46,14 +88,9 @@ public final class ServerContextScanner {
         SpellEngine engine = BuchstabierbieneClient.engine();
         if (!engine.isReady()) return;
 
+        ensureSessionCurrent();
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener conn = mc.getConnection();
-        if (conn != lastConnection) {
-            engine.clearSessionState();
-            lastConnection = conn;
-            lastScanMs = 0L;
-            lastPackScanMs = 0L;
-        }
         if (conn == null || !ModConfig.get().learnServerWords) return;
 
         long now = System.currentTimeMillis();

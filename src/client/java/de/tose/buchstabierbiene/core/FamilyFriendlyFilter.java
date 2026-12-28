@@ -82,21 +82,23 @@ public final class FamilyFriendlyFilter {
      * Returns the first gentle warning found, or empty if the message is friendly.
      */
     public static Optional<Warning> check(String text) {
-        if (text == null || text.isBlank() || text.startsWith("/")) {
+        int startOffset = TextTokenizer.extractChatBodyStart(text);
+        if (startOffset < 0) {
             return Optional.empty();
         }
+        String body = (startOffset == 0) ? text : text.substring(startOffset);
 
         // 1. Check multi-word insulting phrases first (e.g. "halt die fresse", "du opfer")
-        Matcher pm = CONTEXT_PHRASES.matcher(text);
+        Matcher pm = CONTEXT_PHRASES.matcher(body);
         if (pm.find()) {
             return Optional.of(new Warning(
-                pm.start(), pm.end(), pm.group(),
+                startOffset + pm.start(), startOffset + pm.end(), pm.group(),
                 "Das klingt nicht so nett — sag es lieber freundlich!"
             ));
         }
 
         // 2. Check individual words with Unicode boundaries + gentle normalization (ß->ss, stretched chars)
-        Matcher wm = WORD_TOKEN.matcher(text);
+        Matcher wm = WORD_TOKEN.matcher(body);
         while (wm.find()) {
             String raw = wm.group();
             String norm = normalize(raw);
@@ -105,7 +107,7 @@ public final class FamilyFriendlyFilter {
             if (EXACT_WORDS.contains(norm) || EXACT_WORDS.contains(unstretched)
                 || PREFIX_STEMS.matcher(norm).matches() || PREFIX_STEMS.matcher(unstretched).matches()) {
                 return Optional.of(new Warning(
-                    wm.start(), wm.end(), raw,
+                    startOffset + wm.start(), startOffset + wm.end(), raw,
                     "Psst — sag es lieber freundlich!"
                 ));
             }

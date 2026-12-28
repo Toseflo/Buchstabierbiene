@@ -279,7 +279,15 @@ public final class WordDiff {
         if (t.equals("bewohner") || t.equals("wohnen") || t.equals("kohle") || t.equals("fahren")) {
             return hasTrueSilentH(ops, t) ? "mit leisem h!" : null;
         }
-        return KID_ESELSBRUECKEN.get(t);
+        if (t.equals("hund")) return subs.contains("t->d") ? "wie Hunde!" : null;
+        if (t.equals("hand")) return subs.contains("t->d") ? "wie Hände!" : null;
+        if (t.equals("kind")) return subs.contains("t->d") ? "wie Kinder!" : null;
+        if (t.equals("freund")) return subs.contains("t->d") ? "wie Freunde!" : null;
+        if (t.equals("fällt")) return (subs.contains("e->ä") || subs.contains("a->ä")) ? "wie fallen!" : null;
+        if (t.equals("hält")) return (subs.contains("e->ä") || subs.contains("a->ä")) ? "wie halten!" : null;
+        if (t.equals("unterwegs")) return subs.contains("k->g") ? "wie Weg!" : null;
+        if (t.equals("eingesperrt") || t.equals("gesperrt")) return (subs.contains("b->p") || findInsertedDouble(ops, t) == 'r') ? "wie sperren!" : null;
+        return null;
     }
 
     private static boolean hasInsertedPostVocalicR(List<EditOp> ops, String t) {

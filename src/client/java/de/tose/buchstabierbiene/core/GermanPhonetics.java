@@ -79,7 +79,6 @@ public final class GermanPhonetics {
         Map.entry("deke", List.of("Decke", "denke")),
         Map.entry("kutz", List.of("kurz")),
         Map.entry("sgte", List.of("sagte")),
-        Map.entry("wa", List.of("war", "was")),
         Map.entry("bisin", List.of("bisschen")),
         Map.entry("uterwks", List.of("unterwegs")),
         Map.entry("insoldi", List.of("Entschuldigung")),

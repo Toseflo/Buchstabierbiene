@@ -5,12 +5,11 @@ import de.tose.buchstabierbiene.ui.BienenHeftScreen;
 import de.tose.buchstabierbiene.ui.HoneyUi;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /**
  * Self-explanatory, warm honey-themed settings screen for Buchstabierbiene:
- * 1 full-width master card + 2x3 balanced option cards (7 total options, zero scrolling at 480x270).
+ * Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270).
  */
 public final class ModConfigScreen extends Screen {
     private final Screen parent;

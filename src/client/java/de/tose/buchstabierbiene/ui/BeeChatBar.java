@@ -19,7 +19,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -432,7 +431,7 @@ public final class BeeChatBar {
 
     public void onMessageSent(String message) {
         if (!ModConfig.get().enabled || message == null || message.startsWith("/")) return;
-        Collection<String> online = getOnlinePlayerNames();
+        Collection<String> online = ServerContextScanner.getOnlinePlayerNames();
         if (NicknameStore.rememberOnlineNames(online)) {
             BuchstabierbieneClient.engine().addPersistentNicknames(NicknameStore.getAll());
         }
@@ -490,7 +489,7 @@ public final class BeeChatBar {
             this.currentIssues = List.of();
             return;
         }
-        Collection<String> playersSnapshot = getOnlinePlayerNames();
+        Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
         // Run spellcheck asynchronously with a tiny 35ms debounce so typing stays 100% 0ms lag-free!
         pendingCheck = CHECK_EXECUTOR.schedule(() -> {
             List<SpellEngine.Issue> computed = engine.checkMessage(newText, playersSnapshot);
@@ -516,8 +515,18 @@ public final class BeeChatBar {
         showPraise("Gemerkt: \"" + replacement + "\"");
         playGentleChime(1.1f);
 
+        if (pendingCheck != null) {
+            pendingCheck.cancel(false);
+        }
         this.lastText = updated;
-        this.currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, getOnlinePlayerNames());
+        this.currentIssues = List.of();
+        Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
+        pendingCheck = CHECK_EXECUTOR.schedule(() -> {
+            List<SpellEngine.Issue> computed = BuchstabierbieneClient.engine().checkMessage(updated, playersSnapshot);
+            if (updated.equals(this.lastText)) {
+                this.currentIssues = computed;
+            }
+        }, 10, TimeUnit.MILLISECONDS);
     }
 
     private SpellEngine.Issue pickActiveIssue() {
@@ -592,27 +601,6 @@ public final class BeeChatBar {
         if (mc.getSoundManager() != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch, 0.15f));
         }
-    }
-
-    private static Collection<String> getOnlinePlayerNames() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getConnection() == null) return List.of();
-        List<String> names = new ArrayList<>();
-        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
-            if (info.getProfile() != null && info.getProfile().name() != null) {
-                names.add(info.getProfile().name());
-            }
-            // Also extract server /nick display names from TabList (zero typo risk!)
-            if (info.getTabListDisplayName() != null) {
-                String tabText = info.getTabListDisplayName().getString();
-                for (TextTokenizer.Token tok : TextTokenizer.tokenize(tabText)) {
-                    if (tok.text().length() >= 3) {
-                        names.add(tok.text());
-                    }
-                }
-            }
-        }
-        return names;
     }
 
     private int[] computeAvailableBounds(int startX, int barY, int barH, int screenWidth) {

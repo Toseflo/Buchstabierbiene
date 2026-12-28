@@ -3,6 +3,7 @@ package de.tose.buchstabierbiene.mixin;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.NicknameStore;
+import de.tose.buchstabierbiene.ServerContextScanner;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -12,8 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.List;
 
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentMixin {
@@ -28,9 +27,10 @@ public abstract class ChatComponentMixin {
         var engine = BuchstabierbieneClient.engine();
         if (!engine.isReady()) return;
 
+        ServerContextScanner.ensureSessionCurrent();
         String raw = message.getString();
         if (raw == null || raw.isBlank()) return;
-        for (String learned : engine.observeIncomingChat(raw, List.of())) {
+        for (String learned : engine.observeIncomingChat(raw, ServerContextScanner.getOnlinePlayerNames())) {
             NicknameStore.rememberVerifiedNickname(learned);
         }
     }

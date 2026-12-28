@@ -12,28 +12,39 @@ public final class TextTokenizer {
 
     private static final Pattern URL_PATTERN = Pattern.compile("https?://\\S+|www\\.\\S+", Pattern.CASE_INSENSITIVE);
     private static final Pattern LAUGH_PATTERN = Pattern.compile("^(?:[hjm]?[aeo]{1,2}){2,}h?$|^l+o+l+$|^x+d+$|^h+e+h+e+$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|msg|tell|w|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|l|staff|msg|tell|w|whisper|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
 
     private TextTokenizer() {}
 
-    public static List<Token> tokenize(String input) {
-        if (input == null || input.isBlank()) {
-            return List.of();
+    /**
+     * Returns the character index where the actual chat message body starts, or -1 if the input
+     * is a non-chat slash command (e.g. "/plot home").
+     * Supports /g, /l, /staff, /msg, /tell, /w, /whisper, /r, /reply, /me (skipping the recipient for private messages).
+     */
+    public static int extractChatBodyStart(String input) {
+        if (input == null || input.isBlank()) return -1;
+        if (!input.startsWith("/")) return 0;
+        var m = MESSAGE_CMD.matcher(input);
+        if (!m.find()) {
+            return -1; // Regular command like /plot home
         }
-        int scanStart = 0;
-        if (input.startsWith("/")) {
-            var m = MESSAGE_CMD.matcher(input);
-            if (!m.find()) {
-                return List.of(); // Regular command like /plot home
+        int scanStart = m.end();
+        String cmd = m.group().trim().toLowerCase(Locale.ROOT);
+        if (cmd.equals("/msg") || cmd.equals("/tell") || cmd.equals("/w") || cmd.equals("/whisper")) {
+            while (scanStart < input.length() && !Character.isWhitespace(input.charAt(scanStart))) {
+                scanStart++;
             }
-            scanStart = m.end();
-            // For /msg <player> <text> or /tell <player> <text>, skip recipient name too
-            String cmd = m.group().trim().toLowerCase(Locale.ROOT);
-            if (cmd.equals("/msg") || cmd.equals("/tell") || cmd.equals("/w")) {
-                while (scanStart < input.length() && !Character.isWhitespace(input.charAt(scanStart))) {
-                    scanStart++;
-                }
+            while (scanStart < input.length() && Character.isWhitespace(input.charAt(scanStart))) {
+                scanStart++;
             }
+        }
+        return scanStart < input.length() ? scanStart : -1;
+    }
+
+    public static List<Token> tokenize(String input) {
+        int scanStart = extractChatBodyStart(input);
+        if (scanStart < 0) {
+            return List.of();
         }
 
         // Mask URLs so their segments are not tokenized

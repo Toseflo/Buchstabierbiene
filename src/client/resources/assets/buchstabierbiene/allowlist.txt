@@ -497,9 +497,6 @@ spectator
 onehit
 chat
 ping
-lag
-lags
-laggt
 fps
 npc
 deko

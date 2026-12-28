@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
+import de.tose.buchstabierbiene.ServerContextScanner;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.WordDiff;
@@ -55,7 +56,7 @@ public final class BeeSignBar {
         if (!text.equals(lastText)) {
             lastText = text;
             currentWarning = FamilyFriendlyFilter.check(text);
-            currentIssues = engine.checkMessage(text, Set.of());
+            currentIssues = engine.checkMessage(text, ServerContextScanner.getOnlinePlayerNames());
         }
 
         chips.clear();

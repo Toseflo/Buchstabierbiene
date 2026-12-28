@@ -38,8 +38,8 @@ public final class BuchstabierbieneClient implements ClientModInitializer {
         Thread loader = new Thread(() -> {
             long t0 = System.currentTimeMillis();
             try {
-                ENGINE.load(rel -> BuchstabierbieneClient.class.getResourceAsStream("/assets/" + MOD_ID + "/" + rel));
                 ENGINE.addDomainTerms(collectMinecraftRegistryTerms());
+                ENGINE.load(rel -> BuchstabierbieneClient.class.getResourceAsStream("/assets/" + MOD_ID + "/" + rel));
                 LOGGER.info("Buchstabierbiene bereit in {} ms.", System.currentTimeMillis() - t0);
             } catch (Exception e) {
                 LOGGER.error("Fehler beim Laden der Buchstabierbiene-Wörterbücher", e);
