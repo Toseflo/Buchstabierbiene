@@ -692,6 +692,7 @@ public final class BeeChatBar {
         String visiblePrefixBase = text.substring(displayPos);
 
         for (SpellEngine.Issue issue : currentIssues) {
+            if (issue.suggestions().isEmpty()) continue;
             if (issue.end() <= displayPos) continue;
             int visStart = Math.max(0, issue.start() - displayPos);
             int visEnd = Math.min(visiblePrefixBase.length(), issue.end() - displayPos);
