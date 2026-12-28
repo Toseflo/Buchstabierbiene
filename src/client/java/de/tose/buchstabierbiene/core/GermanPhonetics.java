@@ -36,6 +36,7 @@ public final class GermanPhonetics {
         Map.entry("is", List.of("ist")),
         Map.entry("tuhen", List.of("tun")),
         Map.entry("ausversehen", List.of("aus Versehen")),
+        Map.entry("jedenfall", List.of("jeden Fall", "jedenfalls")),
         Map.entry("kanst", List.of("kannst")),
         Map.entry("gipt", List.of("gibt")),
         Map.entry("disen", List.of("diesen")),

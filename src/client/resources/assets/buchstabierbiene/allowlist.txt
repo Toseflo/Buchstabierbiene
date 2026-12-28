@@ -231,6 +231,10 @@ grindern
 grinder
 weirde
 aram
+unnormal
+evt
+uff
+naacht
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe

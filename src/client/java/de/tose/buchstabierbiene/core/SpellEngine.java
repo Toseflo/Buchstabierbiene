@@ -35,8 +35,8 @@ public final class SpellEngine {
 
     /** Extra colloquial / dialectal words accepted in RELAXED mode (still gently corrected in NORMAL & STRICT). */
     private static final Set<String> RELAXED_COLLOQUIAL = Set.of(
-        "is", "nich", "net", "ned", "dat", "bissel", "gehn", "drinne",
-        "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "ih", "wech", "ebend", "ma"
+        "is", "nich", "net", "ned", "dat", "wat", "bissel", "gehn", "drinne",
+        "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "iwi", "iwas", "ih", "wech", "ebend", "ma"
     );
 
     /** Colloquial allowlist words that STRICT (school standard German) mode intentionally flags. */
@@ -772,6 +772,13 @@ public final class SpellEngine {
             if (strictness != Strictness.STRICT && lower.length() >= 4 && lower.endsWith("s") && !isForceFlagged(lower)) {
                 String stem = lower.substring(0, lower.length() - 1);
                 if (stem.length() >= 3 && (deHunspell.spell(stem) || deHunspell.spell(stem + "e"))) {
+                    return true;
+                }
+            }
+            // 4b. Colloquial -ste verb+du contractions ("willste", "brauchste", "denkste", "kriegste") — RELAXED mode only!
+            if (strictness == Strictness.RELAXED && lower.length() >= 5 && lower.endsWith("ste")) {
+                String stem = lower.substring(0, lower.length() - 1); // e.g. "willste" -> "willst"
+                if (deHunspell.spell(stem)) {
                     return true;
                 }
             }
