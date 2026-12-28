@@ -167,18 +167,8 @@ public final class BeeChatBar {
 
         int availableW = Math.max(40, maxBarRight - cursorX);
 
-        // 3. Gentle family-friendly reminder (calm peach, never blocks sending)
-        if (cfg.familyFriendlyHint && currentWarning.isPresent()) {
-            String msg = currentWarning.get().message();
-            int ww = Math.min(availableW, font.width(msg) + 14);
-            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, ww, 20, WARN_BG, WARN_BORDER);
-            graphics.text(font, font.plainSubstrByWidth(msg, Math.max(10, ww - 14)), cursorX + 7, barY + 7, WARN_TEXT, false);
-            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
-            return;
-        }
-
-        // 3b. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) with 1-click "klein schreiben" helper!
-        if (cfg.familyFriendlyHint && isAccidentalCapsLock(text)) {
+        // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) with 1-click "klein schreiben" helper!
+        if (cfg.familyFriendlyHint && currentWarning.isEmpty() && isAccidentalCapsLock(text)) {
             String btnLabel = "klein schreiben";
             int bw = font.width(btnLabel) + 12;
             String msg = "Psst — Feststelltaste (Caps Lock) noch an?";
@@ -205,26 +195,33 @@ public final class BeeChatBar {
         // 4. Dynamic per-word vertical suggestion columns directly above each misspelled word!
         List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
 
-        // 5. Little green speech bubble right next to the bee (as if the bee is saying it!) whenever celebrating!
+        // 5. Speech bubble right next to the bee (as if the bee is saying it!):
+        // Friendly-language reminder takes priority over praise, while keeping spelling columns visible on the left!
         int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
-        if (celebrating) {
+        boolean hasFriendlyWarn = cfg.familyFriendlyHint && currentWarning.isPresent();
+        if (hasFriendlyWarn || celebrating) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int freeSpace = bubbleRight - colsRightEdge - 8;
-            if (freeSpace >= 55) {
-                int maxTextW = Math.max(20, freeSpace - 14);
-                String fitPraise = font.plainSubstrByWidth(praiseText, maxTextW);
-                int pw = font.width(fitPraise) + 14;
-                int px = bubbleRight - pw;
-                int py = barY + 1;
-                HoneyUi.drawRoundedBox(graphics, px, py, pw, 20, PRAISE_BG, PRAISE_BORDER);
-                graphics.text(font, fitPraise, px + 7, py + 6, 0xFFBBF7D0, false);
-                // Little speech-bubble tail pointing right (▸) toward the bee!
-                if (beeW > 0) {
+            String bubbleMsg = hasFriendlyWarn ? currentWarning.get().message() : praiseText;
+            int bBg = hasFriendlyWarn ? WARN_BG : PRAISE_BG;
+            int bBorder = hasFriendlyWarn ? WARN_BORDER : PRAISE_BORDER;
+            int bText = hasFriendlyWarn ? WARN_TEXT : 0xFFBBF7D0;
+
+            // Always show friendly warning (even if space is tight, place above columns if needed); praise only if free space fits
+            if (freeSpace >= 55 || hasFriendlyWarn) {
+                int maxTextW = Math.max(40, (freeSpace >= 55 ? freeSpace : availableW) - 14);
+                String fitMsg = font.plainSubstrByWidth(bubbleMsg, maxTextW);
+                int pw = font.width(fitMsg) + 14;
+                int px = Math.max(cursorX, bubbleRight - pw);
+                int py = (freeSpace >= 55) ? (barY + 1) : Math.max(4, barY - 22);
+                HoneyUi.drawRoundedBox(graphics, px, py, pw, 20, bBg, bBorder);
+                graphics.text(font, fitMsg, px + 7, py + 6, bText, false);
+                if (beeW > 0 && freeSpace >= 55) {
                     int tailX = px + pw;
                     int tailY = py + 8;
-                    graphics.fill(tailX, tailY, tailX + 1, tailY + 5, PRAISE_BORDER);
-                    graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, PRAISE_BORDER);
-                    graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, PRAISE_BORDER);
+                    graphics.fill(tailX, tailY, tailX + 1, tailY + 5, bBorder);
+                    graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, bBorder);
+                    graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, bBorder);
                 }
             }
         }
@@ -695,6 +692,27 @@ public final class BeeChatBar {
         if (displayPos < 0 || displayPos > text.length()) return;
         String visiblePrefixBase = text.substring(displayPos);
         long now = System.currentTimeMillis();
+
+        // Clearly highlight any unfriendly word directly inside the chat input (soft coral highlight + bold wavy underline)
+        if (ModConfig.get().familyFriendlyHint && currentWarning.isPresent()) {
+            FamilyFriendlyFilter.Warning warn = currentWarning.get();
+            if (warn.end() > displayPos) {
+                int visStart = Math.max(0, warn.start() - displayPos);
+                int visEnd = Math.min(visiblePrefixBase.length(), warn.end() - displayPos);
+                if (visEnd > visStart) {
+                    int wx1 = textX + font.width(visiblePrefixBase.substring(0, visStart));
+                    int wx2 = Math.min(maxRight, textX + font.width(visiblePrefixBase.substring(0, visEnd)));
+                    if (wx2 > wx1) {
+                        graphics.fill(wx1 - 1, textY - 1, wx2 + 1, textY + 10, 0x44FB7185);
+                        int uy = textY + 9;
+                        for (int x = wx1; x < wx2; x++) {
+                            int dy = ((x / 2) % 2 == 0) ? 0 : 1;
+                            graphics.fill(x, uy + dy, x + 1, uy + dy + 2, 0xFFFB7185);
+                        }
+                    }
+                }
+            }
+        }
 
         for (SpellEngine.Issue issue : currentIssues) {
             if (issue.suggestions().isEmpty()) continue;

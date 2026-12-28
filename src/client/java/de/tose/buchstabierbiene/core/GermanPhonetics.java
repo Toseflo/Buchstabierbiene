@@ -302,6 +302,10 @@ public final class GermanPhonetics {
         String s = word.toLowerCase(Locale.GERMAN);
         // Unify German "-ig" / "-ich" endings (e.g. heslig/hässlich, fertich/fertig, richtich/richtig)
         s = s.replaceAll("ig(?=$|e$|en$|er$|es$|em$|st$|t$)", "iX");
+        // Unify German vocalized "-er" ending with "-a" (e.g. hunga/Hunger, wassa/Wasser, imma/immer, bessa/besser)
+        if (s.length() >= 4 && s.endsWith("er")) {
+            s = s.substring(0, s.length() - 2) + "a";
+        }
         s = s.replace("sch", "X")
              .replace("ch", "X")
              .replace("sh", "X")
@@ -483,6 +487,7 @@ public final class GermanPhonetics {
         if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
         if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
         if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
+        if (p1 == 'e' && p2 == 'r' && single == 'a') return 0.30;
         if ((p1 == 'k' || p1 == 'g') && p2 == 's' && single == 'x') return 0.30;
         if (isVowel(p1) && p2 == 'r' && single == p1) return 0.45;
         return 10.0;
