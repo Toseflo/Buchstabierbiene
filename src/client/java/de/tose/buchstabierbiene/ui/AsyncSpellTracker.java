@@ -14,8 +14,10 @@ import java.util.concurrent.*;
  * suppression stay 100% consistent with 0 ms render-thread lag.
  */
 public final class AsyncSpellTracker {
-    public static final long TYPING_PAUSE_MS = 1_000L;
+    public static final long MIN_TYPING_PAUSE_MS = 550L;
+    public static final long MAX_TYPING_PAUSE_MS = 1_000L;
     private static final long DEBOUNCE_MS = 35L;
+    private static volatile double avgKeystrokeMs = 450.0;
 
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "Buchstabierbiene-SpellCheck");
@@ -41,9 +43,13 @@ public final class AsyncSpellTracker {
         return currentWarning;
     }
 
+    public static long currentTypingPauseMs() {
+        return Math.max(MIN_TYPING_PAUSE_MS, Math.min(MAX_TYPING_PAUSE_MS, Math.round(avgKeystrokeMs * 1.5)));
+    }
+
     /**
      * Returns the friendly-language warning only once the word is finished (space/punctuation)
-     * or after the 1.5s typing pause, so harmless words never trigger a premature flash mid-word.
+     * or after the adaptive typing pause, so harmless words never trigger a premature flash mid-word.
      */
     public Optional<FamilyFriendlyFilter.Warning> visibleWarning(String text, int cursorPos, long now) {
         Optional<FamilyFriendlyFilter.Warning> opt = currentWarning;
@@ -51,7 +57,7 @@ public final class AsyncSpellTracker {
         FamilyFriendlyFilter.Warning w = opt.get();
         if (w.end() > text.length()) return Optional.empty();
         if (w.end() < text.length() && Character.isLetter(text.charAt(w.end()))) return Optional.empty();
-        if (now - lastEditMs < TYPING_PAUSE_MS && cursorPos >= w.start() && cursorPos <= w.end()) {
+        if (now - lastEditMs < currentTypingPauseMs() && cursorPos >= w.start() && cursorPos <= w.end()) {
             return Optional.empty();
         }
         return opt;
@@ -63,8 +69,15 @@ public final class AsyncSpellTracker {
      */
     public void onTextChanged(String newText, SpellEngine engine, boolean resetPause) {
         String text = (newText == null) ? "" : newText;
+        long now = System.currentTimeMillis();
+        if (!resetPause && lastEditMs > 0L && Math.abs(text.length() - lastText.length()) == 1) {
+            long dt = now - lastEditMs;
+            if (dt >= 40L && dt <= 1_500L) {
+                avgKeystrokeMs = avgKeystrokeMs * 0.8 + dt * 0.2;
+            }
+        }
         this.lastText = text;
-        this.lastEditMs = resetPause ? 0L : System.currentTimeMillis();
+        this.lastEditMs = resetPause ? 0L : now;
         this.currentWarning = ModConfig.get().familyFriendlyHint
             ? FamilyFriendlyFilter.check(text)
             : Optional.empty();
@@ -112,7 +125,7 @@ public final class AsyncSpellTracker {
         if (issue.end() > text.length()) return true;
         if (issue.end() < text.length() && Character.isLetter(text.charAt(issue.end()))) return true;
         if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return true;
-        if (now - lastEditMs >= TYPING_PAUSE_MS) return false;
+        if (now - lastEditMs >= currentTypingPauseMs()) return false;
         return cursorPos >= issue.start() && cursorPos <= issue.end();
     }
 }
