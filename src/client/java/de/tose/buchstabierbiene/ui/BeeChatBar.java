@@ -612,7 +612,9 @@ public final class BeeChatBar {
 
     private void onTextChanged(String newText, SpellEngine engine) {
         String prevText = tracker.lastText();
-        if (lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
+        // Only record self-typed corrections into the Bienen-Heft when in "Selbst abtippen" mode
+        // (in normal mode, fixing a quick typo yourself stays quiet and doesn't clutter the Heft!)
+        if (ModConfig.get().selfTypeMode && lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
             Set<String> newTokens = extractLowerTokens(newText);
             Set<String> oldTokens = extractLowerTokens(prevText);
             String typedLow = lastActiveIssue.typed().toLowerCase(Locale.GERMAN);
