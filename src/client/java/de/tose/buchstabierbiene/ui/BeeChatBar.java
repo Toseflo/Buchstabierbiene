@@ -89,6 +89,7 @@ public final class BeeChatBar {
 
     private int beeX, beeY, beeW, beeH;
     private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
+    private boolean showCapsHelp = false;
     private final List<ChipRect> chips = new ArrayList<>();
     private final Set<String> assistedWordsInCurrentMessage = new HashSet<>();
 
@@ -158,11 +159,11 @@ public final class BeeChatBar {
         int availableW = Math.max(40, maxBarRight - cursorX);
 
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right,
-        // explaining in plain kid language where Caps Lock is ("Taste links neben A") + 1-click "klein machen" button!
+        // with an inline "Wie aus?" info button that shows a mini visual [⇩][A] keycap card!
         if (cfg.familyFriendlyHint && tracker.currentWarning().isEmpty() && isAccidentalCapsLock(text)) {
-            String btnLabel = "klein machen";
+            String btnLabel = showCapsHelp ? "Okay" : "Wie aus?";
             int bw = font.width(btnLabel) + 12;
-            String msg = "Alles GROSS! Taste links neben dem A drücken!";
+            String msg = "Alles GROSS — Feststelltaste noch an?";
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int maxMsgW = Math.max(60, (bubbleRight - cursorX) - bw - 18);
             String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
@@ -187,12 +188,34 @@ public final class BeeChatBar {
             boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
                 && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH;
             HoneyUi.drawRoundedBox(graphics, capsBtnX, capsBtnY, capsBtnW, capsBtnH,
-                capsHover ? CHIP_HOVER : CHIP_TOP_BG, capsHover ? TEXT_CHANGED : BAR_BORDER);
+                (capsHover || showCapsHelp) ? CHIP_HOVER : CHIP_TOP_BG,
+                (capsHover || showCapsHelp) ? TEXT_CHANGED : BAR_BORDER);
             graphics.text(font, btnLabel, capsBtnX + 6, capsBtnY + 6, TEXT_CHANGED, false);
+
+            if (showCapsHelp) {
+                String line1 = "Drücke 1× die Taste links neben „A“!";
+                String line2 = "Dann schreibst du wieder normal klein.";
+                int keycapsW = 46; // [⇩] [A]
+                int cardW = Math.min(screenWidth - 12, Math.max(font.width(line1) + keycapsW + 18, font.width(line2) + 16));
+                int cardH = 34;
+                int cardX = Math.max(6, Math.min(bubbleRight - cardW, screenWidth - cardW - 6));
+                int cardY = Math.max(4, py - cardH - 4);
+                HoneyUi.drawRoundedBox(graphics, cardX, cardY, cardW, cardH, BAR_BG, BAR_BORDER);
+
+                // Mini visual keyboard keys: glowing [⇩] (Caps Lock) right next to [A]
+                HoneyUi.drawRoundedBox(graphics, cardX + 6, cardY + 5, 22, 13, CHIP_HOVER, TEXT_CHANGED);
+                graphics.text(font, "⇩", cardX + 14, cardY + 8, TEXT_CHANGED, false);
+                HoneyUi.drawRoundedBox(graphics, cardX + 30, cardY + 5, 16, 13, CHIP_BG, 0xFF78716C);
+                graphics.text(font, "A", cardX + 35, cardY + 8, TEXT_NORMAL, false);
+
+                graphics.text(font, font.plainSubstrByWidth(line1, cardW - keycapsW - 12), cardX + keycapsW + 6, cardY + 8, TEXT_CHANGED, false);
+                graphics.text(font, font.plainSubstrByWidth(line2, cardW - 14), cardX + 7, cardY + 21, WARN_TEXT, false);
+            }
 
             if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
             return;
         }
+        showCapsHelp = false;
 
         // 4. Dynamic per-word vertical suggestion columns directly above each misspelled word!
         List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
@@ -513,7 +536,7 @@ public final class BeeChatBar {
         if (button == InputConstants.MOUSE_BUTTON_LEFT && capsBtnW > 0
             && mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
             && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH) {
-            fixCapsLockInInput();
+            showCapsHelp = !showCapsHelp;
             return true;
         }
 
@@ -769,24 +792,6 @@ public final class BeeChatBar {
             }
         }
         return letters >= 8 && upper * 100 >= letters * 75;
-    }
-
-    private void fixCapsLockInInput() {
-        String text = input.getValue();
-        int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || start >= text.length()) return;
-        String prefix = text.substring(0, start);
-        String body = text.substring(start).toLowerCase(Locale.GERMAN);
-        if (!body.isEmpty() && Character.isLetter(body.charAt(0))) {
-            body = Character.toUpperCase(body.charAt(0)) + body.substring(1);
-        }
-        String fixed = prefix + body;
-        input.setValue(fixed);
-        input.setCursorPosition(fixed.length());
-        input.setHighlightPos(fixed.length());
-        capsBtnW = 0;
-        playGentleChime(1.15f);
-        onTextChanged(fixed, BuchstabierbieneClient.engine());
     }
 
     private void showPraise(String text) {
