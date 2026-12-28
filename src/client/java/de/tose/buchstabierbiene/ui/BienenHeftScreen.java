@@ -186,7 +186,7 @@ public final class BienenHeftScreen extends Screen {
             ));
             this.addRenderableWidget(new PaperButton(
                 pageX + pageW - 114, footerY, 104, 20,
-                CommonComponents.GUI_DONE, true,
+                Component.literal("Fertig"), true,
                 this::onClose
             ));
         } else {
@@ -198,7 +198,7 @@ public final class BienenHeftScreen extends Screen {
             ));
             this.addRenderableWidget(new PaperButton(
                 pageX + pageW - 114, footerY, 104, 20,
-                CommonComponents.GUI_DONE, true,
+                Component.literal("Fertig"), true,
                 this::onClose
             ));
         }
@@ -508,31 +508,34 @@ public final class BienenHeftScreen extends Screen {
             }
 
             int cellsTotalW = 3 * 9 + 2 * 3;
-            int cellStartX = rightEdge - cellsTotalW;
+            String actLbl = showMastered ? "Kann ich!" : "Üben ›";
+            int aw = this.font.width(actLbl);
+            int badgePadX = 6;
+            int gapLblCells = 6;
+            int badgeW = badgePadX + aw + gapLblCells + cellsTotalW + badgePadX;
+            int badgeX = rightEdge - badgeW;
+            int badgeY = y + 5;
+            int badgeH = 18;
+            int badgeBg = showMastered ? 0xFFEAF4EC : (rowHover ? 0xFFFEF3C7 : 0xFFFAF1DC);
+            int badgeBorder = showMastered ? 0xFFA7D7B2 : (rowHover ? 0xFFD97706 : 0xFFE2CCA2);
+            HoneyUi.drawRoundedBox(g, badgeX, badgeY, badgeW, badgeH, badgeBg, badgeBorder);
+
+            int lblColor = showMastered ? TIP_GREEN : (rowHover ? 0xFF92400E : 0xFF7C5A32);
+            g.text(this.font, actLbl, badgeX + badgePadX, badgeY + 5, lblColor, false);
+
+            int cellStartX = badgeX + badgePadX + aw + gapLblCells;
             int filledCount = Math.min(3, e.timesMastered);
             for (int c = 0; c < 3; c++) {
-                drawHoneycombCell(g, cellStartX + c * 12, y + 9, c < filledCount);
+                drawHoneycombCell(g, cellStartX + c * 12, badgeY + 4, c < filledCount);
             }
-            if (mouseX >= cellStartX - 2 && mouseX <= cellStartX + cellsTotalW + 2 && mouseY >= y + 6 && mouseY <= y + 22) {
+            if (mouseX >= cellStartX - 2 && mouseX <= cellStartX + cellsTotalW + 2 && mouseY >= badgeY && mouseY <= badgeY + badgeH) {
                 int remaining = Math.max(0, BienenHeft.MASTERY_GOAL - filledCount);
                 combTooltip = remaining == 0
                     ? "Alle 3 Honigwaben voll — super!"
                     : filledCount + " von 3 Honigwaben voll — noch " + remaining + "× richtig schreiben!";
             }
 
-            int tipMaxRight = cellStartX - 8;
-            if (showMastered) {
-                String doneLbl = "Kann ich!";
-                int dw = this.font.width(doneLbl);
-                g.text(this.font, doneLbl, cellStartX - dw - 6, y + 11, TIP_GREEN, false);
-                tipMaxRight = cellStartX - dw - 12;
-            } else {
-                // Always show subtle "Üben ›" so kids immediately see that every word row is clickable!
-                String actLbl = "Üben ›";
-                int aw = this.font.width(actLbl);
-                g.text(this.font, actLbl, cellStartX - aw - 8, y + 10, rowHover ? 0xFF92400E : 0xFFA08C72, false);
-                tipMaxRight = cellStartX - aw - 14;
-            }
+            int tipMaxRight = badgeX - 6;
 
             if (e.tip != null && !e.tip.isEmpty()) {
                 int tipX = marginX + 12;
@@ -606,6 +609,9 @@ public final class BienenHeftScreen extends Screen {
     }
 
     private static String getBeeRank(int bees) {
+        if (bees >= 250) return "Goldene Biene";
+        if (bees >= 160) return "Schreib-Champion";
+        if (bees >= 100) return "Waben-Meister";
         if (bees >= 60) return "Super-Biene";
         if (bees >= 30) return "Honig-Profi";
         if (bees >= 15) return "Wort-Bienchen";
