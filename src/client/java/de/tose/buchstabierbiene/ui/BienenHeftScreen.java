@@ -73,6 +73,9 @@ public final class BienenHeftScreen extends Screen {
 
     private int bookX, bookY, bookW, bookH;
     private int pageX, pageY, pageW, pageH, marginX;
+    private int scrollTrackX, scrollTrackY, scrollTrackH, scrollThumbY, scrollThumbH, lastMaxScroll;
+    private boolean draggingScrollbar = false;
+    private double scrollDragOffsetY = 0.0;
 
     private BookmarkTabButton practiceTab;
     private BookmarkTabButton masteredTab;
@@ -747,13 +750,20 @@ public final class BienenHeftScreen extends Screen {
         }
 
         if (maxScroll > 0) {
-            int trackX = pageX + pageW - 9;
-            int trackY = listY + 2;
-            int trackH = listH - 4;
-            g.fill(trackX, trackY, trackX + 4, trackY + trackH, PAGE_STACK);
-            int thumbH = Math.max(16, (int) ((double) visibleRows / entries.size() * trackH));
-            int thumbY = trackY + (int) ((double) scrollOffset / maxScroll * (trackH - thumbH));
-            g.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, 0xFFD97706);
+            scrollTrackX = pageX + pageW - 10;
+            scrollTrackY = listY + 2;
+            scrollTrackH = listH - 4;
+            lastMaxScroll = maxScroll;
+            scrollThumbH = Math.max(18, (int) ((double) visibleRows / entries.size() * scrollTrackH));
+            scrollThumbY = scrollTrackY + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - scrollThumbH));
+            boolean barHover = draggingScrollbar || (mouseX >= scrollTrackX - 3 && mouseX <= scrollTrackX + 9
+                && mouseY >= scrollTrackY && mouseY <= scrollTrackY + scrollTrackH);
+            g.fill(scrollTrackX, scrollTrackY, scrollTrackX + 6, scrollTrackY + scrollTrackH, PAGE_STACK);
+            g.fill(scrollTrackX, scrollThumbY, scrollTrackX + 6, scrollThumbY + scrollThumbH,
+                barHover ? 0xFFF59E0B : 0xFFD97706);
+        } else {
+            lastMaxScroll = 0;
+            draggingScrollbar = false;
         }
 
         if (combTooltip != null) {
@@ -850,6 +860,19 @@ public final class BienenHeftScreen extends Screen {
             return true;
         }
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null && !showHelp && !showRanks) {
+            // Grab or click anywhere on the scrollbar track
+            if (lastMaxScroll > 0
+                && event.x() >= scrollTrackX - 3 && event.x() <= scrollTrackX + 9
+                && event.y() >= scrollTrackY && event.y() <= scrollTrackY + scrollTrackH) {
+                draggingScrollbar = true;
+                if (event.y() >= scrollThumbY && event.y() <= scrollThumbY + scrollThumbH) {
+                    scrollDragOffsetY = event.y() - scrollThumbY;
+                } else {
+                    scrollDragOffsetY = scrollThumbH / 2.0;
+                    updateScrollFromMouseY(event.y());
+                }
+                return true;
+            }
             for (HitRect d : dismissRects) {
                 if (d.contains(event.x(), event.y())) {
                     if (showMastered) {
@@ -877,6 +900,32 @@ public final class BienenHeftScreen extends Screen {
             pendingDeleteWord = null;
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private void updateScrollFromMouseY(double mouseY) {
+        if (lastMaxScroll <= 0) return;
+        int travel = Math.max(1, scrollTrackH - scrollThumbH);
+        double rel = (mouseY - scrollDragOffsetY - scrollTrackY) / travel;
+        int next = (int) Math.round(rel * lastMaxScroll);
+        scrollOffset = Math.max(0, Math.min(lastMaxScroll, next));
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (draggingScrollbar && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            updateScrollFromMouseY(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingScrollbar && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(event);
     }
 
     @Override
