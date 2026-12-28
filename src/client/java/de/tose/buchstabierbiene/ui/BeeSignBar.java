@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
-import de.tose.buchstabierbiene.ServerContextScanner;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.WordDiff;
@@ -15,13 +14,15 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.*;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /**
- * Unobtrusive honey suggestion strip shown inside Minecraft's sign editor
- * (AbstractSignEditScreen) right between the sign preview and the Done button.
+ * Unobtrusive honey suggestion strip + wavy sign underlines inside Minecraft's sign editor
+ * (AbstractSignEditScreen). Checks all 4 sign lines asynchronously via AsyncSpellTracker,
+ * underlines misspelled words directly on the sign, and lets the child fix any line with 1 click!
  */
 public final class BeeSignBar {
+    private static final int LINE_COUNT = 4;
     private static final int BAR_BG = 0xF51F1B14;
     private static final int BAR_BORDER = 0xFFF59E0B;
     private static final int CHIP_BG = 0xFA2E271C;
@@ -33,67 +34,160 @@ public final class BeeSignBar {
     private static final int WARN_BG = 0xF52B2118;
     private static final int WARN_BORDER = 0xFFFDBA74;
     private static final int WARN_TEXT = 0xFFFED7AA;
+    private static final int UNDERLINE_ACTIVE = 0xFFFDE047;
+    private static final int UNDERLINE_OTHER = 0xCCF59E0B;
 
-    private record ChipRect(int x, int y, int w, int h, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
+    private record ChipRect(int x, int y, int w, int h, int lineIndex, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
         boolean contains(double mx, double my) {
             return mx >= x && mx <= x + w && my >= y && my <= y + h;
         }
     }
 
-    private final AsyncSpellTracker tracker = new AsyncSpellTracker();
-    private int lastLineIndex = -1;
+    private final AsyncSpellTracker[] trackers = new AsyncSpellTracker[LINE_COUNT];
     private final List<ChipRect> chips = new ArrayList<>();
 
-    public void render(GuiGraphicsExtractor g, int screenWidth, int screenHeight, int lineIndex, String currentLine, int mouseX, int mouseY) {
+    public BeeSignBar() {
+        for (int i = 0; i < LINE_COUNT; i++) {
+            trackers[i] = new AsyncSpellTracker();
+        }
+    }
+
+    private void syncLines(String[] messages, int activeLine, SpellEngine engine) {
+        if (messages == null) return;
+        int n = Math.min(LINE_COUNT, messages.length);
+        for (int i = 0; i < n; i++) {
+            String text = messages[i] == null ? "" : messages[i];
+            if (!text.equals(trackers[i].lastText())) {
+                trackers[i].onTextChanged(text, engine, i != activeLine);
+            }
+        }
+    }
+
+    /**
+     * Draws wavy yellow (spelling) and coral (unfriendly) underlines directly beneath
+     * misspelled words on all 4 lines of the sign inside extractSignText's local pose!
+     */
+    public void renderUnderlines(GuiGraphicsExtractor g, Font font, int activeLine, String[] messages, int lineHeight) {
         ModConfig cfg = ModConfig.get();
-        if (!cfg.enabled || !cfg.enableSigns) return;
+        if (!cfg.enabled || !cfg.enableSigns || !cfg.showUnderline || messages == null) return;
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return;
+
+        syncLines(messages, activeLine, engine);
+        long now = System.currentTimeMillis();
+        int halfH = LINE_COUNT * lineHeight / 2;
+        int n = Math.min(LINE_COUNT, messages.length);
+
+        for (int i = 0; i < n; i++) {
+            String text = messages[i] == null ? "" : messages[i];
+            if (text.isEmpty()) continue;
+
+            int lineX = -font.width(text) / 2;
+            int uy = i * lineHeight - halfH + 9;
+            int cursor = (i == activeLine) ? text.length() : -1;
+
+            // Coral highlight + wavy underline on unfriendly words
+            Optional<FamilyFriendlyFilter.Warning> warn = cfg.familyFriendlyHint
+                ? trackers[i].visibleWarning(text, cursor, now)
+                : Optional.empty();
+            if (warn.isPresent()) {
+                FamilyFriendlyFilter.Warning w = warn.get();
+                int x1 = lineX + font.width(text.substring(0, Math.min(w.start(), text.length())));
+                int x2 = lineX + font.width(text.substring(0, Math.min(w.end(), text.length())));
+                if (x2 > x1) {
+                    for (int x = x1; x < x2; x++) {
+                        int dy = ((x / 2) % 2 == 0) ? 0 : 1;
+                        g.fill(x, uy + dy, x + 1, uy + dy + 1, 0xFFFB7185);
+                    }
+                }
+            }
+
+            // Friendly yellow wavy underline on words with confident spelling suggestions
+            for (SpellEngine.Issue issue : trackers[i].currentIssues()) {
+                if (issue.suggestions().isEmpty()) continue;
+                if (i == activeLine && trackers[i].isActivelyTyping(issue, text, cursor, now)) continue;
+                if (issue.end() > text.length()) continue;
+                int x1 = lineX + font.width(text.substring(0, issue.start()));
+                int x2 = lineX + font.width(text.substring(0, issue.end()));
+                if (x2 <= x1) continue;
+                int color = (i == activeLine) ? UNDERLINE_ACTIVE : UNDERLINE_OTHER;
+                for (int x = x1; x < x2; x++) {
+                    int dy = ((x / 2) % 2 == 0) ? 0 : 1;
+                    g.fill(x, uy + dy, x + 1, uy + dy + 1, color);
+                }
+            }
+        }
+    }
+
+    public void render(GuiGraphicsExtractor g, int screenWidth, int screenHeight, int activeLine, String[] messages, int mouseX, int mouseY) {
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled || !cfg.enableSigns || messages == null) return;
 
         SpellEngine engine = BuchstabierbieneClient.engine();
         if (!engine.isReady()) return;
 
-        String text = currentLine == null ? "" : currentLine;
-        long now = System.currentTimeMillis();
-        boolean switchedLine = (lineIndex != lastLineIndex);
-        if (switchedLine || !text.equals(tracker.lastText())) {
-            lastLineIndex = lineIndex;
-            tracker.onTextChanged(text, engine, switchedLine);
-        }
+        syncLines(messages, activeLine, engine);
 
         chips.clear();
         Font font = Minecraft.getInstance().font;
         int barY = Math.min(screenHeight - 54, screenHeight / 4 + 114);
+        long now = System.currentTimeMillis();
+        int n = Math.min(LINE_COUNT, messages.length);
 
-        Optional<FamilyFriendlyFilter.Warning> warning = cfg.familyFriendlyHint
-            ? tracker.visibleWarning(text, text.length(), now)
-            : Optional.empty();
-        if (warning.isPresent()) {
-            String msg = warning.get().message();
-            int bw = font.width(msg) + 34;
-            int bx = (screenWidth - bw) / 2;
-            HoneyUi.drawRoundedBox(g, bx, barY, bw, 22, WARN_BG, WARN_BORDER);
-            BeeSprite.drawBee(g, bx + 5, barY + 6, 1, false);
-            g.text(font, msg, bx + 24, barY + 7, WARN_TEXT, false);
-            return;
+        // Build check order: active line first, then all other lines 0..3
+        int[] order = new int[n];
+        int k = 0;
+        if (activeLine >= 0 && activeLine < n) order[k++] = activeLine;
+        for (int i = 0; i < n; i++) {
+            if (i != activeLine) order[k++] = i;
         }
 
-        // Find the last finished issue on the active sign line using the shared AsyncSpellTracker timing
-        List<SpellEngine.Issue> issues = tracker.currentIssues();
+        // 1. Check friendly-language warnings across all lines (active line first)
+        if (cfg.familyFriendlyHint) {
+            for (int idx : order) {
+                String text = messages[idx] == null ? "" : messages[idx];
+                int cursor = (idx == activeLine) ? text.length() : -1;
+                Optional<FamilyFriendlyFilter.Warning> warning = trackers[idx].visibleWarning(text, cursor, now);
+                if (warning.isPresent()) {
+                    String prefix = (idx != activeLine) ? ("Z" + (idx + 1) + ": ") : "";
+                    String msg = prefix + warning.get().message();
+                    int bw = font.width(msg) + 34;
+                    int bx = Math.max(4, (screenWidth - bw) / 2);
+                    HoneyUi.drawRoundedBox(g, bx, barY, bw, 22, WARN_BG, WARN_BORDER);
+                    BeeSprite.drawBee(g, bx + 5, barY + 6, 1, false);
+                    g.text(font, msg, bx + 24, barY + 7, WARN_TEXT, false);
+                    return;
+                }
+            }
+        }
+
+        // 2. Find the best spelling issue (active line first; if clean, fall back to other lines!)
+        int targetLine = -1;
         SpellEngine.Issue active = null;
-        for (int i = issues.size() - 1; i >= 0; i--) {
-            SpellEngine.Issue cand = issues.get(i);
-            if (cand.suggestions().isEmpty()) continue;
-            if (tracker.isActivelyTyping(cand, text, text.length(), now)) continue;
-            active = cand;
-            break;
+        for (int idx : order) {
+            String text = messages[idx] == null ? "" : messages[idx];
+            int cursor = (idx == activeLine) ? text.length() : -1;
+            List<SpellEngine.Issue> issues = trackers[idx].currentIssues();
+            for (int i = issues.size() - 1; i >= 0; i--) {
+                SpellEngine.Issue cand = issues.get(i);
+                if (cand.suggestions().isEmpty()) continue;
+                if (idx == activeLine && trackers[idx].isActivelyTyping(cand, text, cursor, now)) continue;
+                if (cand.end() > text.length() || !text.regionMatches(cand.start(), cand.typed(), 0, cand.typed().length())) continue;
+                active = cand;
+                targetLine = idx;
+                break;
+            }
+            if (active != null) break;
         }
-        if (active == null) return;
+        if (active == null || targetLine < 0) return;
 
         List<SpellEngine.Suggestion> sugs = active.suggestions();
-        String srcWord = active.typed();
+        String linePrefix = (targetLine != activeLine) ? ("Z" + (targetLine + 1) + ": ") : "";
+        String srcWord = linePrefix + active.typed();
         String arrow = " → ";
         int srcW = font.width(srcWord);
         int arrowW = font.width(arrow);
-        int totalW = 24 + srcW + arrowW + 2; // bee + "typed → "
+        int totalW = 24 + srcW + arrowW + 2;
         int[] chipWidths = new int[sugs.size()];
         for (int i = 0; i < sugs.size(); i++) {
             chipWidths[i] = font.width(sugs.get(i).word()) + 12;
@@ -123,29 +217,32 @@ public final class BeeSignBar {
                 g.text(font, seg.text(), tx, cy + 4, seg.changed() ? TEXT_CHANGED : TEXT_NORMAL, false);
                 tx += font.width(seg.text());
             }
-            chips.add(new ChipRect(cx, cy, cw, ch, active, sug));
+            chips.add(new ChipRect(cx, cy, cw, ch, targetLine, active, sug));
             cx += cw + 4;
         }
     }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button, String currentLine, Consumer<String> lineSetter) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button, String[] messages, BiConsumer<Integer, String> lineSetter) {
         ModConfig cfg = ModConfig.get();
         if (!cfg.enabled || !cfg.enableSigns || cfg.selfTypeMode || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
-        if (currentLine == null) return false;
+        if (messages == null) return false;
 
         for (ChipRect chip : chips) {
             if (chip.contains(mouseX, mouseY)) {
+                int idx = chip.lineIndex;
+                if (idx < 0 || idx >= messages.length) return false;
+                String currentLine = messages[idx] == null ? "" : messages[idx];
                 int start = Math.max(0, Math.min(chip.issue.start(), currentLine.length()));
                 int end = Math.max(start, Math.min(chip.issue.end(), currentLine.length()));
                 String updated = currentLine.substring(0, start) + chip.suggestion.word() + currentLine.substring(end);
-                lineSetter.accept(updated);
+                lineSetter.accept(idx, updated);
                 BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), chip.suggestion.tip(), false);
                 if (cfg.playSounds && Minecraft.getInstance().getSoundManager() != null) {
                     Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
                     );
                 }
-                tracker.updateImmediately(updated, BuchstabierbieneClient.engine());
+                trackers[idx].updateImmediately(updated, BuchstabierbieneClient.engine());
                 return true;
             }
         }
