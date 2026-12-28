@@ -85,8 +85,10 @@ public final class TextTokenizer {
     }
 
     /**
-     * Generates candidate unstretched forms for chat words like "sooooo" -> ["so", "soo"],
-     * "Hiiiiiiii" -> ["Hi", "Hii"], "HILFEEEE" -> ["HILFE"].
+     * Generates candidate unstretched forms for chat emphasis words like "sooooo" -> ["so", "soo"],
+     * "Hiiiiiiii" -> ["Hi", "Hii"], "helloo" -> ["hello"], "bittee" -> ["bitte"], "neiin" -> ["nein"].
+     * Keeps double consonants intact in a third candidate while leaving mid-word "aa"/"ee"/"oo" untouched
+     * so real German spelling errors ("Schaaf", "geehn", "immmer") are still caught!
      */
     public static List<String> unstretchCandidates(String word) {
         if (!hasLongRun(word)) {
@@ -94,25 +96,35 @@ public final class TextTokenizer {
         }
         StringBuilder one = new StringBuilder();
         StringBuilder two = new StringBuilder();
+        StringBuilder smart = new StringBuilder();
         int i = 0;
-        while (i < word.length()) {
+        int len = word.length();
+        while (i < len) {
             char c = word.charAt(i);
+            char low = Character.toLowerCase(c);
             int run = 1;
-            while (i + run < word.length() && Character.toLowerCase(word.charAt(i + run)) == Character.toLowerCase(c)) {
+            while (i + run < len && Character.toLowerCase(word.charAt(i + run)) == low) {
                 run++;
             }
+            boolean atEnd = (i + run == len);
             one.append(c);
             two.append(c);
             if (run >= 2) {
                 two.append(word.charAt(i + 1));
             }
+            smart.append(c);
+            if (run >= 2 && !isStretchedRun(low, run, atEnd)) {
+                smart.append(word.charAt(i + 1));
+            }
             i += run;
         }
-        List<String> out = new ArrayList<>(2);
+        List<String> out = new ArrayList<>(3);
+        String sSmart = smart.toString();
         String s1 = one.toString();
         String s2 = two.toString();
-        if (!s1.equalsIgnoreCase(word)) out.add(s1);
-        if (!s2.equalsIgnoreCase(word) && !s2.equalsIgnoreCase(s1)) out.add(s2);
+        if (!sSmart.equalsIgnoreCase(word)) out.add(sSmart);
+        if (!s1.equalsIgnoreCase(word) && !out.contains(s1)) out.add(s1);
+        if (!s2.equalsIgnoreCase(word) && !out.contains(s2)) out.add(s2);
         return out;
     }
 
@@ -142,18 +154,31 @@ public final class TextTokenizer {
         return allowed;
     }
 
+    private static boolean isStretchedRun(char low, int run, boolean atEnd) {
+        boolean isVowel = "aeiouäöü".indexOf(low) >= 0;
+        if (!isVowel) {
+            return run >= 4; // Consonants only at 4+ so "immmer"/"schwimmm" are still caught
+        }
+        if (run >= 3) return true;
+        // 2-vowel emphasis: ii, uu, ää, öö, üü anywhere ("neiin", "guute", "suuper", "nachtüü")
+        // or any doubled vowel at word end ("dankee", "bittee", "helloo", "achsoo", "jaa", "soo").
+        // Mid-word "aa", "ee", "oo" stay at run >= 3 so "Schaaf", "geehn", "Spieelr" are still caught!
+        return run == 2 && (atEnd || "iuäöü".indexOf(low) >= 0);
+    }
+
     private static boolean hasLongRun(String word) {
-        int run = 1;
-        for (int i = 1; i < word.length(); i++) {
-            char cur = Character.toLowerCase(word.charAt(i));
-            if (cur == Character.toLowerCase(word.charAt(i - 1))) {
+        int i = 0;
+        int len = word.length();
+        while (i < len) {
+            char low = Character.toLowerCase(word.charAt(i));
+            int run = 1;
+            while (i + run < len && Character.toLowerCase(word.charAt(i + run)) == low) {
                 run++;
-                boolean isVowel = "aeiouäöü".indexOf(cur) >= 0;
-                // Vowels stretched 3+ times ("sooo", "jaaa") are chat emphasis; consonants only at 4+ so "immmer"/"schwimmm" are still caught!
-                if ((isVowel && run >= 3) || (!isVowel && run >= 4)) return true;
-            } else {
-                run = 1;
             }
+            if (isStretchedRun(low, run, i + run == len)) {
+                return true;
+            }
+            i += run;
         }
         return false;
     }
