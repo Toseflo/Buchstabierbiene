@@ -30,7 +30,7 @@ public abstract class AbstractSignEditScreenMixin extends Screen {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void buchstabierbiene$renderSignHelper(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (messages != null && line >= 0 && line < messages.length) {
-            buchstabierbiene$signBar.render(graphics, this.width, this.height, messages[line], mouseX, mouseY);
+            buchstabierbiene$signBar.render(graphics, this.width, this.height, line, messages[line], mouseX, mouseY);
         }
     }
 

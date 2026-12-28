@@ -15,6 +15,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /**
@@ -40,13 +41,21 @@ public final class BeeSignBar {
         }
     }
 
-    private String lastText = "";
-    private long lastEditMs = 0L;
-    private List<SpellEngine.Issue> currentIssues = List.of();
-    private Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private static final ScheduledExecutorService SIGN_CHECK_EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "Buchstabierbiene-SignCheck");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private volatile String lastText = "";
+    private int lastLineIndex = -1;
+    private volatile long lastEditMs = 0L;
+    private volatile List<SpellEngine.Issue> currentIssues = List.of();
+    private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private ScheduledFuture<?> pendingCheck = null;
     private final List<ChipRect> chips = new ArrayList<>();
 
-    public void render(GuiGraphicsExtractor g, int screenWidth, int screenHeight, String currentLine, int mouseX, int mouseY) {
+    public void render(GuiGraphicsExtractor g, int screenWidth, int screenHeight, int lineIndex, String currentLine, int mouseX, int mouseY) {
         ModConfig cfg = ModConfig.get();
         if (!cfg.enabled || !cfg.enableSigns) return;
 
@@ -55,11 +64,26 @@ public final class BeeSignBar {
 
         String text = currentLine == null ? "" : currentLine;
         long now = System.currentTimeMillis();
-        if (!text.equals(lastText)) {
+        boolean switchedLine = (lineIndex != lastLineIndex);
+        if (switchedLine || !text.equals(lastText)) {
+            lastLineIndex = lineIndex;
             lastText = text;
-            lastEditMs = now;
+            lastEditMs = switchedLine ? 0L : now;
             currentWarning = FamilyFriendlyFilter.check(text);
-            currentIssues = engine.checkMessage(text, ServerContextScanner.getOnlinePlayerNames());
+            if (pendingCheck != null) {
+                pendingCheck.cancel(false);
+            }
+            if (text.isBlank()) {
+                currentIssues = List.of();
+            } else {
+                Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
+                pendingCheck = SIGN_CHECK_EXECUTOR.schedule(() -> {
+                    List<SpellEngine.Issue> computed = engine.checkMessage(text, playersSnapshot);
+                    if (text.equals(this.lastText)) {
+                        this.currentIssues = computed;
+                    }
+                }, 35, TimeUnit.MILLISECONDS);
+            }
         }
 
         chips.clear();
@@ -81,6 +105,8 @@ public final class BeeSignBar {
         for (int i = currentIssues.size() - 1; i >= 0; i--) {
             SpellEngine.Issue cand = currentIssues.get(i);
             if (cand.suggestions().isEmpty()) continue;
+            if (cand.end() > text.length() || !text.regionMatches(cand.start(), cand.typed(), 0, cand.typed().length())) continue;
+            if (cand.end() < text.length() && Character.isLetter(text.charAt(cand.end()))) continue;
             if (cand.end() == text.length() && now - lastEditMs < 1_500L) continue;
             active = cand;
             break;
@@ -143,6 +169,10 @@ public final class BeeSignBar {
                     Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
                     );
+                }
+                if (pendingCheck != null) {
+                    pendingCheck.cancel(false);
+                    pendingCheck = null;
                 }
                 lastText = updated;
                 lastEditMs = 0L;
