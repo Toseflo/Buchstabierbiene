@@ -38,7 +38,7 @@
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). |
-| ✏️ **Versteht typische Lautfehler** | Speziell für Kinder bis ca. 9 Jahre entwickelt: erkennt typische Fehler aus der Grundschulzeit (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
+| ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
 | 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
 | 🍯 **Honigwaben & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. |
 | ⌨️ **Selbst abtippen (optional)** | Auf Wunsch wird das Wort beim Klick nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. |
