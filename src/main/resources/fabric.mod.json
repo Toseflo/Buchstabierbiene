@@ -8,6 +8,7 @@
 		"Tose"
 	],
 	"license": "MIT",
+	"icon": "assets/${mod_id}/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": [
