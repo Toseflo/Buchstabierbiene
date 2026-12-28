@@ -482,25 +482,27 @@ public final class SpellEngine {
         List<String> chosen = new ArrayList<>();
         if (!sorted.isEmpty()) {
             ScoredCand best = sorted.get(0);
-            chosen.add(best.word);
-            for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
-                ScoredCand sc = sorted.get(i);
-                int rank = phonetics.frequencyRank(sc.word);
-                int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
-                if (rank >= maxRank) continue;
+            if (isConfidentSuggestion(lower, best.word, best.dist, best.samePKey)) {
+                chosen.add(best.word);
+                for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
+                    ScoredCand sc = sorted.get(i);
+                    int rank = phonetics.frequencyRank(sc.word);
+                    int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
+                    if (rank >= maxRank) continue;
 
-                double allowedGap;
-                if (best.samePKey && sc.samePKey) {
-                    allowedGap = 0.45; // Genuine Grundschul homophones (seid/seit, fällt/fehlt, war/wahr)
-                } else if (best.dist <= 0.25 && best.samePKey) {
-                    allowedGap = 0.25; // Very confident #1
-                } else if (best.dist > 0.60) {
-                    allowedGap = 0.45; // Uncertain heavy typo: offer helpful alternatives
-                } else {
-                    allowedGap = 0.42;
-                }
-                if (sc.score - best.score <= allowedGap) {
-                    chosen.add(sc.word);
+                    double allowedGap;
+                    if (best.samePKey && sc.samePKey) {
+                        allowedGap = 0.45; // Genuine Grundschul homophones (seid/seit, fällt/fehlt, war/wahr)
+                    } else if (best.dist <= 0.25 && best.samePKey) {
+                        allowedGap = 0.25; // Very confident #1
+                    } else if (best.dist > 0.60) {
+                        allowedGap = 0.45; // Uncertain heavy typo: offer helpful alternatives
+                    } else {
+                        allowedGap = 0.42;
+                    }
+                    if (sc.score - best.score <= allowedGap) {
+                        chosen.add(sc.word);
+                    }
                 }
             }
         }
@@ -513,6 +515,34 @@ public final class SpellEngine {
             suggestionCache.put(lower, result);
         }
         return result;
+    }
+
+    /**
+     * Abstention guard: prevents suggesting absurd or obscure dictionary words for fantasy names,
+     * server worlds, or unknown proper nouns (e.g. "Minera" -> "meiner", "Craftopia" -> "Topograf",
+     * "Klickbude" -> "Blickbude"). Better to stay quiet than suggest nonsense!
+     */
+    private boolean isConfidentSuggestion(String lower, String candidate, double dist, boolean samePKey) {
+        int rank = phonetics.frequencyRank(candidate);
+        int len = Math.max(1, lower.length());
+        double ratio = dist / len;
+        if (samePKey && dist <= 1.60 && rank < 50_000) {
+            return true;
+        }
+        if (rank < 10_000) {
+            return dist <= 1.85 && ratio <= 0.31;
+        }
+        if (rank < 50_000) {
+            return dist <= 1.35 && ratio <= 0.22;
+        }
+        // Rare / non-top-50k word (e.g. "Blickbude", "Obstdia", "Diakonik"):
+        // allow tiny phonetic slips OR single missing/extra letter on long compounds with matching first letter ("lagerfeur"->"Lagerfeuer")
+        boolean sameFirst = !lower.isEmpty() && !candidate.isEmpty()
+            && lower.charAt(0) == Character.toLowerCase(candidate.charAt(0));
+        if (sameFirst && len >= 9 && Math.abs(len - candidate.length()) == 1 && dist <= 1.0 && ratio <= 0.12) {
+            return true;
+        }
+        return dist <= 0.75 && ratio <= 0.14;
     }
 
     /**
