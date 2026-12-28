@@ -102,6 +102,7 @@ public final class BeeChatBar {
     private int beeX, beeY, beeW, beeH;
     private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
     private final List<ChipRect> chips = new ArrayList<>();
+    private final Set<String> clickedWordsInCurrentMessage = new HashSet<>();
 
     public BeeChatBar(Screen parentScreen, EditBox input) {
         this.parentScreen = parentScreen;
@@ -578,7 +579,8 @@ public final class BeeChatBar {
         for (String verified : BuchstabierbieneClient.engine().observeSentMessage(chatBody, online)) {
             NicknameStore.rememberVerifiedNickname(verified);
         }
-        List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody);
+        List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody, clickedWordsInCurrentMessage);
+        clickedWordsInCurrentMessage.clear();
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
             Minecraft mc = Minecraft.getInstance();
@@ -628,6 +630,7 @@ public final class BeeChatBar {
         }
         if (newText.isBlank()) {
             this.currentIssues = List.of();
+            this.clickedWordsInCurrentMessage.clear();
             return;
         }
         Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
@@ -652,6 +655,7 @@ public final class BeeChatBar {
         input.setHighlightPos(newCursor);
 
         lastActiveIssue = null;
+        clickedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
         BienenHeft.recordImproved(issue.typed(), replacement, suggestion.tip(), false);
         showPraise((alreadyInHeft ? "Verbessert: \"" : "Ins Heft: \"") + replacement + "\"");

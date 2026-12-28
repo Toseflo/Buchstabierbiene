@@ -19,9 +19,16 @@ public final class BienenHeft {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path HEFT_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_heft.json");
 
-    private static final long SELF_TYPE_COOLDOWN_MS = 30_000L; // 30 seconds per word against spam farming
-    private static final long MASTERY_COOLDOWN_MS = 30_000L;   // 30 seconds for genuine retention in chat
+    private static final long COOLDOWN_HONEYCOMB_2_MS = 30_000L;   // 30s before 2nd honeycomb
+    private static final long COOLDOWN_HONEYCOMB_3_MS = 180_000L;  // 3 min before final 3rd ("Kann ich!") honeycomb
     public static final int MASTERY_GOAL = 3;
+
+    /** Spaced-repetition cooldown: 0s for 1st honeycomb, 30s for 2nd, 3 minutes for final 3rd honeycomb! */
+    public static long requiredCooldownMs(WordEntry entry) {
+        if (entry == null || entry.timesMastered <= 0) return 0L;
+        if (entry.timesMastered == 1) return COOLDOWN_HONEYCOMB_2_MS;
+        return COOLDOWN_HONEYCOMB_3_MS;
+    }
 
     public static final class WordEntry {
         public String word;
@@ -106,7 +113,8 @@ public final class BienenHeft {
         }
 
         boolean earnedBee = false;
-        if (selfTyped && (now - entry.lastBeeMs >= SELF_TYPE_COOLDOWN_MS)) {
+        long reqCd = requiredCooldownMs(entry);
+        if (selfTyped && (entry.lastBeeMs == 0L || now - entry.lastBeeMs >= reqCd)) {
             if (!entry.isMastered()) {
                 entry.timesMastered++;
             }
@@ -120,9 +128,10 @@ public final class BienenHeft {
 
     /**
      * Checks a sent message for previously tricky words that the child now wrote correctly
-     * on their own after at least 3 minutes! Awards +2 Bienchen until mastered (3x).
+     * on their own! Uses the same staged cooldowns (0s / 30s / 3min) and skips words that were
+     * just 1-click-inserted in the same message. Awards +1 honeycomb and +2 Bienchen until mastered (3x).
      */
-    public static synchronized List<String> checkMasteredInSentMessage(String message) {
+    public static synchronized List<String> checkMasteredInSentMessage(String message, Set<String> excludeWords) {
         if (message == null || message.isBlank() || data.entries.isEmpty()) {
             return List.of();
         }
@@ -134,11 +143,13 @@ public final class BienenHeft {
         long now = System.currentTimeMillis();
 
         for (String w : uniqueWords) {
+            if (w.isEmpty() || (excludeWords != null && excludeWords.contains(w))) continue;
             WordEntry entry = data.entries.get(w);
             if (entry != null && !entry.isMastered() && entry.timesHelped > 0) {
-                if (now - entry.lastSeenMs >= MASTERY_COOLDOWN_MS) {
+                if (remainingPracticeCooldownSeconds(entry) == 0) {
                     entry.timesMastered++;
                     entry.lastSeenMs = now;
+                    entry.lastBeeMs = now;
                     data.totalBienchen += 2;
                     praised.add(entry.word);
                     changed = true;
@@ -159,9 +170,21 @@ public final class BienenHeft {
      */
     public static int remainingPracticeCooldownSeconds(WordEntry entry) {
         if (entry == null || entry.isMastered() || entry.lastBeeMs <= 0L) return 0;
+        long reqCd = requiredCooldownMs(entry);
+        if (reqCd <= 0L) return 0;
         long elapsed = System.currentTimeMillis() - entry.lastBeeMs;
-        if (elapsed >= SELF_TYPE_COOLDOWN_MS) return 0;
-        return (int) Math.ceil((SELF_TYPE_COOLDOWN_MS - elapsed) / 1000.0);
+        if (elapsed >= reqCd) return 0;
+        return (int) Math.ceil((reqCd - elapsed) / 1000.0);
+    }
+
+    public static String formatCooldown(int seconds) {
+        if (seconds <= 0) return "";
+        if (seconds >= 60) {
+            int mins = seconds / 60;
+            int secs = seconds % 60;
+            return mins + ":" + (secs < 10 ? "0" : "") + secs;
+        }
+        return seconds + "s";
     }
 
     public static synchronized int recordPracticeSuccess(String word) {
@@ -170,12 +193,12 @@ public final class BienenHeft {
         WordEntry entry = data.entries.get(key);
         if (entry == null || entry.isMastered()) return 0;
 
-        long now = System.currentTimeMillis();
-        long elapsed = now - entry.lastBeeMs;
-        if (entry.lastBeeMs > 0 && elapsed < SELF_TYPE_COOLDOWN_MS) {
-            return (int) Math.ceil((SELF_TYPE_COOLDOWN_MS - elapsed) / 1000.0);
+        int rem = remainingPracticeCooldownSeconds(entry);
+        if (rem > 0) {
+            return rem;
         }
 
+        long now = System.currentTimeMillis();
         entry.timesMastered++;
         entry.lastSeenMs = now;
         entry.lastBeeMs = now;

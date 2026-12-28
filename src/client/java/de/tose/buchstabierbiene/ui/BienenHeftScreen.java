@@ -60,6 +60,8 @@ public final class BienenHeftScreen extends Screen {
     private String pendingDeleteWord = null;
     private int scrollOffset = 0;
     private int rankPillX, rankPillY, rankPillW, rankPillH;
+    private String hoveredCooldownTip = null;
+    private int hoveredCooldownX = 0, hoveredCooldownY = 0;
 
     // Optional "Schau - Merk - Tipp!" practice state
     private BienenHeft.WordEntry practicing = null;
@@ -236,7 +238,7 @@ public final class BienenHeftScreen extends Screen {
                 practiceFeedback = "Geschafft! Alle 3 Honigwaben voll! (+1 ★)";
                 practiceInput.setEditable(false);
             } else if (cooldown > 0) {
-                practiceFeedback = "Richtig! Noch " + cooldown + " s bis zur nächsten Wabe.";
+                practiceFeedback = "Richtig! Noch " + BienenHeft.formatCooldown(cooldown) + " Denk-Pause bis zur nächsten Wabe.";
             } else {
                 practiceFeedback = "Super! 1 Honigwabe gefüllt! (+1 Bienchen ★)";
             }
@@ -351,6 +353,7 @@ public final class BienenHeftScreen extends Screen {
         }
         int listH = (pageY + pageH - 28) - listY;
 
+        hoveredCooldownTip = null;
         if (showHelp) {
             renderHelpPage(g, listY, listH);
         } else if (showRanks) {
@@ -367,6 +370,14 @@ public final class BienenHeftScreen extends Screen {
             if (child instanceof Renderable r) {
                 r.extractRenderState(g, mouseX, mouseY, partialTick);
             }
+        }
+
+        if (hoveredCooldownTip != null) {
+            int tw = this.font.width(hoveredCooldownTip) + 10;
+            int tx = Math.min(this.width - tw - 6, Math.max(6, hoveredCooldownX - tw / 2));
+            int ty = Math.max(6, hoveredCooldownY - 18);
+            HoneyUi.drawRoundedBox(g, tx, ty, tw, 15, 0xFF2B2118, 0xFFF59E0B);
+            g.text(this.font, hoveredCooldownTip, tx + 5, ty + 4, 0xFFFEF08A, false);
         }
 
         // Hover tooltip on rank pill showing progress toward next rank
@@ -456,7 +467,7 @@ public final class BienenHeftScreen extends Screen {
         drawHoneycombCell(g, cellsX + 12, y2 - 1, true);
         drawHoneycombCell(g, cellsX + 24, y2 - 1, false);
         g.text(this.font, this.font.plainSubstrByWidth("Schreib ein Wort im Chat richtig oder klick auf Üben ›.", maxW), left + 8, y2 + 12, MUTED_INK, false);
-        g.text(this.font, this.font.plainSubstrByWidth("Bei 3 vollen Waben wandert es zu „Kann ich schon“!", maxW), left + 8, y2 + 22, TIP_GREEN, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Kurze Denk-Pause zwischen den Waben — 3 volle = Kann ich!", maxW), left + 8, y2 + 22, TIP_GREEN, false);
 
         // Step 3 (Beehive ranks)
         int y3 = y2 + 39;
@@ -469,12 +480,20 @@ public final class BienenHeftScreen extends Screen {
         int left = marginX + 14;
         int right = pageX + pageW - 12;
 
-        // Title + 3 honeycomb cells
+        // Title + live cooldown badge + 3 honeycomb cells
         g.text(this.font, "Schau – Merk – Tipp!", left, topY + 6, 0xFF92400E, false);
         int cellsX = right - 36;
         int filled = Math.min(3, practicing.timesMastered);
         for (int c = 0; c < 3; c++) {
             drawHoneycombCell(g, cellsX + c * 12, topY + 4, c < filled);
+        }
+        int liveCd = BienenHeft.remainingPracticeCooldownSeconds(practicing);
+        if (liveCd > 0 && !practicing.isMastered()) {
+            String cdTxt = "Denk-Pause: " + BienenHeft.formatCooldown(liveCd);
+            int cdW = this.font.width(cdTxt) + 10;
+            int cdX = cellsX - cdW - 8;
+            HoneyUi.drawRoundedBox(g, cdX, topY + 2, cdW, 14, 0xFFF2EAD8, 0xFFD9C9AA);
+            g.text(this.font, cdTxt, cdX + 5, topY + 5, 0xFF7C5A32, false);
         }
 
         // Target word card (covered once the child starts typing, unless peeking!)
@@ -516,12 +535,17 @@ public final class BienenHeftScreen extends Screen {
             g.text(this.font, fit, left + 10, cardY + 16, 0xFF92400E, false);
         }
 
-        // Feedback line below the input box
+        // Live feedback / countdown line below the input box
         int fbY = pageY + 140;
         if (practiceFeedback != null && !practiceFeedback.isEmpty()) {
             int fbColor = practiceSuccess ? TIP_GREEN : 0xFF9A3412;
             String fit = this.font.plainSubstrByWidth(practiceFeedback, right - left);
             g.text(this.font, fit, left, fbY, fbColor, false);
+        } else if (liveCd > 0 && !practicing.isMastered()) {
+            String waitHint = (practicing.timesMastered == BienenHeft.MASTERY_GOAL - 1)
+                ? "Kurze Denk-Pause (" + BienenHeft.formatCooldown(liveCd) + ") vor der letzten Wabe — so merkst du es dir!"
+                : "Kurze Denk-Pause (" + BienenHeft.formatCooldown(liveCd) + ") bis zur nächsten Wabe — üb gern ein anderes Wort!";
+            g.text(this.font, this.font.plainSubstrByWidth(waitHint, right - left), left, fbY, MUTED_INK, false);
         } else {
             g.text(this.font, "Tippe das Wort ein und drücke Enter!", left, fbY, MUTED_INK, false);
         }
@@ -621,7 +645,7 @@ public final class BienenHeftScreen extends Screen {
             boolean almostDone = !showMastered && cooldownSec == 0 && e.timesMastered == BienenHeft.MASTERY_GOAL - 1;
             String actLbl = showMastered
                 ? "Kann ich!"
-                : (cooldownSec > 0 ? "Noch " + cooldownSec + "s" : (almostDone ? "Noch 1! ›" : "Üben ›"));
+                : (cooldownSec > 0 ? "Pause " + BienenHeft.formatCooldown(cooldownSec) : (almostDone ? "Noch 1! ›" : "Üben ›"));
             int aw = this.font.width(actLbl);
             int badgePadX = 6;
             int gapLblCells = 6;
@@ -629,6 +653,11 @@ public final class BienenHeftScreen extends Screen {
             int badgeX = rightEdge - badgeW;
             int badgeY = y + 5;
             int badgeH = 18;
+            if (cooldownSec > 0 && mouseX >= badgeX && mouseX <= badgeX + badgeW && mouseY >= badgeY && mouseY <= badgeY + badgeH) {
+                hoveredCooldownTip = "Denk-Pause (" + BienenHeft.formatCooldown(cooldownSec) + ") — so bleibt das Wort wirklich im Kopf!";
+                hoveredCooldownX = badgeX + badgeW / 2;
+                hoveredCooldownY = badgeY;
+            }
             int badgeBg = showMastered ? 0xFFEAF4EC
                 : (cooldownSec > 0 ? 0xFFF2EAD8 : (rowHover || almostDone ? 0xFFFEF3C7 : 0xFFFAF1DC));
             int badgeBorder = showMastered ? 0xFFA7D7B2
