@@ -76,6 +76,9 @@ public final class BienenHeftScreen extends Screen {
 
     private BookmarkTabButton practiceTab;
     private BookmarkTabButton masteredTab;
+    private PaperButton practiceCheckBtn;
+    private PaperButton practicePeekBtn;
+    private boolean practiceTypingStarted = false;
     private final List<HitRect> dismissRects = new ArrayList<>();
     private final List<HitRect> rowRects = new ArrayList<>();
 
@@ -158,32 +161,45 @@ public final class BienenHeftScreen extends Screen {
                 }
             ));
         } else if (practicing != null) {
-            // Practice mode widgets inside the notebook page
+            // Practice mode widgets inside the notebook page:
+            // Phase 1 (Schau & Merk): word card is visible, no Prüfen/Spicken clutter yet!
+            // Phase 2 (Tipp!): clicking the input box hides the word card and overlays Spicken directly on it + shows Prüfen.
             int fieldX = marginX + 14;
             int fieldY = pageY + 114;
-            int fieldW = pageW - 170;
-            practiceInput = new EditBox(this.font, fieldX, fieldY, Math.max(110, fieldW), 20, Component.literal("Wort eintippen"));
+            int fieldW = Math.max(130, pageW - 108);
+            practiceInput = new EditBox(this.font, fieldX, fieldY, fieldW, 20, Component.literal("Wort eintippen"));
             practiceInput.setMaxLength(40);
             practiceInput.setEditable(!practicing.isMastered());
+            practiceInput.setHint(Component.literal("Klick hier zum Eintippen..."));
             practiceInput.setResponder(s -> {
                 if (!s.isEmpty()) {
                     practiceSuccess = false;
+                    practiceTypingStarted = true;
                 }
             });
             this.addRenderableWidget(practiceInput);
-            this.setInitialFocus(practiceInput);
 
-            int btnX = fieldX + Math.max(110, fieldW) + 6;
-            this.addRenderableWidget(new PaperButton(
-                btnX, fieldY, 56, 20,
+            int btnX = fieldX + fieldW + 6;
+            practiceCheckBtn = this.addRenderableWidget(new PaperButton(
+                btnX, fieldY, 60, 20,
                 Component.literal("Prüfen"), true,
                 this::checkPracticeAttempt
             ));
-            this.addRenderableWidget(new PaperButton(
-                btnX + 60, fieldY, 58, 20,
+            practiceCheckBtn.visible = false;
+
+            int cardTopY = pageY + 43 + 22;
+            int cardRightX = pageX + pageW - 12;
+            practicePeekBtn = this.addRenderableWidget(new PaperButton(
+                cardRightX - 72, cardTopY + 10, 62, 20,
                 Component.literal("Spicken"), false,
-                () -> this.peekUntilMs = System.currentTimeMillis() + 2200L
+                () -> {
+                    this.peekUntilMs = System.currentTimeMillis() + 2500L;
+                    if (this.practiceInput != null) {
+                        this.setFocused(this.practiceInput);
+                    }
+                }
             ));
+            practicePeekBtn.visible = false;
 
             this.addRenderableWidget(new PaperButton(
                 marginX + 4, footerY, 108, 20,
@@ -191,6 +207,7 @@ public final class BienenHeftScreen extends Screen {
                 () -> {
                     practicing = null;
                     practiceFeedback = null;
+                    practiceTypingStarted = false;
                     this.init();
                 }
             ));
@@ -201,6 +218,9 @@ public final class BienenHeftScreen extends Screen {
             ));
         } else {
             practiceInput = null;
+            practiceCheckBtn = null;
+            practicePeekBtn = null;
+            practiceTypingStarted = false;
             this.addRenderableWidget(new PaperButton(
                 marginX + 4, footerY, 108, 20,
                 Component.literal("Einstellungen"), false,
@@ -218,6 +238,7 @@ public final class BienenHeftScreen extends Screen {
         this.practicing = entry;
         this.practiceFeedback = null;
         this.practiceSuccess = false;
+        this.practiceTypingStarted = false;
         this.peekUntilMs = 0L;
         this.init();
     }
@@ -243,6 +264,8 @@ public final class BienenHeftScreen extends Screen {
                 practiceFeedback = "Super! 1 Honigwabe gefüllt! (+1 Bienchen ★)";
             }
             practiceInput.setValue("");
+            practiceTypingStarted = false;
+            this.setFocused(null);
         } else if (typed.equalsIgnoreCase(practicing.word)) {
             practiceSuccess = false;
             peekUntilMs = System.currentTimeMillis() + 2500L;
@@ -498,13 +521,22 @@ public final class BienenHeftScreen extends Screen {
             g.text(this.font, cdTxt, cdX + 5, topY + 5, 0xFF7C5A32, false);
         }
 
-        // Target word card (covered once the child starts typing, unless peeking!)
+        // Target word card: visible in Phase 1 (Schau & Merk), covered once the child clicks into the input box!
         int cardY = topY + 22;
         int cardH = 40;
-        boolean typingNow = practiceInput != null && !practiceInput.getValue().isEmpty();
+        if (practiceInput != null && (practiceInput.isFocused() || !practiceInput.getValue().isEmpty()) && !practicing.isMastered()) {
+            practiceTypingStarted = true;
+        }
         boolean peeking = System.currentTimeMillis() < peekUntilMs;
         boolean celebratingNow = practiceSuccess && System.currentTimeMillis() < celebrateUntilMs;
-        boolean showWord = !typingNow || peeking || celebratingNow || practicing.isMastered();
+        boolean showWord = !practiceTypingStarted || peeking || celebratingNow || practicing.isMastered();
+
+        if (practiceCheckBtn != null) {
+            practiceCheckBtn.visible = practiceTypingStarted && !practicing.isMastered();
+        }
+        if (practicePeekBtn != null) {
+            practicePeekBtn.visible = !showWord;
+        }
 
         HoneyUi.drawRoundedBox(g, left, cardY, right - left, cardH, showWord ? 0xFFFFFBF0 : 0xFFFEF3C7, 0xFFD97706);
 
@@ -532,8 +564,8 @@ public final class BienenHeftScreen extends Screen {
                 g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
             }
         } else {
-            String hiddenMsg = "Verdeckt — tippe aus dem Kopf! (oder Spicken)";
-            String fit = this.font.plainSubstrByWidth(hiddenMsg, right - left - 16);
+            String hiddenMsg = "Verdeckt — tippe aus dem Kopf!";
+            String fit = this.font.plainSubstrByWidth(hiddenMsg, (right - left) - 86);
             g.text(this.font, fit, left + 10, cardY + 16, 0xFF92400E, false);
         }
 
@@ -831,10 +863,8 @@ public final class BienenHeftScreen extends Screen {
                 if (d.contains(event.x(), event.y())) {
                     if (showMastered) {
                         BienenHeft.resetWordForPractice(d.entry.word);
-                        showMastered = false;
                         pendingDeleteWord = null;
                         updateTabStates();
-                        startPractice(d.entry);
                     } else if (d.entry.word.equalsIgnoreCase(pendingDeleteWord)) {
                         BienenHeft.removeWord(d.entry.word);
                         pendingDeleteWord = null;
