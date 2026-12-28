@@ -170,7 +170,7 @@ Getestet an **2.443 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   ./gradlew runClientGameTest
   ```
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
-- **Lokale Dateien:** `config/buchstabierbiene.json`, `config/buchstabierbiene_heft.json`, `config/buchstabierbiene_namen.json` und optional `config/buchstabierbiene_woerter.txt` (eigene Wörter, 1 pro Zeile). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
+- **Lokale Dateien:** Alle im Ordner `config/buchstabierbiene/` (`config.json`, `heft.json`, `namen.json` und optional `woerter.txt` für eigene Wörter, 1 pro Zeile). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
 - **Lizenzen:** Mod-Code unter **MIT-Lizenz**; gebündelte Hunspell-Wörterbücher (`de_DE`, `en_US`) gemäß ihren Open-Source-Lizenzen (siehe `src/client/resources/assets/buchstabierbiene/dictionaries/`).
 
 </details>

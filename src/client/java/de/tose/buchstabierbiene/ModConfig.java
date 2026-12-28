@@ -15,7 +15,7 @@ import java.nio.file.Path;
  */
 public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene.json");
+    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("config.json");
     private static ModConfig instance = new ModConfig();
 
     /** Master switch for Buchstabierbiene. */
@@ -58,7 +58,7 @@ public final class ModConfig {
                     instance = loaded;
                 }
             } catch (Exception e) {
-                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene.json nicht laden, nutze Standardwerte.", e);
+                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/config.json nicht laden, nutze Standardwerte.", e);
             }
         }
         save();
@@ -69,7 +69,7 @@ public final class ModConfig {
             Files.createDirectories(CONFIG_PATH.getParent());
             Files.writeString(CONFIG_PATH, GSON.toJson(instance), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene.json nicht speichern.", e);
+            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/config.json nicht speichern.", e);
         }
     }
 }

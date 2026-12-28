@@ -17,7 +17,7 @@ import java.util.*;
  */
 public final class BienenHeft {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path HEFT_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_heft.json");
+    private static final Path HEFT_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("heft.json");
 
     private static final long COOLDOWN_HONEYCOMB_2_MS = 30_000L;   // 30s before 2nd honeycomb
     private static final long COOLDOWN_HONEYCOMB_3_MS = 180_000L;  // 3 min before final 3rd ("Kann ich!") honeycomb

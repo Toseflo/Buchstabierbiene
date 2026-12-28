@@ -13,12 +13,12 @@ import java.util.*;
 
 /**
  * Local-only persistent memory of known player names and verified nicknames
- * (config/buchstabierbiene_namen.json, max 200 entries).
+ * (config/buchstabierbiene/namen.json, max 200 entries).
  * Keeps offline friends from being underlined while never persisting accidental typos!
  */
 public final class NicknameStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path NAMES_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_namen.json");
+    private static final Path NAMES_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("namen.json");
     private static final int MAX_NAMES = 200;
 
     private static final LinkedHashSet<String> KNOWN_NAMES = new LinkedHashSet<>();
@@ -39,7 +39,7 @@ public final class NicknameStore {
                     }
                 }
             } catch (Exception e) {
-                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene_namen.json nicht laden.", e);
+                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/namen.json nicht laden.", e);
             }
         }
     }
@@ -87,7 +87,7 @@ public final class NicknameStore {
             Files.createDirectories(NAMES_PATH.getParent());
             Files.writeString(NAMES_PATH, GSON.toJson(KNOWN_NAMES), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene_namen.json nicht speichern.", e);
+            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/namen.json nicht speichern.", e);
         }
     }
 }

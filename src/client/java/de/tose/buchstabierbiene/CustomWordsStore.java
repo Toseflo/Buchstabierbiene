@@ -10,11 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Optional local word list (config/buchstabierbiene_woerter.txt) where parents or server admins
+ * Optional local word list (config/buchstabierbiene/woerter.txt) where parents or server admins
  * can add custom world names, event names, or nicknames — one word per line.
  */
 public final class CustomWordsStore {
-    private static final Path FILE_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_woerter.txt");
+    private static final Path FILE_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("woerter.txt");
     private static final String DEFAULT_HEADER =
         "# Eigene Wörter für die Buchstabierbiene (ein Wort pro Zeile)\n" +
         "# Beispiel: Weltennamen, Event-Namen oder Spitznamen (z. B. Plotwelt)\n";
@@ -37,7 +37,7 @@ public final class CustomWordsStore {
             }
             return out;
         } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene_woerter.txt nicht laden.", e);
+            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/woerter.txt nicht laden.", e);
             return List.of();
         }
     }
