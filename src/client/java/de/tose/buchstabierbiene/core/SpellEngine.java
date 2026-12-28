@@ -51,7 +51,7 @@ public final class SpellEngine {
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
         "se", "su", "di", "ig", "wil", "drit", "nd", "ned",
-        "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "fer", "halo",
+        "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "dine", "fer", "halo",
         "jetst", "mahe", "braure", "potal", "mackiren",
         "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "hols", "stelen", "stak",
         "must", "felt", "said", "sits", "gets", "get", "bet", "sat", "sin", "nit"

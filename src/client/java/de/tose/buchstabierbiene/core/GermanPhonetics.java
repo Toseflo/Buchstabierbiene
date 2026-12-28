@@ -93,6 +93,7 @@ public final class GermanPhonetics {
         Map.entry("se", List.of("sie")),
         Map.entry("su", List.of("zu")),
         Map.entry("di", List.of("die")),
+        Map.entry("dine", List.of("deine")),
         Map.entry("ig", List.of("ich")),
         Map.entry("wil", List.of("will")),
         Map.entry("drit", List.of("dritt")),
@@ -239,6 +240,14 @@ public final class GermanPhonetics {
         // 1. Exact Grundschul phonetic key matches (highest quality for Schreiben nach Gehör!)
         String pKey = grundschulKey(lower);
         addBucketCandidates(lower, phoneticBuckets.get(pKey), 0.0, scored);
+
+        // 1b. Missing 'h' after 'c' (e.g. sacen -> Sachen, macen -> machen, buc -> Buch)
+        if (lower.indexOf('c') >= 0) {
+            String withCh = lower.replaceAll("c(?![hkzc])", "ch");
+            if (!withCh.equals(lower)) {
+                addBucketCandidates(lower, phoneticBuckets.get(grundschulKey(withCh)), 0.05, scored);
+            }
+        }
 
         // 2. Cologne phonetics matches
         String cKey = cologneCode(lower);
@@ -487,6 +496,7 @@ public final class GermanPhonetics {
         if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
         if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
         if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
+        if (p1 == 'c' && p2 == 'h' && single == 'c') return 0.25;
         if (p1 == 'e' && p2 == 'r' && single == 'a') return 0.30;
         if ((p1 == 'k' || p1 == 'g') && p2 == 's' && single == 'x') return 0.30;
         if (isVowel(p1) && p2 == 'r' && single == p1) return 0.45;
