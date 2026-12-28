@@ -54,6 +54,7 @@ public final class BienenHeftScreen extends Screen {
 
     private final Screen parent;
     private boolean showMastered = false;
+    private boolean showHelp = false;
     private int scrollOffset = 0;
 
     // Optional "Schau - Merk - Tipp!" practice state
@@ -99,6 +100,7 @@ public final class BienenHeftScreen extends Screen {
             Component.empty(),
             () -> {
                 showMastered = false;
+                showHelp = false;
                 practicing = null;
                 scrollOffset = 0;
                 this.init();
@@ -109,6 +111,7 @@ public final class BienenHeftScreen extends Screen {
             Component.empty(),
             () -> {
                 showMastered = true;
+                showHelp = false;
                 practicing = null;
                 scrollOffset = 0;
                 this.init();
@@ -116,9 +119,35 @@ public final class BienenHeftScreen extends Screen {
         ));
         updateTabStates();
 
+        // Compact "?" help button right next to the rank badge in the notebook header
+        this.addRenderableWidget(new PaperButton(
+            pageX + pageW - 26, pageY + 11, 18, 17,
+            Component.literal(showHelp ? "×" : "?"), showHelp,
+            () -> {
+                showHelp = !showHelp;
+                practicing = null;
+                this.init();
+            }
+        ));
+
         int footerY = pageY + pageH - 24;
 
-        if (practicing != null) {
+        if (showHelp) {
+            practiceInput = null;
+            this.addRenderableWidget(new PaperButton(
+                marginX + 4, footerY, 108, 20,
+                Component.literal("Einstellungen"), false,
+                () -> this.minecraft.gui.setScreen(new ModConfigScreen(this))
+            ));
+            this.addRenderableWidget(new PaperButton(
+                pageX + pageW - 114, footerY, 104, 20,
+                Component.literal("Verstanden!"), true,
+                () -> {
+                    showHelp = false;
+                    this.init();
+                }
+            ));
+        } else if (practicing != null) {
             // Practice mode widgets inside the notebook page
             int fieldX = marginX + 14;
             int fieldY = pageY + 114;
@@ -272,9 +301,9 @@ public final class BienenHeftScreen extends Screen {
         String rank = getBeeRank(bees);
         g.text(this.font, bees + " Bienchen gesammelt", pageX + 52, pageY + 23, MUTED_INK, false);
 
-        // Crisp rank pill (shadow=false!)
+        // Crisp rank pill left of the "?" help button (shadow=false!)
         int pillW = this.font.width(rank) + 14;
-        int pillX = pageX + pageW - pillW - 10;
+        int pillX = pageX + pageW - pillW - 32;
         int pillY = pageY + 12;
         HoneyUi.drawRoundedBox(g, pillX, pillY, pillW, 16, 0xFFFEF3C7, 0xFFD97706);
         g.text(this.font, rank, pillX + (pillW - this.font.width(rank)) / 2, pillY + 4, 0xFF92400E, false);
@@ -285,9 +314,19 @@ public final class BienenHeftScreen extends Screen {
         g.fill(marginX, headerBottom + 2, marginX + 1, pageY + pageH - 28, MARGIN_LINE);
 
         int listY = headerBottom + 4;
+        if (!showHelp && practicing == null && !showMastered && !BienenHeft.getPracticeWords().isEmpty()) {
+            // Subtle 1-line orientation strip: left = how to practice, right = what the 3 honeycombs mean
+            g.text(this.font, "Klick auf ein Wort zum Üben", marginX + 6, listY + 1, MUTED_INK, false);
+            String legend = "3 volle Waben = Kann ich!";
+            int lw = this.font.width(legend);
+            g.text(this.font, legend, pageX + pageW - lw - 12, listY + 1, MUTED_INK, false);
+            listY += 11;
+        }
         int listH = (pageY + pageH - 28) - listY;
 
-        if (practicing != null) {
+        if (showHelp) {
+            renderHelpPage(g, listY, listH);
+        } else if (practicing != null) {
             renderPracticeView(g, listY, listH);
         } else {
             renderWordList(g, mouseX, mouseY, listY, listH);
@@ -300,6 +339,35 @@ public final class BienenHeftScreen extends Screen {
                 r.extractRenderState(g, mouseX, mouseY, partialTick);
             }
         }
+    }
+
+    private void renderHelpPage(GuiGraphicsExtractor g, int topY, int areaH) {
+        int left = marginX + 10;
+        int maxW = (pageX + pageW - 12) - left;
+
+        g.text(this.font, "So klappt dein Bienen-Heft!", left, topY + 4, 0xFF92400E, false);
+        g.fill(left, topY + 15, pageX + pageW - 12, topY + 16, RULE_LINE);
+
+        // Step 1
+        int y1 = topY + 22;
+        g.text(this.font, "1. Wörter sammeln:", left, y1, INK, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Verbesserte Wörter aus dem Chat landen hier.", maxW), left + 8, y1 + 11, MUTED_INK, false);
+
+        // Step 2 (with live visual honeycombs!)
+        int y2 = y1 + 28;
+        g.text(this.font, "2. Honigwaben füllen:", left, y2, INK, false);
+        int cellsX = left + this.font.width("2. Honigwaben füllen:") + 8;
+        drawHoneycombCell(g, cellsX, y2 - 1, true);
+        drawHoneycombCell(g, cellsX + 12, y2 - 1, true);
+        drawHoneycombCell(g, cellsX + 24, y2 - 1, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Schreib ein Wort im Chat richtig oder klick auf Üben ›.", maxW), left + 8, y2 + 12, MUTED_INK, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Bei 3 vollen Waben wandert es zu „Kann ich schon“!", maxW), left + 8, y2 + 22, TIP_GREEN, false);
+
+        // Step 3 (Beehive ranks)
+        int y3 = y2 + 39;
+        g.text(this.font, "3. Bienchen & Ränge:", left, y3, INK, false);
+        String ranks = "Kleine Biene -> Honigsammler -> Wort-Bienchen -> Super-Biene";
+        g.text(this.font, this.font.plainSubstrByWidth(ranks, maxW), left + 8, y3 + 11, 0xFF92400E, false);
     }
 
     private void renderPracticeView(GuiGraphicsExtractor g, int topY, int areaH) {
@@ -396,6 +464,7 @@ public final class BienenHeftScreen extends Screen {
 
         int rightPad = maxScroll > 0 ? 14 : 8;
         int y = listY;
+        String combTooltip = null;
         for (int i = scrollOffset; i < Math.min(entries.size(), scrollOffset + visibleRows); i++) {
             BienenHeft.WordEntry e = entries.get(i);
             int rowLeft = marginX + 2;
@@ -444,6 +513,12 @@ public final class BienenHeftScreen extends Screen {
             for (int c = 0; c < 3; c++) {
                 drawHoneycombCell(g, cellStartX + c * 12, y + 9, c < filledCount);
             }
+            if (mouseX >= cellStartX - 2 && mouseX <= cellStartX + cellsTotalW + 2 && mouseY >= y + 6 && mouseY <= y + 22) {
+                int remaining = Math.max(0, BienenHeft.MASTERY_GOAL - filledCount);
+                combTooltip = remaining == 0
+                    ? "Alle 3 Honigwaben voll — super!"
+                    : filledCount + " von 3 Honigwaben voll — noch " + remaining + "× richtig schreiben!";
+            }
 
             int tipMaxRight = cellStartX - 8;
             if (showMastered) {
@@ -479,6 +554,14 @@ public final class BienenHeftScreen extends Screen {
             int thumbH = Math.max(16, (int) ((double) visibleRows / entries.size() * trackH));
             int thumbY = trackY + (int) ((double) scrollOffset / maxScroll * (trackH - thumbH));
             g.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, 0xFFD97706);
+        }
+
+        if (combTooltip != null) {
+            int tw = this.font.width(combTooltip) + 12;
+            int tx = Math.max(4, Math.min(mouseX - tw + 10, this.width - tw - 4));
+            int ty = Math.max(4, mouseY - 22);
+            HoneyUi.drawRoundedBox(g, tx, ty, tw, 17, 0xEE262017, 0xFFF59E0B);
+            g.text(this.font, combTooltip, tx + 6, ty + 5, 0xFFFDE047, false);
         }
     }
 

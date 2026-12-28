@@ -17,6 +17,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
         context.waitFor(mc -> BuchstabierbieneClient.engine().isReady(), 20 * 60);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getServer().runCommand("gamerule sendCommandFeedback false");
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("weather clear");
@@ -42,10 +43,10 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
                 }
             });
 
-            // 1. Chat with suggestions: unambiguous words show 1 clean suggestion, ambiguous "wi" shows 2!
+            // 1. Chat with 3 errors (every single underlined word has its own box, no English system chat!)
             context.runOnClient(mc -> {
                 ModConfig.get().selfTypeMode = false;
-                mc.gui.setScreen(new ChatScreen("ich habe bettwesche bekomen und wi fil", false));
+                mc.gui.setScreen(new ChatScreen("ich habe bettwesche und wi fil", false));
             });
             context.waitTicks(6);
             context.takeScreenshot(TestScreenshotOptions.of("01_chat_suggestions").disableCounterPrefix());
