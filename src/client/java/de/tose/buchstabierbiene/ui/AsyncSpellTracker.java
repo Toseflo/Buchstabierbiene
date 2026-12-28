@@ -14,7 +14,6 @@ import java.util.concurrent.*;
  * suppression stay 100% consistent with 0 ms render-thread lag.
  */
 public final class AsyncSpellTracker {
-    public static final long MIN_TYPING_PAUSE_MS = 550L;
     public static final long MAX_TYPING_PAUSE_MS = 1_000L;
     private static final long DEBOUNCE_MS = 35L;
     private static volatile double avgKeystrokeMs = 450.0;
@@ -44,7 +43,7 @@ public final class AsyncSpellTracker {
     }
 
     public static long currentTypingPauseMs() {
-        return Math.max(MIN_TYPING_PAUSE_MS, Math.min(MAX_TYPING_PAUSE_MS, Math.round(avgKeystrokeMs * 1.5)));
+        return Math.min(MAX_TYPING_PAUSE_MS, Math.round(avgKeystrokeMs * 1.5));
     }
 
     /**
