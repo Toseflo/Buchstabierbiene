@@ -76,6 +76,18 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             context.waitTicks(6);
             context.takeScreenshot(TestScreenshotOptions.of("05_settings").disableCounterPrefix());
 
+            // 6. Edge-case check: First word misspelled + existing chat messages behind the suggestion UI
+            world.getServer().runCommand("say Hallo zusammen! Kommt wer mit in die Mine?");
+            world.getServer().runCommand("say Ich baue gerade ein grosses Baumhaus am Fluss!");
+            world.getServer().runCommand("say Wer hat noch ein paar Fackeln oder Holz uebrig?");
+            context.waitTicks(6);
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                mc.gui.setScreen(new ChatScreen("fil spass beim bauen", false));
+            });
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("06_chat_firstword_history").disableCounterPrefix());
+
             context.runOnClient(mc -> mc.gui.setScreen(null));
         }
     }

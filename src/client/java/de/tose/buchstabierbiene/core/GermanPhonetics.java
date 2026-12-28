@@ -60,6 +60,14 @@ public final class GermanPhonetics {
         Map.entry("vielire", List.of("verliere")),
         Map.entry("heslig", List.of("hässlich")),
         Map.entry("heise", List.of("heiße")),
+        Map.entry("spass", List.of("Spaß")),
+        Map.entry("gross", List.of("groß")),
+        Map.entry("grosse", List.of("große")),
+        Map.entry("grosses", List.of("großes")),
+        Map.entry("strasse", List.of("Straße")),
+        Map.entry("weiss", List.of("weiß")),
+        Map.entry("heisst", List.of("heißt")),
+        Map.entry("draussen", List.of("draußen")),
         Map.entry("gesbert", List.of("gesperrt")),
         Map.entry("deke", List.of("Decke", "denke")),
         Map.entry("kutz", List.of("kurz")),
@@ -90,7 +98,7 @@ public final class GermanPhonetics {
     private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
         "libidinös", "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
-        "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen"
+        "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen", "spas"
     );
 
     private final Map<String, List<FreqWord>> phoneticBuckets = new HashMap<>();

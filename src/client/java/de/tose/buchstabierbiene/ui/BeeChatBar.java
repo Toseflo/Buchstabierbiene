@@ -29,20 +29,20 @@ import java.util.*;
  * the word, with automatic overlap avoidance and a little golden pointer arrow down to the word!
  */
 public final class BeeChatBar {
-    private static final int BAR_BG = 0xE61F1B14;
+    private static final int BAR_BG = 0xF51F1B14;
     private static final int BAR_BORDER = 0xFFF59E0B;
-    private static final int CHIP_BG = 0xEE2E271C;
-    private static final int CHIP_TOP_BG = 0xF2382D1E;
+    private static final int CHIP_BG = 0xFA2E271C;
+    private static final int CHIP_TOP_BG = 0xFA382D1E;
     private static final int CHIP_HOVER = 0xFF4A3A22;
     private static final int CHIP_BORDER = 0xFFD97706;
-    private static final int CHIP_SUB_BORDER = 0x889A7228;
-    private static final int COPY_CARD_BORDER = 0xAA94A3B8;
+    private static final int CHIP_SUB_BORDER = 0x999A7228;
+    private static final int COPY_CARD_BORDER = 0xCC94A3B8;
     private static final int TEXT_NORMAL = 0xFFF8FAFC;
     private static final int TEXT_CHANGED = 0xFFFDE047;
     private static final int TIP_COLOR = 0xFF86EFAC;
-    private static final int PRAISE_BG = 0xEE143321;
+    private static final int PRAISE_BG = 0xF5143321;
     private static final int PRAISE_BORDER = 0xFF4ADE80;
-    private static final int WARN_BG = 0xEE2B2118;
+    private static final int WARN_BG = 0xF52B2118;
     private static final int WARN_BORDER = 0xFFFDBA74;
     private static final int WARN_TEXT = 0xFFFED7AA;
     private static final int UNDERLINE_ACTIVE = 0xFFFDE047;
