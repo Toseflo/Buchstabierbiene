@@ -41,7 +41,8 @@
 | ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
 | 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
 | 🍯 **Honigwaben & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. |
-| ⌨️ **Selbst abtippen (optional)** | Auf Wunsch wird das Wort beim Klick nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. |
+| ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
+| 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spielernamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard/Befehlen) automatisch — ohne über typischen Minecraft-Chat zu meckern. |
 | 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger, ohne das Schimpfwort zu wiederholen und ohne den Chat zu blockieren. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
@@ -122,17 +123,17 @@
 ---
 
 <details>
-<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.444 Blind-Wörter & Minecraft-Vokabular)</strong></summary>
+<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.443 Blind-Wörter & Minecraft-Vokabular)</strong></summary>
 
 <br/>
 
-Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **223 echten Minecraft-Begriffen & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
+Getestet an **2.443 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **223 echten Minecraft-Begriffen & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
 
-| Mod | **Top-1** *(2.444 Blind-Wörter)* | **Top-3** *(2.444 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(akzeptiert)* |
+| Mod | **Top-1** *(2.443 Blind-Wörter)* | **Top-3** *(2.443 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **92,7 %** | **94,6 %** | **70,4 %** | **89,7 %** *(MC: 89,6 %, Chat: 89,8 %)* |
-| Spell Checker *(Mrbysco 16.0)* | 72,9 % | 78,2 % | 18,4 % | 36,8 % *(MC: 43,3 %, Chat: 18,6 %)* |
-| Chat Spellcheck *(2.0.1)* | 58,8 % | 63,7 % | 31,6 % | 83,0 % *(MC: 86,0 %, Chat: 74,6 %)* |
+| **🐝 Buchstabierbiene** | **93,2 %** | **95,0 %** | **71,6 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
+| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 36,8 % *(MC: 43,3 %, Chat: 18,6 %)* |
+| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 83,0 % *(MC: 86,0 %, Chat: 74,6 %)* |
 
 <br/>
 
@@ -143,7 +144,7 @@ Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
 </p>
 
-*Bei den 7 deutschen Grundschul-Lautkategorien liegt Buchstabierbiene zwischen **95,6 % und 99,6 % Top-1**, liefert bei **99,7 %** der Fehler sinnvolle Vorschläge — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
+*Buchstabierbiene liegt in **allen 10 von 10 Fehlerkategorien** vorn (96,0 % – 100,0 % Top-1 bei den 7 deutschen Grundschul-Lautkategorien), liefert bei **99,8 %** der Fehler sinnvolle Vorschläge — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
 
 </details>
 
@@ -163,7 +164,7 @@ Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   ./gradlew runClientGameTest
   ```
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
-- **Lokale Dateien:** `config/buchstabierbiene.json` und `config/buchstabierbiene_heft.json`.
+- **Lokale Dateien:** `config/buchstabierbiene.json`, `config/buchstabierbiene_heft.json`, `config/buchstabierbiene_namen.json` und optional `config/buchstabierbiene_woerter.txt` (eigene Wörter, 1 pro Zeile). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
 - **Lizenzen:** Mod-Code unter **MIT-Lizenz**; gebündelte Hunspell-Wörterbücher (`de_DE`, `en_US`) gemäß ihren Open-Source-Lizenzen (siehe `src/client/resources/assets/buchstabierbiene/dictionaries/`).
 
 </details>
