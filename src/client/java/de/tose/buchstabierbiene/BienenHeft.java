@@ -87,11 +87,9 @@ public final class BienenHeft {
     }
 
     /**
-     * Records that the child improved a misspelled word.
-     * 1-click replacement saves the word quietly without Bienchen farming;
-     * genuine self-typing awards +1 Bienchen (with a 2-minute per-word cooldown).
-     *
-     * @return true if a Bienchen was awarded
+     * Records that the child improved a misspelled word (either by 1-click or by copying from the popup).
+     * Never awards Bienchen or honeycombs directly so deliberately mistyping & fixing cannot be gamed —
+     * honeycombs are only earned by writing the word from memory (in a sent chat message or in "Schau - Merk - Tipp!").
      */
     public static synchronized boolean recordImproved(String typed, String correctWord, String tip, boolean selfTyped) {
         if (correctWord == null || correctWord.isBlank()) return false;
@@ -106,24 +104,12 @@ public final class BienenHeft {
             if (tip != null && !tip.isBlank()) entry.tip = tip;
             entry.timesHelped++;
             entry.lastSeenMs = now;
-            // Only step back a previously mastered word if the child needed a 1-click fix again (never on self-typing!)
             if (!selfTyped && entry.isMastered()) {
                 entry.timesMastered = Math.max(0, entry.timesMastered - 1);
             }
         }
-
-        boolean earnedBee = false;
-        long reqCd = requiredCooldownMs(entry);
-        if (selfTyped && (entry.lastBeeMs == 0L || now - entry.lastBeeMs >= reqCd)) {
-            if (!entry.isMastered()) {
-                entry.timesMastered++;
-            }
-            data.totalBienchen++;
-            entry.lastBeeMs = now;
-            earnedBee = true;
-        }
         save();
-        return earnedBee;
+        return false;
     }
 
     /**
