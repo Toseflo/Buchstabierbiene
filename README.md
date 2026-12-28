@@ -122,19 +122,28 @@
 ---
 
 <details>
-<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.444 Blind-Wörter & 18.503 Chat-Nachrichten)</strong></summary>
+<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.444 Blind-Wörter & Minecraft-Vokabular)</strong></summary>
 
 <br/>
 
-Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **18.503 echten Server-Chatnachrichten** *(57.254 Wörter)*:
+Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **223 echten Minecraft-Begriffen & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
 
-| Mod | **Top-1** *(2.444 Blind-Wörter)* | **Top-3** *(2.444 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | Markierte Nachrichten *(18.503 echte)* |
+| Mod | **Top-1** *(2.444 Blind-Wörter)* | **Top-3** *(2.444 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **92,8 %** | **95,0 %** | **68,0 %** | **17,8 %** *(6,95 % Wörter)* |
-| Spell Checker *(Mrbysco 16.0)* | 72,9 % | 78,2 % | 18,4 % | 47,9 % *(20,30 % Wörter)* |
-| Chat Spellcheck *(2.0.1)* | 58,8 % | 63,7 % | 31,6 % | 34,5 % *(14,12 % Wörter)* |
+| **🐝 Buchstabierbiene** | **92,7 %** | **94,6 %** | **70,4 %** | **89,7 %** *(MC: 89,6 %, Chat: 89,8 %)* |
+| Spell Checker *(Mrbysco 16.0)* | 72,9 % | 78,2 % | 18,4 % | 36,8 % *(MC: 43,3 %, Chat: 18,6 %)* |
+| Chat Spellcheck *(2.0.1)* | 58,8 % | 63,7 % | 31,6 % | 83,0 % *(MC: 86,0 %, Chat: 74,6 %)* |
 
-*Bei den 7 deutschen Grundschul-Lautkategorien liegt Buchstabierbiene zwischen **96,0 % und 99,6 % Top-1** — und erzeugt im echten Minecraft-Chat weniger als halb so viele unnötige Markierungen wie Standard-Spellchecker.*
+<br/>
+
+<p align="center">
+  <img src="docs/screenshots/benchmark_overview.png" alt="Benchmark Gesamtvergleich" width="760"/>
+</p>
+<p align="center">
+  <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
+</p>
+
+*Bei den 7 deutschen Grundschul-Lautkategorien liegt Buchstabierbiene zwischen **95,6 % und 99,6 % Top-1**, liefert bei **99,7 %** der Fehler sinnvolle Vorschläge — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
 
 </details>
 
