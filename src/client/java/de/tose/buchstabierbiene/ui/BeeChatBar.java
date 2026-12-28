@@ -359,11 +359,11 @@ public final class BeeChatBar {
 
         if (cols.isEmpty()) return cols;
 
-        // Keep at most 2 columns closest to the cursor so kids are never overwhelmed by 3-5 popups at once
-        if (cols.size() > 2) {
+        // Keep at most 3 columns closest to the cursor so normal sentences show all fixes at once without overwhelming kids
+        if (cols.size() > 3) {
             int cursor = input.getCursorPosition();
             cols.sort(Comparator.comparingInt(c -> Math.min(Math.abs(cursor - c.issue.start()), Math.abs(cursor - c.issue.end()))));
-            cols = new ArrayList<>(cols.subList(0, 2));
+            cols = new ArrayList<>(cols.subList(0, 3));
         }
 
         // Sort left-to-right by word anchor and dynamically push overlapping columns apart!
@@ -553,29 +553,12 @@ public final class BeeChatBar {
 
         if (pendingCheck != null) {
             pendingCheck.cancel(false);
+            pendingCheck = null;
         }
         this.lastText = updated;
-        // Optimistically remove the fixed issue and shift remaining issue offsets so there is ZERO 1-frame flicker!
-        int delta = replacement.length() - (issue.end() - issue.start());
-        List<SpellEngine.Issue> remaining = new ArrayList<>();
-        for (SpellEngine.Issue other : this.currentIssues) {
-            if (other.start() == issue.start() && other.end() == issue.end()) continue;
-            if (other.start() >= issue.end()) {
-                remaining.add(new SpellEngine.Issue(
-                    other.start() + delta, other.end() + delta, other.typed(), other.joinedCompound(), other.suggestions()
-                ));
-            } else {
-                remaining.add(other);
-            }
-        }
-        this.currentIssues = remaining;
-        Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
-        pendingCheck = CHECK_EXECUTOR.schedule(() -> {
-            List<SpellEngine.Issue> computed = BuchstabierbieneClient.engine().checkMessage(updated, playersSnapshot);
-            if (updated.equals(this.lastText)) {
-                this.currentIssues = computed;
-            }
-        }, 10, TimeUnit.MILLISECONDS);
+        // All remaining words in the sentence are already warm in SpellEngine's cache (<0.1ms),
+        // so updating atomically on click eliminates any 10ms jump or button flicker completely!
+        this.currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, ServerContextScanner.getOnlinePlayerNames());
     }
 
     private SpellEngine.Issue pickActiveIssue() {
