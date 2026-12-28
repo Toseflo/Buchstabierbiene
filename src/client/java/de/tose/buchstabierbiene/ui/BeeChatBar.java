@@ -99,6 +99,7 @@ public final class BeeChatBar {
     private long selfTypeNudgeUntilMs = 0L;
 
     private int beeX, beeY, beeW, beeH;
+    private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
     private final List<ChipRect> chips = new ArrayList<>();
 
     public BeeChatBar(Screen parentScreen, EditBox input) {
@@ -141,6 +142,7 @@ public final class BeeChatBar {
         boolean celebrating = praiseText != null && now < praiseUntilMs;
 
         chips.clear();
+        capsBtnW = 0;
         Font font = Minecraft.getInstance().font;
         int cursorX = barX;
 
@@ -170,6 +172,31 @@ public final class BeeChatBar {
             int ww = Math.min(availableW, font.width(msg) + 14);
             HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, ww, 20, WARN_BG, WARN_BORDER);
             graphics.text(font, font.plainSubstrByWidth(msg, Math.max(10, ww - 14)), cursorX + 7, barY + 7, WARN_TEXT, false);
+            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+            return;
+        }
+
+        // 3b. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) with 1-click "klein schreiben" helper!
+        if (cfg.familyFriendlyHint && isAccidentalCapsLock(text)) {
+            String btnLabel = "klein schreiben";
+            int bw = font.width(btnLabel) + 12;
+            String msg = "Psst — Feststelltaste (Caps Lock) noch an?";
+            int maxMsgW = Math.max(60, availableW - bw - 18);
+            String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
+            int mw = font.width(fitMsg) + 14;
+            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, mw, 20, WARN_BG, WARN_BORDER);
+            graphics.text(font, fitMsg, cursorX + 7, barY + 7, WARN_TEXT, false);
+
+            capsBtnX = cursorX + mw + 4;
+            capsBtnY = barY + 1;
+            capsBtnW = bw;
+            capsBtnH = 20;
+            boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
+                && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH;
+            HoneyUi.drawRoundedBox(graphics, capsBtnX, capsBtnY, capsBtnW, capsBtnH,
+                capsHover ? CHIP_HOVER : CHIP_TOP_BG, capsHover ? TEXT_CHANGED : BAR_BORDER);
+            graphics.text(font, btnLabel, capsBtnX + 6, capsBtnY + 6, TEXT_CHANGED, false);
+
             if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
             return;
         }
@@ -381,7 +408,14 @@ public final class BeeChatBar {
         if (!ModConfig.get().enabled) return false;
 
         if (beeW > 0 && mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH) {
-            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && capsBtnW > 0
+            && mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
+            && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH) {
+            fixCapsLockInInput();
+            return true;
+        }
+
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 Minecraft.getInstance().gui.setScreen(new BienenHeftScreen(parentScreen));
                 return true;
             } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
@@ -512,8 +546,9 @@ public final class BeeChatBar {
         input.setHighlightPos(newCursor);
 
         lastActiveIssue = null;
+        boolean alreadyInHeft = BienenHeft.hasWord(replacement);
         BienenHeft.recordImproved(issue.typed(), replacement, suggestion.tip(), false);
-        showPraise("Gemerkt: \"" + replacement + "\"");
+        showPraise((alreadyInHeft ? "Verbessert: \"" : "Ins Heft: \"") + replacement + "\"");
         playGentleChime(1.1f);
 
         if (pendingCheck != null) {
@@ -589,6 +624,38 @@ public final class BeeChatBar {
             out.add(tok.text().toLowerCase(Locale.GERMAN));
         }
         return out;
+    }
+
+    private static boolean isAccidentalCapsLock(String text) {
+        int start = TextTokenizer.extractChatBodyStart(text);
+        if (start < 0) return false;
+        int letters = 0, upper = 0;
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isLetter(c)) {
+                letters++;
+                if (Character.isUpperCase(c)) upper++;
+            }
+        }
+        return letters >= 8 && upper * 100 >= letters * 75;
+    }
+
+    private void fixCapsLockInInput() {
+        String text = input.getValue();
+        int start = TextTokenizer.extractChatBodyStart(text);
+        if (start < 0 || start >= text.length()) return;
+        String prefix = text.substring(0, start);
+        String body = text.substring(start).toLowerCase(Locale.GERMAN);
+        if (!body.isEmpty() && Character.isLetter(body.charAt(0))) {
+            body = Character.toUpperCase(body.charAt(0)) + body.substring(1);
+        }
+        String fixed = prefix + body;
+        input.setValue(fixed);
+        input.setCursorPosition(fixed.length());
+        input.setHighlightPos(fixed.length());
+        capsBtnW = 0;
+        playGentleChime(1.15f);
+        onTextChanged(fixed, BuchstabierbieneClient.engine());
     }
 
     private void showPraise(String text) {

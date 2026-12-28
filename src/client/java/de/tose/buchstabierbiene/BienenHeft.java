@@ -181,6 +181,10 @@ public final class BienenHeft {
         }
     }
 
+    public static synchronized boolean hasWord(String word) {
+        return word != null && data.entries.containsKey(word.toLowerCase(Locale.GERMAN));
+    }
+
     public static synchronized int getTotalBienchen() {
         return data.totalBienchen;
     }
