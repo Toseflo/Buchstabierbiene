@@ -235,6 +235,14 @@ unnormal
 evt
 uff
 naacht
+hitten
+crashen
+leveln
+rechtsklicken
+reloggen
+reloggst
+dorfis
+rtp
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe

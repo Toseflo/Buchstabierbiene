@@ -35,7 +35,7 @@ public final class SpellEngine {
 
     /** Extra colloquial / dialectal words accepted in RELAXED mode (still gently corrected in NORMAL & STRICT). */
     private static final Set<String> RELAXED_COLLOQUIAL = Set.of(
-        "is", "nich", "net", "ned", "dat", "wat", "bissel", "gehn", "drinne",
+        "is", "nich", "net", "ned", "dat", "wat", "bissel", "gehn", "schaun", "gesehn", "stehn", "drinne",
         "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "iwi", "iwas", "ih", "wech", "ebend", "ma"
     );
 
