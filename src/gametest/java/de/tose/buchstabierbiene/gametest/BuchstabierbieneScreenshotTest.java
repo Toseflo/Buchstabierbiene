@@ -31,21 +31,21 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
 
             // Seed sample practice words with realistic child-friendly Eselsbrücken & varying honeycomb progress
             context.runOnClient(mc -> {
-                BienenHeft.recordImproved("bettwesche", "Bettwäsche", "Wie waschen!", true);
+                BienenHeft.recordImproved("heuser", "Häuser", "Wie Haus!", true);
                 BienenHeft.recordImproved("fil", "viel", "Mit v und ie!", true);
                 BienenHeft.recordImproved("geshänk", "Geschenk", "Mit sch!", false);
                 BienenHeft.recordImproved("bwoner", "Bewohner", "Mit leisem h!", false);
                 // Give two entries 1 and 2 filled honeycomb cells so we can visually inspect filled + empty cells
                 for (var e : BienenHeft.getPracticeWords()) {
                     if (e.word.equals("viel")) e.timesMastered = 2;
-                    else if (e.word.equals("Bettwäsche")) e.timesMastered = 1;
+                    else if (e.word.equals("Häuser")) e.timesMastered = 1;
                 }
             });
 
             // 1. Chat with 3 errors (every single underlined word has its own box, no English system chat!)
             context.runOnClient(mc -> {
                 ModConfig.get().selfTypeMode = false;
-                mc.gui.setScreen(new ChatScreen("ich habe bettwesche und wi fil", false));
+                mc.gui.setScreen(new ChatScreen("ich baue heuser und wi fil", false));
             });
             context.waitTicks(6);
             context.takeScreenshot(TestScreenshotOptions.of("01_chat_suggestions").disableCounterPrefix());
@@ -53,7 +53,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             // 2. Chat in "Selbst abtippen" mode
             context.runOnClient(mc -> {
                 ModConfig.get().selfTypeMode = true;
-                mc.gui.setScreen(new ChatScreen("ich habe bettwesche bekomen", false));
+                mc.gui.setScreen(new ChatScreen("ich habe heuser bekomen", false));
             });
             context.waitTicks(6);
             context.takeScreenshot(TestScreenshotOptions.of("02_chat_selftype").disableCounterPrefix());

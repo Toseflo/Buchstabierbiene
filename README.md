@@ -29,7 +29,7 @@
 | 💛 Für Eltern (Digital) | 🐝 Für Kinder (Ausdruckbar) |
 | :--- | :--- |
 | **[Eltern-Info als PDF öffnen](docs/Buchstabierbiene-Elterninfo.pdf)** | **[Kinder-Anleitung als PDF öffnen](docs/Buchstabierbiene-fuer-Kinder.pdf)** |
-| *1 Seite im Querformat — kompakt erklärt, ideal zum Weiterleiten per WhatsApp oder E-Mail.* | *1 Seite A4 quer auf weißem Papier (druckerfreundlich) — mit Bildern, Honigwaben & Bienen-Rängen für den Schreibtisch.* |
+| *1 Seite im Querformat — kompakt erklärt, ideal zum Weiterleiten per WhatsApp oder E-Mail.* | *1 Seite A5 quer auf weißem Papier (druckerfreundlich) — handliche Schreibtischkarte, lässt sich auch 2× auf ein A4-Blatt drucken.* |
 
 ---
 
@@ -37,9 +37,9 @@
 
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
-| ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`bettwesche` → `Bettw`**`ä`**`sche`). |
+| ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). |
 | ✏️ **„Schreiben nach Gehör“** | Speziell für Kinder bis ca. 9 Jahre entwickelt: erkennt typische Grundschul-Lautfehler (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und meckert nicht über normale Kleinschreibung oder Minecraft-Begriffe. |
-| 📒 **Eigenes Bienen-Heft** | Persönliche Stolperwörter landen im liebevoll gestalteten Schulheft — dort steht immer nur die **richtige** Schreibweise mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie waschen!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
+| 📒 **Eigenes Bienen-Heft** | Persönliche Stolperwörter landen im liebevoll gestalteten Schulheft — dort steht immer nur die **richtige** Schreibweise mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
 | 🍯 **Honigwaben statt Noten** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt. |
 | ⌨️ **Selbst abtippen (optional)** | Auf Wunsch ersetzt ein Klick das Wort nicht automatisch, sondern zeigt es als ruhige Vorlage zum Selbst-Abschreiben. |
 | 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran, es freundlicher zu sagen — ohne Schimpfen, ohne das böse Wort zu wiederholen und ohne den Chat zu blockieren. |
