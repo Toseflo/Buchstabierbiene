@@ -52,7 +52,9 @@ public final class SpellEngine {
     private final GermanPhonetics phonetics = new GermanPhonetics();
     private final Set<String> allowlist = ConcurrentHashMap.newKeySet();
     private final Set<String> domainTerms = ConcurrentHashMap.newKeySet();
+    private final Set<String> persistentNicknames = ConcurrentHashMap.newKeySet();
     private final Set<String> sessionNicknames = Collections.synchronizedSet(new LinkedHashSet<>());
+    private final Map<String, Integer> greetedCounts = new ConcurrentHashMap<>();
     private final Map<String, Boolean> correctCache = new ConcurrentHashMap<>();
     private final Map<String, List<Suggestion>> suggestionCache = new ConcurrentHashMap<>();
 
@@ -195,24 +197,37 @@ public final class SpellEngine {
         return issues;
     }
 
+    public void addPersistentNicknames(Collection<String> names) {
+        if (names == null) return;
+        for (String n : names) {
+            if (n != null && n.length() >= 3) {
+                persistentNicknames.add(n.toLowerCase(Locale.GERMAN));
+            }
+        }
+    }
+
     public void clearSessionNicknames() {
         sessionNicknames.clear();
+        greetedCounts.clear();
     }
 
     /**
      * Safely learns a player nickname ONLY when a message is actually sent (never mid-typing!),
      * right after a strong greeting without sentence-ending punctuation, and with frequency-coupled
      * distance + phonetic veto so real German typos (like "hi frund") are NEVER learned.
+     *
+     * @return list of nicknames verified >= 2 times that are safe to persist locally
      */
-    public void observeSentMessage(String message, Collection<String> onlinePlayers) {
-        if (!ready || message == null || message.isBlank() || message.startsWith("/")) return;
+    public List<String> observeSentMessage(String message, Collection<String> onlinePlayers) {
+        if (!ready || message == null || message.isBlank() || message.startsWith("/")) return List.of();
         List<TextTokenizer.Token> tokens = TextTokenizer.tokenize(message);
-        if (tokens.size() < 2) return;
+        if (tokens.size() < 2) return List.of();
 
         Set<String> playerNames = onlinePlayers == null || onlinePlayers.isEmpty()
             ? Set.of()
             : TextTokenizer.expandPlayerNicknames(onlinePlayers);
 
+        List<String> readyToPersist = new ArrayList<>();
         for (int i = 1; i < tokens.size(); i++) {
             TextTokenizer.Token prev = tokens.get(i - 1);
             TextTokenizer.Token cur = tokens.get(i);
@@ -226,25 +241,30 @@ public final class SpellEngine {
             String lower = word.toLowerCase(Locale.GERMAN);
             if (lower.length() < 3 || lower.length() > 16) continue;
             if (FORCE_FLAG.contains(lower) || !phonetics.overrideSuggestions(lower).isEmpty()) continue;
-            if (isAccepted(word, playerNames)) continue;
+            if (persistentNicknames.contains(lower) || playerNames.contains(lower)) continue;
+            // Allow incrementing count for a session nickname seen a 2nd time, but skip normal dictionary words
+            boolean alreadySession = sessionNicknames.contains(lower);
+            if (!alreadySession && isAccepted(word, playerNames)) continue;
             if (FamilyFriendlyFilter.check(word).isPresent()) continue;
 
-            List<Suggestion> sugs = suggest(word);
-            boolean safeNickname;
-            if (sugs.isEmpty()) {
-                safeNickname = true;
-            } else {
-                String bestWord = sugs.get(0).word();
-                String bestLow = bestWord.toLowerCase(Locale.GERMAN);
-                double dist = GermanPhonetics.weightedDistance(lower, bestLow);
-                int rank = phonetics.frequencyRank(bestWord);
-                boolean samePKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(bestLow));
-                if (samePKey && rank < 15_000) {
-                    safeNickname = false; // Phonetic veto (blocks "froind", "schats", etc.)
-                } else if (rank < 3_000) {
-                    safeNickname = dist > 1.05; // Blocks 1-char typos of common words ("frund", "leut", "shön")
+            boolean safeNickname = alreadySession;
+            if (!safeNickname) {
+                List<Suggestion> sugs = suggest(word);
+                if (sugs.isEmpty()) {
+                    safeNickname = true;
                 } else {
-                    safeNickname = dist >= 0.95; // Allows real nicknames near rare words ("Archy"->"Arche", "Poli"->"Pole")
+                    String bestWord = sugs.get(0).word();
+                    String bestLow = bestWord.toLowerCase(Locale.GERMAN);
+                    double dist = GermanPhonetics.weightedDistance(lower, bestLow);
+                    int rank = phonetics.frequencyRank(bestWord);
+                    boolean samePKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(bestLow));
+                    if (samePKey && rank < 15_000) {
+                        safeNickname = false; // Phonetic veto (blocks "froind", "schats", etc.)
+                    } else if (rank < 3_000) {
+                        safeNickname = dist > 1.05; // Blocks 1-char typos of common words ("frund", "leut", "shön")
+                    } else {
+                        safeNickname = dist >= 0.95; // Allows real nicknames near rare words ("Archy"->"Arche", "Poli"->"Pole")
+                    }
                 }
             }
 
@@ -259,8 +279,14 @@ public final class SpellEngine {
                     }
                     sessionNicknames.add(lower);
                 }
+                int seen = greetedCounts.merge(lower, 1, Integer::sum);
+                if (seen >= 2) {
+                    persistentNicknames.add(lower);
+                    readyToPersist.add(lower);
+                }
             }
         }
+        return readyToPersist;
     }
 
     /**
@@ -271,7 +297,7 @@ public final class SpellEngine {
         if (word == null || word.length() < 2) return true;
         String lower = word.toLowerCase(Locale.GERMAN);
 
-        if (playerNames.contains(lower) || sessionNicknames.contains(lower)) return true;
+        if (playerNames.contains(lower) || persistentNicknames.contains(lower) || sessionNicknames.contains(lower)) return true;
         if (FORCE_FLAG.contains(lower)) return false;
         if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
 
@@ -338,11 +364,11 @@ public final class SpellEngine {
 
         List<String> hunspellSugs = new ArrayList<>();
         try {
-            hunspellSugs.addAll(deSuggester.suggestWithTimeout(lower, 45, () -> {}));
+            hunspellSugs.addAll(deSuggester.suggestWithTimeout(lower, 90, () -> {}));
             // Skip slow second capitalized Hunspell pass if our fast phonetic index already found >= 3 candidates
             if (hunspellSugs.size() < 4 && candidatePool.size() < 3) {
                 String cap = capitalize(lower);
-                for (String s : deSuggester.suggestWithTimeout(cap, 30, () -> {})) {
+                for (String s : deSuggester.suggestWithTimeout(cap, 45, () -> {})) {
                     if (!hunspellSugs.contains(s)) hunspellSugs.add(s);
                 }
             }

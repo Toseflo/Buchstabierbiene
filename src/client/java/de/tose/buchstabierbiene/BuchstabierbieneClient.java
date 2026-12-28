@@ -27,7 +27,9 @@ public final class BuchstabierbieneClient implements ClientModInitializer {
     public void onInitializeClient() {
         ModConfig.load();
         BienenHeft.load();
+        NicknameStore.load();
         ENGINE.setEnableEnglish(ModConfig.get().enableEnglish);
+        ENGINE.addPersistentNicknames(NicknameStore.getAll());
 
         // Load dictionaries & phonetic index asynchronously so game startup stays instant
         Thread loader = new Thread(() -> {

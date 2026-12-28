@@ -5,6 +5,7 @@ import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
+import de.tose.buchstabierbiene.NicknameStore;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.TextTokenizer;
@@ -420,7 +421,13 @@ public final class BeeChatBar {
 
     public void onMessageSent(String message) {
         if (!ModConfig.get().enabled || message == null || message.startsWith("/")) return;
-        BuchstabierbieneClient.engine().observeSentMessage(message, getOnlinePlayerNames());
+        Collection<String> online = getOnlinePlayerNames();
+        if (NicknameStore.rememberOnlineNames(online)) {
+            BuchstabierbieneClient.engine().addPersistentNicknames(NicknameStore.getAll());
+        }
+        for (String verified : BuchstabierbieneClient.engine().observeSentMessage(message, online)) {
+            NicknameStore.rememberVerifiedNickname(verified);
+        }
         List<String> mastered = BienenHeft.checkMasteredInSentMessage(message);
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
