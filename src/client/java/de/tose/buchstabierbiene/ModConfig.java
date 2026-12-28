@@ -65,11 +65,14 @@ public final class ModConfig {
     }
 
     public static void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(instance), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/config.json nicht speichern.", e);
-        }
+        String snapshot = GSON.toJson(instance);
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            try {
+                Files.createDirectories(CONFIG_PATH.getParent());
+                Files.writeString(CONFIG_PATH, snapshot, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/config.json nicht speichern.", e);
+            }
+        });
     }
 }

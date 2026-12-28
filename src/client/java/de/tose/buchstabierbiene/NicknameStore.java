@@ -83,11 +83,14 @@ public final class NicknameStore {
     }
 
     private static void save() {
-        try {
-            Files.createDirectories(NAMES_PATH.getParent());
-            Files.writeString(NAMES_PATH, GSON.toJson(KNOWN_NAMES), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/namen.json nicht speichern.", e);
-        }
+        String snapshot = GSON.toJson(KNOWN_NAMES);
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            try {
+                Files.createDirectories(NAMES_PATH.getParent());
+                Files.writeString(NAMES_PATH, snapshot, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/namen.json nicht speichern.", e);
+            }
+        });
     }
 }

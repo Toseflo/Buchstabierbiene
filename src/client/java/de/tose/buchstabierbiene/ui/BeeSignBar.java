@@ -15,7 +15,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.*;
-import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /**
@@ -41,18 +40,8 @@ public final class BeeSignBar {
         }
     }
 
-    private static final ScheduledExecutorService SIGN_CHECK_EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Buchstabierbiene-SignCheck");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private volatile String lastText = "";
+    private final AsyncSpellTracker tracker = new AsyncSpellTracker();
     private int lastLineIndex = -1;
-    private volatile long lastEditMs = 0L;
-    private volatile List<SpellEngine.Issue> currentIssues = List.of();
-    private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
-    private ScheduledFuture<?> pendingCheck = null;
     private final List<ChipRect> chips = new ArrayList<>();
 
     public void render(GuiGraphicsExtractor g, int screenWidth, int screenHeight, int lineIndex, String currentLine, int mouseX, int mouseY) {
@@ -65,33 +54,18 @@ public final class BeeSignBar {
         String text = currentLine == null ? "" : currentLine;
         long now = System.currentTimeMillis();
         boolean switchedLine = (lineIndex != lastLineIndex);
-        if (switchedLine || !text.equals(lastText)) {
+        if (switchedLine || !text.equals(tracker.lastText())) {
             lastLineIndex = lineIndex;
-            lastText = text;
-            lastEditMs = switchedLine ? 0L : now;
-            currentWarning = FamilyFriendlyFilter.check(text);
-            if (pendingCheck != null) {
-                pendingCheck.cancel(false);
-            }
-            if (text.isBlank()) {
-                currentIssues = List.of();
-            } else {
-                Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
-                pendingCheck = SIGN_CHECK_EXECUTOR.schedule(() -> {
-                    List<SpellEngine.Issue> computed = engine.checkMessage(text, playersSnapshot);
-                    if (text.equals(this.lastText)) {
-                        this.currentIssues = computed;
-                    }
-                }, 35, TimeUnit.MILLISECONDS);
-            }
+            tracker.onTextChanged(text, engine, switchedLine);
         }
 
         chips.clear();
         Font font = Minecraft.getInstance().font;
         int barY = Math.min(screenHeight - 54, screenHeight / 4 + 114);
 
-        if (cfg.familyFriendlyHint && currentWarning.isPresent()) {
-            String msg = currentWarning.get().message();
+        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
+        if (cfg.familyFriendlyHint && warning.isPresent()) {
+            String msg = warning.get().message();
             int bw = font.width(msg) + 34;
             int bx = (screenWidth - bw) / 2;
             HoneyUi.drawRoundedBox(g, bx, barY, bw, 22, WARN_BG, WARN_BORDER);
@@ -100,14 +74,13 @@ public final class BeeSignBar {
             return;
         }
 
-        // Find the last finished issue on the active sign line (wait 1.5s or space/punctuation for the word still being typed)
+        // Find the last finished issue on the active sign line using the shared AsyncSpellTracker timing
+        List<SpellEngine.Issue> issues = tracker.currentIssues();
         SpellEngine.Issue active = null;
-        for (int i = currentIssues.size() - 1; i >= 0; i--) {
-            SpellEngine.Issue cand = currentIssues.get(i);
+        for (int i = issues.size() - 1; i >= 0; i--) {
+            SpellEngine.Issue cand = issues.get(i);
             if (cand.suggestions().isEmpty()) continue;
-            if (cand.end() > text.length() || !text.regionMatches(cand.start(), cand.typed(), 0, cand.typed().length())) continue;
-            if (cand.end() < text.length() && Character.isLetter(text.charAt(cand.end()))) continue;
-            if (cand.end() == text.length() && now - lastEditMs < 1_500L) continue;
+            if (tracker.isActivelyTyping(cand, text, text.length(), now)) continue;
             active = cand;
             break;
         }
@@ -170,14 +143,7 @@ public final class BeeSignBar {
                         SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
                     );
                 }
-                if (pendingCheck != null) {
-                    pendingCheck.cancel(false);
-                    pendingCheck = null;
-                }
-                lastText = updated;
-                lastEditMs = 0L;
-                currentWarning = FamilyFriendlyFilter.check(updated);
-                currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, ServerContextScanner.getOnlinePlayerNames());
+                tracker.updateImmediately(updated, BuchstabierbieneClient.engine());
                 return true;
             }
         }

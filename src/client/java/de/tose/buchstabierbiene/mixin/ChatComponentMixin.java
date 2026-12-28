@@ -30,8 +30,11 @@ public abstract class ChatComponentMixin {
         ServerContextScanner.ensureSessionCurrent();
         String raw = message.getString();
         if (raw == null || raw.isBlank()) return;
-        for (String learned : engine.observeIncomingChat(raw, ServerContextScanner.getOnlinePlayerNames())) {
-            NicknameStore.rememberVerifiedNickname(learned);
-        }
+        var onlineSnapshot = ServerContextScanner.getOnlinePlayerNames();
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            for (String learned : engine.observeIncomingChat(raw, onlineSnapshot)) {
+                NicknameStore.rememberVerifiedNickname(learned);
+            }
+        });
     }
 }

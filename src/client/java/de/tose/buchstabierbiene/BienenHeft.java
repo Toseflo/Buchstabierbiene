@@ -78,12 +78,15 @@ public final class BienenHeft {
     }
 
     public static synchronized void save() {
-        try {
-            Files.createDirectories(HEFT_PATH.getParent());
-            Files.writeString(HEFT_PATH, GSON.toJson(data), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            BuchstabierbieneClient.LOGGER.warn("Konnte Bienen-Heft nicht speichern.", e);
-        }
+        String snapshot = GSON.toJson(data);
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            try {
+                Files.createDirectories(HEFT_PATH.getParent());
+                Files.writeString(HEFT_PATH, snapshot, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                BuchstabierbieneClient.LOGGER.warn("Konnte Bienen-Heft nicht speichern.", e);
+            }
+        });
     }
 
     /**
@@ -202,6 +205,12 @@ public final class BienenHeft {
 
     public static synchronized boolean hasWord(String word) {
         return word != null && data.entries.containsKey(word.toLowerCase(Locale.GERMAN));
+    }
+
+    public static synchronized int getMasteredCount(String word) {
+        if (word == null) return 0;
+        WordEntry entry = data.entries.get(word.toLowerCase(Locale.GERMAN));
+        return entry != null ? entry.timesMastered : 0;
     }
 
     public static synchronized int getTotalBienchen() {

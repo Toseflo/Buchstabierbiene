@@ -24,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.*;
-import java.util.concurrent.*;
 
 /**
  * Kid-friendly dynamic suggestion overlay above the Minecraft chat input box:
@@ -77,21 +76,10 @@ public final class BeeChatBar {
         }
     }
 
-    private static final ScheduledExecutorService CHECK_EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Buchstabierbiene-Check");
-        t.setDaemon(true);
-        return t;
-    });
-
     private final Screen parentScreen;
     private final EditBox input;
-
-    private volatile String lastText = "";
-    private volatile long lastEditMs = 0L;
-    private volatile List<SpellEngine.Issue> currentIssues = List.of();
-    private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private final AsyncSpellTracker tracker = new AsyncSpellTracker();
     private SpellEngine.Issue lastActiveIssue = null;
-    private ScheduledFuture<?> pendingCheck = null;
 
     private String praiseText = null;
     private long praiseUntilMs = 0L;
@@ -119,7 +107,7 @@ public final class BeeChatBar {
         ServerContextScanner.refreshIfNeeded();
 
         String text = input.getValue();
-        if (!text.equals(lastText)) {
+        if (!text.equals(tracker.lastText())) {
             onTextChanged(text, engine);
         }
 
@@ -131,7 +119,7 @@ public final class BeeChatBar {
         }
 
         // 1. Draw friendly wavy underlines beneath misspelled words
-        if (cfg.showUnderline && (!currentIssues.isEmpty() || (cfg.familyFriendlyHint && currentWarning.isPresent()))) {
+        if (cfg.showUnderline && (!tracker.currentIssues().isEmpty() || (cfg.familyFriendlyHint && tracker.currentWarning().isPresent()))) {
             drawUnderlines(graphics, text, active);
         }
 
@@ -170,7 +158,7 @@ public final class BeeChatBar {
         int availableW = Math.max(40, maxBarRight - cursorX);
 
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) with 1-click "klein schreiben" helper!
-        if (cfg.familyFriendlyHint && currentWarning.isEmpty() && isAccidentalCapsLock(text)) {
+        if (cfg.familyFriendlyHint && tracker.currentWarning().isEmpty() && isAccidentalCapsLock(text)) {
             String btnLabel = "klein schreiben";
             int bw = font.width(btnLabel) + 12;
             String msg = "Psst — Feststelltaste (Caps Lock) noch an?";
@@ -200,11 +188,12 @@ public final class BeeChatBar {
         // 5. Speech bubble right next to the bee (as if the bee is saying it!):
         // Friendly-language reminder takes priority over praise, while keeping spelling columns visible on the left!
         int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
-        boolean hasFriendlyWarn = cfg.familyFriendlyHint && currentWarning.isPresent();
+        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
+        boolean hasFriendlyWarn = cfg.familyFriendlyHint && warning.isPresent();
         if (hasFriendlyWarn || celebrating) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int freeSpace = bubbleRight - colsRightEdge - 8;
-            String bubbleMsg = hasFriendlyWarn ? currentWarning.get().message() : praiseText;
+            String bubbleMsg = hasFriendlyWarn ? warning.get().message() : praiseText;
             int bBg = hasFriendlyWarn ? WARN_BG : PRAISE_BG;
             int bBorder = hasFriendlyWarn ? WARN_BORDER : PRAISE_BORDER;
             int bText = hasFriendlyWarn ? WARN_TEXT : 0xFFBBF7D0;
@@ -344,7 +333,7 @@ public final class BeeChatBar {
 
         long now = System.currentTimeMillis();
         List<WordColumn> cols = new ArrayList<>();
-        for (SpellEngine.Issue issue : currentIssues) {
+        for (SpellEngine.Issue issue : tracker.currentIssues()) {
             if (issue.suggestions().isEmpty()) continue;
             if (isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
@@ -584,26 +573,25 @@ public final class BeeChatBar {
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null) {
-                mc.player.sendOverlayMessage(
-                    Component.literal("★ Prima! \"" + mastered.get(0) + "\" selbst richtig geschrieben! (+2 Bienchen)")
-                        .withColor(0xFF86EFAC)
-                );
+            if (mc.gui != null && mc.gui.toastManager() != null) {
+                String word = mastered.get(0);
+                mc.gui.toastManager().addToast(new BeePraiseToast(word, BienenHeft.getMasteredCount(word)));
             }
         }
     }
 
     private void onTextChanged(String newText, SpellEngine engine) {
+        String prevText = tracker.lastText();
         if (lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
             Set<String> newTokens = extractLowerTokens(newText);
-            Set<String> oldTokens = extractLowerTokens(lastText);
+            Set<String> oldTokens = extractLowerTokens(prevText);
             String typedLow = lastActiveIssue.typed().toLowerCase(Locale.GERMAN);
 
             if (!newTokens.contains(typedLow)) {
                 for (SpellEngine.Suggestion sug : lastActiveIssue.suggestions()) {
                     String sugLow = sug.word().toLowerCase(Locale.GERMAN);
                     boolean matched = sugLow.contains(" ")
-                        ? newText.toLowerCase(Locale.GERMAN).contains(sugLow) && !lastText.toLowerCase(Locale.GERMAN).contains(sugLow)
+                        ? newText.toLowerCase(Locale.GERMAN).contains(sugLow) && !prevText.toLowerCase(Locale.GERMAN).contains(sugLow)
                         : newTokens.contains(sugLow) && !oldTokens.contains(sugLow);
                     if (matched) {
                         assistedWordsInCurrentMessage.add(sugLow);
@@ -619,28 +607,10 @@ public final class BeeChatBar {
             }
         }
 
-        this.lastText = newText;
-        this.lastEditMs = System.currentTimeMillis();
-        this.currentWarning = ModConfig.get().familyFriendlyHint
-            ? FamilyFriendlyFilter.check(newText)
-            : Optional.empty();
-
-        if (pendingCheck != null) {
-            pendingCheck.cancel(false);
-        }
         if (newText.isBlank()) {
-            this.currentIssues = List.of();
             this.assistedWordsInCurrentMessage.clear();
-            return;
         }
-        Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
-        // Run spellcheck asynchronously with a tiny 35ms debounce so typing stays 100% 0ms lag-free!
-        pendingCheck = CHECK_EXECUTOR.schedule(() -> {
-            List<SpellEngine.Issue> computed = engine.checkMessage(newText, playersSnapshot);
-            if (newText.equals(this.lastText)) {
-                this.currentIssues = computed;
-            }
-        }, 35, TimeUnit.MILLISECONDS);
+        tracker.onTextChanged(newText, engine, false);
     }
 
     private void applySuggestion(SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
@@ -661,22 +631,17 @@ public final class BeeChatBar {
         showPraise((alreadyInHeft ? "Verbessert: \"" : "Ins Heft: \"") + replacement + "\"");
         playGentleChime(1.1f);
 
-        if (pendingCheck != null) {
-            pendingCheck.cancel(false);
-            pendingCheck = null;
-        }
-        this.lastText = updated;
-        // All remaining words in the sentence are already warm in SpellEngine's cache (<0.1ms),
-        // so updating atomically on click eliminates any 10ms jump or button flicker completely!
-        this.currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, ServerContextScanner.getOnlinePlayerNames());
+        // Warm cache update eliminates any 10ms jump or button flicker completely
+        tracker.updateImmediately(updated, BuchstabierbieneClient.engine());
     }
 
     private SpellEngine.Issue pickActiveIssue() {
-        if (currentIssues.isEmpty()) return null;
+        List<SpellEngine.Issue> issues = tracker.currentIssues();
+        if (issues.isEmpty()) return null;
         int cursor = input.getCursorPosition();
         SpellEngine.Issue best = null;
         int bestDist = Integer.MAX_VALUE;
-        for (SpellEngine.Issue issue : currentIssues) {
+        for (SpellEngine.Issue issue : issues) {
             if (issue.suggestions().isEmpty()) continue;
             if (cursor >= issue.start() && cursor <= issue.end() + 1) {
                 return issue;
@@ -703,8 +668,9 @@ public final class BeeChatBar {
         long now = System.currentTimeMillis();
 
         // Clearly highlight any unfriendly word directly inside the chat input (soft coral highlight + bold wavy underline)
-        if (ModConfig.get().familyFriendlyHint && currentWarning.isPresent()) {
-            FamilyFriendlyFilter.Warning warn = currentWarning.get();
+        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
+        if (ModConfig.get().familyFriendlyHint && warning.isPresent()) {
+            FamilyFriendlyFilter.Warning warn = warning.get();
             if (warn.end() > displayPos) {
                 int visStart = Math.max(0, warn.start() - displayPos);
                 int visEnd = Math.min(visiblePrefixBase.length(), warn.end() - displayPos);
@@ -723,7 +689,7 @@ public final class BeeChatBar {
             }
         }
 
-        for (SpellEngine.Issue issue : currentIssues) {
+        for (SpellEngine.Issue issue : tracker.currentIssues()) {
             if (issue.suggestions().isEmpty()) continue;
             if (isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
@@ -735,8 +701,8 @@ public final class BeeChatBar {
             int x2 = Math.min(maxRight, textX + font.width(visiblePrefixBase.substring(0, visEnd)));
             if (x2 <= x1) continue;
 
-            boolean isWarnWord = ModConfig.get().familyFriendlyHint && currentWarning.isPresent()
-                && issue.start() >= currentWarning.get().start() && issue.end() <= currentWarning.get().end();
+            boolean isWarnWord = ModConfig.get().familyFriendlyHint && warning.isPresent()
+                && issue.start() >= warning.get().start() && issue.end() <= warning.get().end();
             boolean isActive = (issue == active);
             int color = isWarnWord ? WARN_BORDER : (isActive ? UNDERLINE_ACTIVE : UNDERLINE_OTHER);
             int thickness = (isActive || isWarnWord) ? 2 : 1;
@@ -761,12 +727,7 @@ public final class BeeChatBar {
      * or on the word currently being typed at the cursor until finished (space/punctuation) or 1.5s pause!
      */
     private boolean isActivelyTypingIssue(SpellEngine.Issue issue, String text, long now) {
-        if (issue.end() > text.length()) return true;
-        if (issue.end() < text.length() && Character.isLetter(text.charAt(issue.end()))) return true;
-        if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return true;
-        if (now - lastEditMs >= 1_500L) return false;
-        int cursor = input.getCursorPosition();
-        return cursor >= issue.start() && cursor <= issue.end();
+        return tracker.isActivelyTyping(issue, text, input.getCursorPosition(), now);
     }
 
     private static boolean isAccidentalCapsLock(String text) {

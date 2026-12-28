@@ -9,6 +9,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Client entrypoint for Buchstabierbiene.
@@ -18,9 +20,19 @@ public final class BuchstabierbieneClient implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     private static final SpellEngine ENGINE = new SpellEngine();
+    private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Buchstabierbiene-IO");
+        t.setDaemon(true);
+        return t;
+    });
 
     public static SpellEngine engine() {
         return ENGINE;
+    }
+
+    /** Runs non-blocking background I/O or incoming-chat observation off the render thread. */
+    public static void runAsyncIo(Runnable task) {
+        IO_EXECUTOR.execute(task);
     }
 
     @Override
