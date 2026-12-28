@@ -126,6 +126,34 @@ megacool
 chillig
 ez
 yeet
+obs
+wirs
+gibts
+isses
+isser
+bistn
+hastn
+iwie
+joar
+isso
+yalla
+goil
+schoki
+tach
+huh
+eww
+hinbauen
+shader
+shaders
+inv
+msg
+tpen
+saven
+baiten
+judgen
+dev
+ip
+teammeeting
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe
@@ -312,6 +340,10 @@ gejoint
 geleavt
 geportet
 gewarpt
+teleportieren
+teleportiert
+teleportiere
+teleportier
 gekillt
 gehealt
 gebufft

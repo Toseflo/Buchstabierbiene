@@ -848,12 +848,56 @@ public final class SpellEngine {
         return dist >= 0.75;
     }
 
+    /** Short 3-letter spoken German 1st-person/imperative verb forms without trailing -e (safe against kid typos). */
+    private static final Set<String> SHORT_ELIDED_VERBS = Set.of(
+        "ess", "geb", "les", "hab", "geh", "seh", "sag", "hol", "bau", "leg", "ruf"
+    );
+
+    /** German colloquial short prefixes ("raus-" -> "heraus-", "rum-" -> "herum-", etc.). */
+    private static final String[] HER_PREFIXES = {"raus", "rein", "runter", "rauf", "rüber", "rum"};
+
     private boolean isCorrectInDictionaries(String original, String lower) {
         if (deHunspell != null) {
             if (deHunspell.spell(original) || deHunspell.spell(lower) || deHunspell.spell(capitalize(lower))) {
                 return true;
             }
-            // Optional Swiss German support: accept "ss" wherever standard German uses "ß"
+            // 1. German apostrophe contractions ("geht's", "hab's", "wie's", "mach's")
+            int apos = Math.max(lower.indexOf('\''), lower.indexOf('’'));
+            if (apos > 1 && apos == lower.length() - 2 && lower.charAt(apos + 1) == 's') {
+                String stem = lower.substring(0, apos);
+                if (deHunspell.spell(stem) || deHunspell.spell(stem + "e")) {
+                    return true;
+                }
+            }
+            // 2. Colloquial German short prefixes: "rausgenommen" -> "herausgenommen", "rumhüpfen" -> "rum" + "hüpfen"
+            if (lower.length() >= 6) {
+                for (String pref : HER_PREFIXES) {
+                    if (lower.startsWith(pref)) {
+                        String full = "he" + lower;
+                        String rest = lower.substring(pref.length());
+                        if (deHunspell.spell(full) || deHunspell.spell(capitalize(full))
+                                || (rest.length() >= 4 && (deHunspell.spell(rest) || allowlist.contains(rest)))) {
+                            return true;
+                        }
+                        break;
+                    }
+                }
+            }
+            // 3. Spoken German 1st-person / imperative without trailing -e ("freu", "vergess", "verlier", "bekomm", "schieb")
+            // Check lowercase ONLY so nouns missing -e ("katz", "blum", "leut") are NOT accepted!
+            if ((lower.length() >= 4 || SHORT_ELIDED_VERBS.contains(lower))
+                    && !isForceFlagged(lower) && phonetics.overrideSuggestions(lower).isEmpty()
+                    && deHunspell.spell(lower + "e")) {
+                return true;
+            }
+            // 4. Colloquial -s clitics ("hoffs", "sehs", "verstehs", "machs", "glaubs") — lowercase verb stems only!
+            if (lower.length() >= 4 && lower.endsWith("s") && !isForceFlagged(lower)) {
+                String stem = lower.substring(0, lower.length() - 1);
+                if (stem.length() >= 3 && (deHunspell.spell(stem) || deHunspell.spell(stem + "e"))) {
+                    return true;
+                }
+            }
+            // 5. Optional Swiss German support: accept "ss" wherever standard German uses "ß"
             if (swissGerman && lower.contains("ss")) {
                 int idx = lower.indexOf("ss");
                 while (idx >= 0) {
@@ -865,10 +909,11 @@ public final class SpellEngine {
                 }
             }
         }
-        // Only check English dictionary for words >= 4 chars so short German kid typos
-        // ("for" -> vor, "get" -> geht, "bet" -> Bett, "sat" -> satt, "sin" -> Sinn, "nit" -> nicht) are still caught!
-        if (enableEnglish && enHunspell != null && lower.length() >= 4) {
-            if (enHunspell.spell(original) || enHunspell.spell(lower) || enHunspell.spell(capitalize(lower))) {
+        // Only check English dictionary for words >= 4 chars (or English contractions with apostrophe like "let's", "it's", "I'm")
+        if (enableEnglish && enHunspell != null && (lower.length() >= 4 || lower.indexOf('\'') > 0 || lower.indexOf('’') > 0)) {
+            String normEn = original.replace('’', '\'');
+            String normEnLow = lower.replace('’', '\'');
+            if (enHunspell.spell(normEn) || enHunspell.spell(normEnLow) || enHunspell.spell(capitalize(normEnLow))) {
                 return true;
             }
         }

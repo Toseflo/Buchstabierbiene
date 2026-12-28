@@ -54,7 +54,9 @@ public final class TextTokenizer {
             int start = i;
             boolean hasDigit = false;
             boolean hasNonLatin = false;
-            while (i < len && !masked[i] && isWordChar(input.charAt(i))) {
+            while (i < len && !masked[i] && (isWordChar(input.charAt(i))
+                    || ((input.charAt(i) == '\'' || input.charAt(i) == '’')
+                        && i > start && i + 1 < len && Character.isLetter(input.charAt(i + 1))))) {
                 char c = input.charAt(i);
                 if (Character.isDigit(c)) {
                     hasDigit = true;
