@@ -41,6 +41,7 @@ public final class BeeSignBar {
     }
 
     private String lastText = "";
+    private long lastEditMs = 0L;
     private List<SpellEngine.Issue> currentIssues = List.of();
     private Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
     private final List<ChipRect> chips = new ArrayList<>();
@@ -53,8 +54,10 @@ public final class BeeSignBar {
         if (!engine.isReady()) return;
 
         String text = currentLine == null ? "" : currentLine;
+        long now = System.currentTimeMillis();
         if (!text.equals(lastText)) {
             lastText = text;
+            lastEditMs = now;
             currentWarning = FamilyFriendlyFilter.check(text);
             currentIssues = engine.checkMessage(text, ServerContextScanner.getOnlinePlayerNames());
         }
@@ -73,13 +76,14 @@ public final class BeeSignBar {
             return;
         }
 
-        // Find the last issue on the active sign line that has suggestions
+        // Find the last finished issue on the active sign line (wait 1.5s or space/punctuation for the word still being typed)
         SpellEngine.Issue active = null;
         for (int i = currentIssues.size() - 1; i >= 0; i--) {
-            if (!currentIssues.get(i).suggestions().isEmpty()) {
-                active = currentIssues.get(i);
-                break;
-            }
+            SpellEngine.Issue cand = currentIssues.get(i);
+            if (cand.suggestions().isEmpty()) continue;
+            if (cand.end() == text.length() && now - lastEditMs < 1_500L) continue;
+            active = cand;
+            break;
         }
         if (active == null) return;
 
@@ -134,7 +138,10 @@ public final class BeeSignBar {
                         SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
                     );
                 }
-                lastText = "";
+                lastText = updated;
+                lastEditMs = 0L;
+                currentWarning = FamilyFriendlyFilter.check(updated);
+                currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, ServerContextScanner.getOnlinePlayerNames());
                 return true;
             }
         }
