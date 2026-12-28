@@ -1,5 +1,6 @@
 package de.tose.buchstabierbiene.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
@@ -670,7 +671,7 @@ public final class BienenHeftScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (practicing != null && (event.key() == 257 || event.key() == 335)) { // Enter / KP Enter
+        if (practicing != null && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
             checkPracticeAttempt();
             return true;
         }
@@ -679,7 +680,7 @@ public final class BienenHeftScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && practicing == null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null) {
             for (HitRect d : dismissRects) {
                 if (d.contains(event.x(), event.y())) {
                     BienenHeft.removeWord(d.entry.word);

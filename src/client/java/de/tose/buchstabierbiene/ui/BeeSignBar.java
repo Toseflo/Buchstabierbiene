@@ -1,5 +1,6 @@
 package de.tose.buchstabierbiene.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
@@ -117,7 +118,7 @@ public final class BeeSignBar {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, String currentLine, Consumer<String> lineSetter) {
         ModConfig cfg = ModConfig.get();
-        if (!cfg.enabled || !cfg.enableSigns || cfg.selfTypeMode || button != 0) return false;
+        if (!cfg.enabled || !cfg.enableSigns || cfg.selfTypeMode || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (currentLine == null) return false;
 
         for (ChipRect chip : chips) {

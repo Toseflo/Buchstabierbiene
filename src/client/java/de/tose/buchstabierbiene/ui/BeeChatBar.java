@@ -1,5 +1,6 @@
 package de.tose.buchstabierbiene.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
@@ -368,15 +369,15 @@ public final class BeeChatBar {
         if (!ModConfig.get().enabled) return false;
 
         if (beeW > 0 && mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 Minecraft.getInstance().gui.setScreen(new BienenHeftScreen(parentScreen));
                 return true;
-            } else if (button == 1) {
+            } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 Minecraft.getInstance().gui.setScreen(new ModConfigScreen(parentScreen));
                 return true;
             }
         }
-        if (button != 0) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
 
         for (ChipRect chip : chips) {
             if (chip.contains(mouseX, mouseY)) {
@@ -394,8 +395,8 @@ public final class BeeChatBar {
 
     public boolean keyPressed(int keyCode, int modifiers) {
         if (!ModConfig.get().enabled || ModConfig.get().selfTypeMode) return false;
-        boolean ctrl = (modifiers & 2) != 0;
-        if (ctrl && keyCode == 46) {
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        if (ctrl && keyCode == InputConstants.KEY_PERIOD) {
             SpellEngine.Issue active = pickActiveIssue();
             if (active != null && !active.suggestions().isEmpty()) {
                 applySuggestion(active, active.suggestions().get(0));
