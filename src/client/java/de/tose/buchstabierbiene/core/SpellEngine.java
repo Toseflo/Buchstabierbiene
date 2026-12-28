@@ -756,9 +756,21 @@ public final class SpellEngine {
         int rank = phonetics.frequencyRank(topLow);
         double dist = GermanPhonetics.weightedDistance(lower, topLow);
         boolean sameKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(topLow));
-        return (sameKey && (rank < 8_000 || (dist <= 0.40 && rank < 40_000)))
+        if ((sameKey && (rank < 8_000 || (dist <= 0.40 && rank < 40_000)))
             || (dist <= 0.85 && rank < 5_000)
-            || (lower.length() >= 8 && dist <= 0.85);
+            || (lower.length() >= 8 && dist <= 0.85)) {
+            return true;
+        }
+        // Single missing/swapped letter on a common top-3000 German word >= 5 chars (e.g. "10 Stunen" -> Stunden)
+        if (lower.length() >= 5) {
+            for (Suggestion s : sugs) {
+                String sLow = s.word().toLowerCase(Locale.GERMAN);
+                if (phonetics.frequencyRank(sLow) < 3_000 && GermanPhonetics.weightedDistance(lower, sLow) <= 1.0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Short 3-letter spoken German 1st-person/imperative verb forms not already in de_DE.dic. */
