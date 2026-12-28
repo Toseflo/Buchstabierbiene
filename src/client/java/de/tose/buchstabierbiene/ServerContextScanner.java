@@ -101,78 +101,87 @@ public final class ServerContextScanner {
         if (now - lastScanMs < 5_000L) return;
         lastScanMs = now;
 
-        // 1. Custom dimensions / level keys
+        // Snapshot lightweight UI strings on the render thread (<0.05 ms), then run all
+        // command-tree scanning, Hunspell vocabulary processing, and resource-pack I/O asynchronously!
+        List<String> uiTexts = new ArrayList<>();
         try {
             for (ResourceKey<Level> key : conn.levels()) {
                 String path = key.identifier().getPath();
                 if (!VANILLA_DIMS.contains(path)) {
-                    engine.observeServerUiText(path.replace('_', ' '));
+                    uiTexts.add(path.replace('_', ' '));
                 }
             }
         } catch (Exception ignored) {}
 
-        // 2. Scoreboard sidebar (often shows world name, server name, currency, etc.)
         try {
             if (mc.level != null) {
                 Scoreboard sb = mc.level.getScoreboard();
                 Objective sidebar = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
                 if (sidebar != null) {
-                    engine.observeServerUiText(sidebar.getDisplayName().getString());
+                    uiTexts.add(sidebar.getDisplayName().getString());
                     for (PlayerScoreEntry entry : sb.listPlayerScores(sidebar)) {
                         if (entry.display() != null) {
-                            engine.observeServerUiText(entry.display().getString());
+                            uiTexts.add(entry.display().getString());
                         } else if (entry.owner() != null) {
-                            engine.observeServerUiText(entry.owner());
+                            uiTexts.add(entry.owner());
                         }
                     }
                 }
             }
         } catch (Exception ignored) {}
 
-        // 3. Server command tree: world literals under /warp, /server, /welt + auto-discover chat channel commands
-        try {
-            var root = conn.getCommands().getRoot();
-            for (String cmd : WORLD_COMMANDS) {
-                CommandNode<?> node = root.getChild(cmd);
-                if (node == null) continue;
-                for (CommandNode<?> child : node.getChildren()) {
-                    if (child instanceof LiteralCommandNode<?> lit) {
-                        engine.observeServerUiText(lit.getLiteral().replace('_', ' '));
-                    }
-                }
+        var cmdRoot = conn.getCommands() != null ? conn.getCommands().getRoot() : null;
+        boolean scanPack = (now - lastPackScanMs >= 30_000L);
+        if (scanPack) {
+            lastPackScanMs = now;
+        }
+
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            for (String txt : uiTexts) {
+                engine.observeServerUiText(txt);
             }
-            Set<String> chatCmds = new HashSet<>();
-            for (CommandNode<?> node : root.getChildren()) {
-                if (!(node instanceof LiteralCommandNode<?> lit)) continue;
-                boolean hasLiteralSub = false;
-                boolean hasMessageArg = false;
-                for (CommandNode<?> child : node.getChildren()) {
-                    if (child instanceof LiteralCommandNode<?>) {
-                        hasLiteralSub = true;
-                    } else if (child instanceof ArgumentCommandNode<?, ?> arg) {
-                        if (arg.getType() instanceof MessageArgument) {
-                            hasMessageArg = true;
-                        } else if (arg.getType() instanceof StringArgumentType sat
-                                && sat.getType() == StringArgumentType.StringType.GREEDY_PHRASE) {
-                            String name = arg.getName().toLowerCase(Locale.ROOT);
-                            if (name.contains("msg") || name.contains("message") || name.contains("chat") || name.contains("nachricht")) {
-                                hasMessageArg = true;
+            if (cmdRoot != null) {
+                try {
+                    for (String cmd : WORLD_COMMANDS) {
+                        CommandNode<?> node = cmdRoot.getChild(cmd);
+                        if (node == null) continue;
+                        for (CommandNode<?> child : node.getChildren()) {
+                            if (child instanceof LiteralCommandNode<?> lit) {
+                                engine.observeServerUiText(lit.getLiteral().replace('_', ' '));
                             }
                         }
                     }
-                }
-                if (hasMessageArg && !hasLiteralSub) {
-                    chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
-                }
+                    Set<String> chatCmds = new HashSet<>();
+                    for (CommandNode<?> node : cmdRoot.getChildren()) {
+                        if (!(node instanceof LiteralCommandNode<?> lit)) continue;
+                        boolean hasLiteralSub = false;
+                        boolean hasMessageArg = false;
+                        for (CommandNode<?> child : node.getChildren()) {
+                            if (child instanceof LiteralCommandNode<?>) {
+                                hasLiteralSub = true;
+                            } else if (child instanceof ArgumentCommandNode<?, ?> arg) {
+                                if (arg.getType() instanceof MessageArgument) {
+                                    hasMessageArg = true;
+                                } else if (arg.getType() instanceof StringArgumentType sat
+                                        && sat.getType() == StringArgumentType.StringType.GREEDY_PHRASE) {
+                                    String name = arg.getName().toLowerCase(Locale.ROOT);
+                                    if (name.contains("msg") || name.contains("message") || name.contains("chat") || name.contains("nachricht")) {
+                                        hasMessageArg = true;
+                                    }
+                                }
+                            }
+                        }
+                        if (hasMessageArg && !hasLiteralSub) {
+                            chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
+                        }
+                    }
+                    TextTokenizer.setDynamicChatCommands(chatCmds);
+                } catch (Exception ignored) {}
             }
-            TextTokenizer.setDynamicChatCommands(chatCmds);
-        } catch (Exception ignored) {}
-
-        // 4. Optional server resource-pack allowlist (re-checked at most once every 30s)
-        if (now - lastPackScanMs >= 30_000L) {
-            lastPackScanMs = now;
-            loadResourcePackWords(mc, engine);
-        }
+            if (scanPack) {
+                loadResourcePackWords(mc, engine);
+            }
+        });
     }
 
     private static void loadResourcePackWords(Minecraft mc, SpellEngine engine) {
