@@ -398,20 +398,20 @@ public final class SpellEngine {
         if (!ready || word == null || word.isBlank()) return List.of();
         String lower = word.toLowerCase(Locale.GERMAN);
         List<Suggestion> cached = suggestionCache.get(lower);
-        if (cached != null) return cached;
+        if (cached != null) return applyInputCase(word, cached);
 
         // 1. Curated Grundschul overrides (highest priority — if unambiguous, return ONLY the clear override(s)!)
         List<String> overrides = phonetics.overrideSuggestions(lower);
         if (!overrides.isEmpty()) {
             List<Suggestion> direct = overrides.stream()
-                .filter(w -> !w.equalsIgnoreCase(word))
+                .filter(w -> !w.equalsIgnoreCase(lower))
                 .limit(3)
-                .map(w -> new Suggestion(w, WordDiff.diff(word, w), WordDiff.explainTip(word, w, false)))
+                .map(w -> new Suggestion(w, WordDiff.diff(lower, w), WordDiff.explainTip(lower, w, false)))
                 .toList();
             if (suggestionCache.size() < 10_000) {
                 suggestionCache.put(lower, direct);
             }
-            return direct;
+            return applyInputCase(word, direct);
         }
 
         // 2. Gather deduplicated candidates from German phonetic index, compound splitter, and Hunspell
@@ -508,13 +508,33 @@ public final class SpellEngine {
         }
 
         List<Suggestion> result = chosen.stream()
-            .map(w -> new Suggestion(w, WordDiff.diff(word, w), WordDiff.explainTip(word, w, false)))
+            .map(w -> new Suggestion(w, WordDiff.diff(lower, w), WordDiff.explainTip(lower, w, false)))
             .toList();
 
         if (suggestionCache.size() < 10_000) {
             suggestionCache.put(lower, result);
         }
-        return result;
+        return applyInputCase(word, result);
+    }
+
+    /**
+     * Preserves the user's leading capital letter (e.g. "Stunen" -> "Stunden", "Wilkommen" -> "Willkommen")
+     * without uppercasing ALL-CAPS shouts, and keeps diff highlighting accurate for the typed casing.
+     */
+    private static List<Suggestion> applyInputCase(String typed, List<Suggestion> base) {
+        if (base.isEmpty() || typed == null || typed.isEmpty()) return base;
+        boolean titleCase = Character.isUpperCase(typed.charAt(0))
+            && (typed.length() < 3 || !typed.equals(typed.toUpperCase(Locale.GERMAN)));
+        if (!titleCase) return base;
+        List<Suggestion> out = new ArrayList<>(base.size());
+        for (Suggestion s : base) {
+            String w = s.word();
+            String cased = (!w.isEmpty() && Character.isLowerCase(w.charAt(0)))
+                ? Character.toUpperCase(w.charAt(0)) + w.substring(1)
+                : w;
+            out.add(new Suggestion(cased, WordDiff.diff(typed, cased), s.tip()));
+        }
+        return out;
     }
 
     /**
