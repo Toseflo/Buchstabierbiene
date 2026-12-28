@@ -201,17 +201,33 @@ public final class BeeChatBar {
             return;
         }
 
-        // 4. Praise banner when no misspelled words remain
-        if (celebrating && currentIssues.stream().noneMatch(i -> !i.suggestions().isEmpty())) {
-            int pw = Math.min(availableW, font.width(praiseText) + 14);
-            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, pw, 20, PRAISE_BG, PRAISE_BORDER);
-            graphics.text(font, font.plainSubstrByWidth(praiseText, Math.max(10, pw - 14)), cursorX + 7, barY + 7, 0xFFBBF7D0, false);
-            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
-            return;
+        // 4. Dynamic per-word vertical suggestion columns directly above each misspelled word!
+        List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
+
+        // 5. Little green speech bubble right next to the bee (as if the bee is saying it!) whenever celebrating!
+        int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
+        if (celebrating) {
+            int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
+            int freeSpace = bubbleRight - colsRightEdge - 8;
+            if (freeSpace >= 55) {
+                int maxTextW = Math.max(20, freeSpace - 14);
+                String fitPraise = font.plainSubstrByWidth(praiseText, maxTextW);
+                int pw = font.width(fitPraise) + 14;
+                int px = bubbleRight - pw;
+                int py = barY + 1;
+                HoneyUi.drawRoundedBox(graphics, px, py, pw, 20, PRAISE_BG, PRAISE_BORDER);
+                graphics.text(font, fitPraise, px + 7, py + 6, 0xFFBBF7D0, false);
+                // Little speech-bubble tail pointing right (▸) toward the bee!
+                if (beeW > 0) {
+                    int tailX = px + pw;
+                    int tailY = py + 8;
+                    graphics.fill(tailX, tailY, tailX + 1, tailY + 5, PRAISE_BORDER);
+                    graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, PRAISE_BORDER);
+                    graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, PRAISE_BORDER);
+                }
+            }
         }
 
-        // 5. Dynamic per-word vertical suggestion columns directly above each misspelled word!
-        List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
         if (columns.isEmpty()) {
             if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
             return;
