@@ -2,6 +2,7 @@ package de.tose.buchstabierbiene;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import de.tose.buchstabierbiene.core.SpellEngine;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -35,8 +36,14 @@ public final class ModConfig {
     public boolean showBee = true;
     /** Show soft wavy underlines beneath misspelled words in the chat box. */
     public boolean showUnderline = true;
+    /** Spelling strictness mode: RELAXED (casual chat), NORMAL (balanced for kids), STRICT (school standard German). */
+    public SpellEngine.Strictness strictness = SpellEngine.Strictness.NORMAL;
     /** Gently remind the child when a non-family-friendly word or insult is typed. */
     public boolean familyFriendlyHint = true;
+
+    public SpellEngine.Strictness safeStrictness() {
+        return strictness != null ? strictness : SpellEngine.Strictness.NORMAL;
+    }
 
     public static ModConfig get() {
         return instance;

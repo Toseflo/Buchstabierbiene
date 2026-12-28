@@ -20,6 +20,33 @@ public final class SpellEngine {
     public record Suggestion(String word, List<WordDiff.Segment> diff, String tip) {}
     public record Issue(int start, int end, String typed, boolean joinedCompound, List<Suggestion> suggestions) {}
 
+    /** Three-level strictness setting for parents & players. */
+    public enum Strictness {
+        RELAXED, NORMAL, STRICT;
+
+        public Strictness next() {
+            return switch (this) {
+                case RELAXED -> NORMAL;
+                case NORMAL -> STRICT;
+                case STRICT -> RELAXED;
+            };
+        }
+    }
+
+    /** Extra colloquial / dialectal words accepted in RELAXED mode (still gently corrected in NORMAL & STRICT). */
+    private static final Set<String> RELAXED_COLLOQUIAL = Set.of(
+        "is", "nich", "net", "ned", "dat", "bissel", "gehn", "drinne",
+        "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "ih", "wech", "ebend", "ma"
+    );
+
+    /** Colloquial allowlist words that STRICT (school standard German) mode intentionally flags. */
+    private static final Set<String> STRICT_DISALLOWED_COLLOQUIAL = Set.of(
+        "gibts", "gehts", "habs", "hab", "obs", "wirs", "isses", "isser", "bistn", "hastn",
+        "kannste", "machste", "bekommste", "siehste", "drinne", "wech", "ebend", "dat",
+        "bissel", "bissl", "gehn", "nagut", "achso", "naja", "sowas", "fürn", "ner", "nem",
+        "dus", "wär", "wa", "nh", "bidde", "funst", "leude", "iwie", "iwann", "iwo", "iwer"
+    );
+
     /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
@@ -39,6 +66,7 @@ public final class SpellEngine {
     private volatile boolean enableEnglish = true;
     private volatile boolean swissGerman = false;
     private volatile boolean learnServerWords = true;
+    private volatile Strictness strictness = Strictness.NORMAL;
 
     private final GermanPhonetics phonetics = new GermanPhonetics();
     private final NicknameMemory nicknameMemory = new NicknameMemory();
@@ -131,6 +159,18 @@ public final class SpellEngine {
 
     public void setLearnServerWords(boolean learnServerWords) {
         this.learnServerWords = learnServerWords;
+    }
+
+    public void setStrictness(Strictness strictness) {
+        Strictness next = (strictness != null) ? strictness : Strictness.NORMAL;
+        if (this.strictness != next) {
+            this.strictness = next;
+            this.correctCache.clear();
+        }
+    }
+
+    public Strictness getStrictness() {
+        return strictness;
     }
 
     public void addCustomWords(Collection<String> words) {
@@ -242,8 +282,9 @@ public final class SpellEngine {
                     i++;
                     continue;
                 }
-                // Allow 2-letter English words ("of", "is", "be", "to", ...) when directly adjacent to a clearly English word ("Sea of Thieves", "The cake is a lie")
-                if (isEnglishShortWordInContext(tokens, i)) {
+                // Allow 2-letter English words ("of", "is", "be") and English FORCE_FLAG words ("get", "must", "said")
+                // when directly adjacent to a clearly English word ("Sea of Thieves", "how did you get here?")
+                if (isEnglishWordInEnglishContext(tokens, i)) {
                     i++;
                     continue;
                 }
@@ -296,6 +337,8 @@ public final class SpellEngine {
         if (playerNames.contains(lower) || nicknameMemory.contains(lower)) return true;
         if (customWords.contains(lower) || resourcePackWords.contains(lower)) return true;
         if (learnServerWords && serverVocabMemory.contains(lower)) return true;
+        if (strictness == Strictness.RELAXED && RELAXED_COLLOQUIAL.contains(lower)) return true;
+        if (strictness == Strictness.STRICT && STRICT_DISALLOWED_COLLOQUIAL.contains(lower)) return false;
         if (isForceFlagged(lower)) return false;
         if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
 
@@ -670,10 +713,13 @@ public final class SpellEngine {
         "of", "is", "be", "to", "it", "me", "my", "as", "at", "we", "no", "go", "do", "up", "by", "on", "or", "if", "us"
     );
 
-    private boolean isEnglishShortWordInContext(List<TextTokenizer.Token> tokens, int idx) {
+    private boolean isEnglishWordInEnglishContext(List<TextTokenizer.Token> tokens, int idx) {
         if (!enableEnglish || enHunspell == null) return false;
-        String lower = tokens.get(idx).text().toLowerCase(Locale.GERMAN);
-        if (!EN_SHORT_2.contains(lower)) return false;
+        String word = tokens.get(idx).text();
+        String lower = word.toLowerCase(Locale.GERMAN);
+        boolean isEnglishCand = EN_SHORT_2.contains(lower)
+            || (lower.length() >= 3 && (enHunspell.spell(word) || enHunspell.spell(lower) || enHunspell.spell(capitalize(lower))));
+        if (!isEnglishCand) return false;
         if (idx > 0 && isPurelyEnglishWord(tokens.get(idx - 1).text())) return true;
         return idx + 1 < tokens.size() && isPurelyEnglishWord(tokens.get(idx + 1).text());
     }
@@ -701,8 +747,8 @@ public final class SpellEngine {
                     return true;
                 }
             }
-            // 2. Colloquial German short prefixes: "rausgenommen" -> "herausgenommen", "rumhüpfen" -> "rum" + "hüpfen"
-            if (lower.length() >= 6) {
+            // 2. Colloquial German short prefixes: "rausgenommen" -> "herausgenommen" (disabled in STRICT mode)
+            if (strictness != Strictness.STRICT && lower.length() >= 6) {
                 for (String pref : HER_PREFIXES) {
                     if (lower.startsWith(pref)) {
                         String full = "he" + lower;
@@ -715,15 +761,15 @@ public final class SpellEngine {
                     }
                 }
             }
-            // 3. Spoken German 1st-person / imperative without trailing -e ("freu", "vergess", "verlier", "bekomm", "schieb")
-            // Check lowercase ONLY so nouns missing -e ("katz", "blum", "leut") are NOT accepted!
-            if ((lower.length() >= 4 || SHORT_ELIDED_VERBS.contains(lower))
+            // 3. Spoken German 1st-person / imperative without trailing -e ("freu", "vergess", "bekomm") — disabled in STRICT mode!
+            if (strictness != Strictness.STRICT
+                    && (lower.length() >= 4 || SHORT_ELIDED_VERBS.contains(lower))
                     && !isForceFlagged(lower) && phonetics.overrideSuggestions(lower).isEmpty()
                     && deHunspell.spell(lower + "e")) {
                 return true;
             }
-            // 4. Colloquial -s clitics ("hoffs", "sehs", "verstehs", "machs", "glaubs") — lowercase verb stems only!
-            if (lower.length() >= 4 && lower.endsWith("s") && !isForceFlagged(lower)) {
+            // 4. Colloquial -s clitics ("hoffs", "sehs", "verstehs", "machs") — disabled in STRICT mode!
+            if (strictness != Strictness.STRICT && lower.length() >= 4 && lower.endsWith("s") && !isForceFlagged(lower)) {
                 String stem = lower.substring(0, lower.length() - 1);
                 if (stem.length() >= 3 && (deHunspell.spell(stem) || deHunspell.spell(stem + "e"))) {
                     return true;

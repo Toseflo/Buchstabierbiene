@@ -31,6 +31,7 @@ public final class BuchstabierbieneClient implements ClientModInitializer {
         ENGINE.setEnableEnglish(ModConfig.get().enableEnglish);
         ENGINE.setSwissGerman(ModConfig.get().swissGerman);
         ENGINE.setLearnServerWords(ModConfig.get().learnServerWords);
+        ENGINE.setStrictness(ModConfig.get().safeStrictness());
         ENGINE.addPersistentNicknames(NicknameStore.getAll());
         ENGINE.addCustomWords(CustomWordsStore.load());
 

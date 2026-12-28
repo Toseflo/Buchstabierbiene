@@ -28,11 +28,24 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
-        topY = Math.max(6, (this.height - 236) / 2);
+        topY = Math.max(4, (this.height - 252) / 2);
 
-        int startY = topY + 34;
-        int cardH = 30;
-        int stepY = 34;
+        // Prominent full-width strictness selector bar right below header
+        int strictY = topY + 34;
+        this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX, strictY, fullW, 20,
+            strictnessLabel(cfg.safeStrictness()),
+            HoneyUi.ButtonStyle.SECONDARY,
+            () -> {
+                cfg.strictness = cfg.safeStrictness().next();
+                BuchstabierbieneClient.engine().setStrictness(cfg.strictness);
+                this.rebuildWidgets();
+            }
+        ));
+
+        int startY = strictY + 25;
+        int cardH = 29;
+        int stepY = 32;
 
         // Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270!)
         // Left column: Lernen & Sprache
@@ -108,6 +121,14 @@ public final class ModConfigScreen extends Screen {
             HoneyUi.ButtonStyle.PRIMARY,
             this::onClose
         ));
+    }
+
+    private static Component strictnessLabel(de.tose.buchstabierbiene.core.SpellEngine.Strictness mode) {
+        return switch (mode) {
+            case RELAXED -> Component.literal("Strenge: Locker  —  erlaubt auch Umgangssprache (is, nich, net)");
+            case NORMAL -> Component.literal("Strenge: Normal  —  ausgewogen für Kinder im Chat (Standard)");
+            case STRICT -> Component.literal("Strenge: Streng  —  Schul-Übungsmodus (sauberes Hochdeutsch)");
+        };
     }
 
     private void addCard(int x, int y, int w, int h, String title, String subtitle,
