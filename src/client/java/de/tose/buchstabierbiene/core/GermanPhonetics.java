@@ -128,7 +128,7 @@ public final class GermanPhonetics {
         "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
         "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
-        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich"
+        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "et"
     );
 
     /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */
@@ -491,7 +491,23 @@ public final class GermanPhonetics {
         if ((a == 's' && b == 'ß') || (a == 'ß' && b == 's')) return 0.25;
         if ((a == 'm' && b == 'n') || (a == 'n' && b == 'm')) return 0.45;
         if ((a == 'i' && b == 'e') || (a == 'e' && b == 'i')) return 0.55;
+        if (isQwertzNeighbor(a, b)) return 0.72;
         return 1.0;
+    }
+
+    private static boolean isQwertzNeighbor(char a, char b) {
+        String adj = switch (a) {
+            case 'a' -> "sqwy"; case 'b' -> "vgn"; case 'c' -> "xdfv"; case 'd' -> "sfec";
+            case 'e' -> "wrds"; case 'f' -> "dgrc"; case 'g' -> "fhtv"; case 'h' -> "gjzb";
+            case 'i' -> "uokj"; case 'j' -> "hkun"; case 'k' -> "jlim"; case 'l' -> "köop";
+            case 'm' -> "njk";  case 'n' -> "bhjm"; case 'o' -> "iplk"; case 'p' -> "oüöl";
+            case 'q' -> "wa";   case 'r' -> "etdf"; case 's' -> "adwx"; case 't' -> "rzfg";
+            case 'u' -> "zihj"; case 'v' -> "cfgb"; case 'w' -> "qesa"; case 'x' -> "ysdc";
+            case 'y' -> "xsa";  case 'z' -> "tugh"; case 'ä' -> "öü";   case 'ö' -> "läüp";
+            case 'ü' -> "pöä";
+            default -> "";
+        };
+        return adj.indexOf(b) >= 0;
     }
 
     private static boolean isVowel(char c) {

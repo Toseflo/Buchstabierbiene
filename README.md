@@ -122,19 +122,19 @@
 ---
 
 <details>
-<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (1.000 Testsätze)</strong></summary>
+<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.444 Blind-Wörter & 18.503 Chat-Nachrichten)</strong></summary>
 
 <br/>
 
-Getestet an **1.000 deutschen Grundschul- & Minecraft-Sätzen** *(700 Sätze mit typischen Kinder-Lautfehlern über 7 Fehlerkategorien + 300 fehlerfreie Minecraft-Chat-Sätze inkl. Begrüßungen, Spitznamen und Spielbegriffen)*:
+Getestet an **2.444 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **18.503 echten Server-Chatnachrichten** *(57.254 Wörter)*:
 
-| Mod | Fehler erkannt | **Top-1 Treffer** | **Top-3 Treffer** | Fehlalarme *(300 saubere Sätze)* |
+| Mod | **Top-1** *(2.444 Blind-Wörter)* | **Top-3** *(2.444 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | Markierte Nachrichten *(18.503 echte)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **99,4 %** | **98,9 %** | **99,4 %** | **3,3 %** *(10 Sätze)* |
-| Chat Spellcheck *(2.0.1)* | 97,1 % | 45,1 % | 57,7 % | 53,3 % *(160 Sätze)* |
-| Spell Checker *(Mrbysco 16.0)* | 98,9 % | 60,0 % | 72,0 % | 76,7 % *(230 Sätze)* |
+| **🐝 Buchstabierbiene** | **92,8 %** | **95,0 %** | **68,0 %** | **17,8 %** *(6,95 % Wörter)* |
+| Spell Checker *(Mrbysco 16.0)* | 72,9 % | 78,2 % | 18,4 % | 47,9 % *(20,30 % Wörter)* |
+| Chat Spellcheck *(2.0.1)* | 58,8 % | 63,7 % | 31,6 % | 34,5 % *(14,12 % Wörter)* |
 
-*Der größte Unterschied entsteht bei typischen Grundschul-Lautfehlern (`ie/i`, `f/v`, `eu/äu`, `ss/ß`, `ck/tz`, `-ig/-ich`, `sch/sh`) sowie bei Minecraft-Wörtern und Spitznamen, die normale Wörterbücher fälschlich rot markieren.*
+*Bei den 7 deutschen Grundschul-Lautkategorien liegt Buchstabierbiene zwischen **96,0 % und 99,6 % Top-1** — und erzeugt im echten Minecraft-Chat weniger als halb so viele unnötige Markierungen wie Standard-Spellchecker.*
 
 </details>
 
