@@ -57,6 +57,7 @@ public final class BienenHeftScreen extends Screen {
     private boolean showMastered = false;
     private boolean showHelp = false;
     private boolean showRanks = false;
+    private String pendingDeleteWord = null;
     private int scrollOffset = 0;
     private int rankPillX, rankPillY, rankPillW, rankPillH;
 
@@ -589,16 +590,30 @@ public final class BienenHeftScreen extends Screen {
                 g.text(this.font, e.word, tx, y + 3, INK, false);
             }
 
-            // Right side: dismiss × (practice tab) + 3 pixel honeycomb cells
+            // Right side: 2-click safe dismiss (× -> "Weg?") + 3 pixel honeycomb cells
             int rightEdge = rowRight - 4;
             if (!showMastered) {
-                int dx = rightEdge - 10;
-                int dy = y + 10;
-                boolean xHover = mouseX >= dx - 2 && mouseX <= dx + 10 && mouseY >= dy - 2 && mouseY <= dy + 10;
-                g.text(this.font, "×", dx + 1, dy, xHover ? 0xFFB91C1C : 0xFFA89984, false);
-                dismissRects.add(new HitRect(dx - 2, dy - 2, 12, 12, e));
-                rowRects.add(new HitRect(rowLeft, y, (dx - 4) - rowLeft, rowH - 1, e));
-                rightEdge = dx - 8;
+                boolean confirmDel = e.word.equalsIgnoreCase(pendingDeleteWord);
+                if (confirmDel) {
+                    String delLbl = "Weg?";
+                    int dw = this.font.width(delLbl) + 8;
+                    int dx = rightEdge - dw;
+                    int dy = y + 6;
+                    boolean dHover = mouseX >= dx && mouseX <= dx + dw && mouseY >= dy && mouseY <= dy + 16;
+                    HoneyUi.drawRoundedBox(g, dx, dy, dw, 16, dHover ? 0xFFFECACA : 0xFFFEE2E2, 0xFFDC2626);
+                    g.text(this.font, delLbl, dx + 4, dy + 4, 0xFF991B1B, false);
+                    dismissRects.add(new HitRect(dx, dy, dw, 16, e));
+                    rowRects.add(new HitRect(rowLeft, y, (dx - 4) - rowLeft, rowH - 1, e));
+                    rightEdge = dx - 6;
+                } else {
+                    int dx = rightEdge - 10;
+                    int dy = y + 10;
+                    boolean xHover = mouseX >= dx - 2 && mouseX <= dx + 10 && mouseY >= dy - 2 && mouseY <= dy + 10;
+                    g.text(this.font, "×", dx + 1, dy, xHover ? 0xFFB91C1C : 0xFFA89984, false);
+                    dismissRects.add(new HitRect(dx - 2, dy - 2, 12, 12, e));
+                    rowRects.add(new HitRect(rowLeft, y, (dx - 4) - rowLeft, rowH - 1, e));
+                    rightEdge = dx - 8;
+                }
             }
 
             int cellsTotalW = 3 * 9 + 2 * 3;
@@ -765,17 +780,25 @@ public final class BienenHeftScreen extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null && !showHelp && !showRanks) {
             for (HitRect d : dismissRects) {
                 if (d.contains(event.x(), event.y())) {
-                    BienenHeft.removeWord(d.entry.word);
-                    updateTabStates();
+                    if (d.entry.word.equalsIgnoreCase(pendingDeleteWord)) {
+                        BienenHeft.removeWord(d.entry.word);
+                        pendingDeleteWord = null;
+                        updateTabStates();
+                    } else {
+                        pendingDeleteWord = d.entry.word;
+                    }
                     return true;
                 }
             }
+            pendingDeleteWord = null;
             for (HitRect r : rowRects) {
                 if (r.contains(event.x(), event.y())) {
                     startPractice(r.entry);
                     return true;
                 }
             }
+        } else {
+            pendingDeleteWord = null;
         }
         return super.mouseClicked(event, doubleClick);
     }
