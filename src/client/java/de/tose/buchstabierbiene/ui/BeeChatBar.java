@@ -157,38 +157,39 @@ public final class BeeChatBar {
 
         int availableW = Math.max(40, maxBarRight - cursorX);
 
-        // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right,
-        // with a "Wie aus?" button that opens our visual CapsLockHelpScreen keyboard-sketch popup!
+        // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right:
+        // single unified speech bubble "[ Alles GROSS — Feststelltaste noch an?  [Ausschalten?] ]▸ 🐝"
         if (cfg.familyFriendlyHint && tracker.currentWarning().isEmpty() && isAccidentalCapsLock(text)) {
-            String btnLabel = "Wie aus?";
-            int bw = font.width(btnLabel) + 12;
+            String btnLabel = "Ausschalten?";
+            int bw = font.width(btnLabel) + 10;
             String msg = "Alles GROSS — Feststelltaste noch an?";
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-            int maxMsgW = Math.max(60, (bubbleRight - cursorX) - bw - 18);
+            int maxMsgW = Math.max(50, (bubbleRight - cursorX) - bw - 22);
             String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
-            int mw = font.width(fitMsg) + 14;
-            int msgX = Math.max(cursorX + bw + 4, bubbleRight - mw);
+            int mw = font.width(fitMsg);
+            int bubbleW = 7 + mw + 6 + bw + 4;
+            int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
             int py = barY + 1;
 
-            HoneyUi.drawRoundedBox(graphics, msgX, py, mw, 20, WARN_BG, WARN_BORDER);
-            graphics.text(font, fitMsg, msgX + 7, py + 6, WARN_TEXT, false);
+            HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
+            graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
             if (beeW > 0) {
-                int tailX = msgX + mw;
+                int tailX = bubbleX + bubbleW;
                 int tailY = py + 8;
                 graphics.fill(tailX, tailY, tailX + 1, tailY + 5, WARN_BORDER);
                 graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, WARN_BORDER);
                 graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, WARN_BORDER);
             }
 
-            capsBtnX = Math.max(cursorX, msgX - bw - 4);
-            capsBtnY = py;
+            capsBtnX = bubbleX + 7 + mw + 6;
+            capsBtnY = py + 2;
             capsBtnW = bw;
-            capsBtnH = 20;
+            capsBtnH = 16;
             boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
                 && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH;
             HoneyUi.drawRoundedBox(graphics, capsBtnX, capsBtnY, capsBtnW, capsBtnH,
                 capsHover ? CHIP_HOVER : CHIP_TOP_BG, capsHover ? TEXT_CHANGED : BAR_BORDER);
-            graphics.text(font, btnLabel, capsBtnX + 6, capsBtnY + 6, TEXT_CHANGED, false);
+            graphics.text(font, btnLabel, capsBtnX + 5, capsBtnY + 4, TEXT_CHANGED, false);
 
             if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
             return;
