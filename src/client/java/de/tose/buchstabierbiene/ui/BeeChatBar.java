@@ -344,7 +344,7 @@ public final class BeeChatBar {
         List<WordColumn> cols = new ArrayList<>();
         for (SpellEngine.Issue issue : currentIssues) {
             if (issue.suggestions().isEmpty()) continue;
-            if (isActivelyTypingIssue(issue, now)) continue;
+            if (isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
 
             int visStart = Math.max(0, issue.start() - displayPos);
@@ -720,7 +720,7 @@ public final class BeeChatBar {
 
         for (SpellEngine.Issue issue : currentIssues) {
             if (issue.suggestions().isEmpty()) continue;
-            if (isActivelyTypingIssue(issue, now)) continue;
+            if (isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
             int visStart = Math.max(0, issue.start() - displayPos);
             int visEnd = Math.min(visiblePrefixBase.length(), issue.end() - displayPos);
@@ -752,10 +752,13 @@ public final class BeeChatBar {
     }
 
     /**
-     * Suppresses popups & underlines on the word currently being typed at the cursor
-     * until the child finishes the word (space/punctuation) or pauses for 550ms — calm like Word/Google Docs!
+     * Suppresses popups & underlines on stale issues (when the user just typed another letter like "is" -> "ist")
+     * or on the word currently being typed at the cursor until finished (space/punctuation) or 550ms pause!
      */
-    private boolean isActivelyTypingIssue(SpellEngine.Issue issue, long now) {
+    private boolean isActivelyTypingIssue(SpellEngine.Issue issue, String text, long now) {
+        if (issue.end() > text.length()) return true;
+        if (issue.end() < text.length() && Character.isLetter(text.charAt(issue.end()))) return true;
+        if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return true;
         if (now - lastEditMs >= 550L) return false;
         int cursor = input.getCursorPosition();
         return cursor >= issue.start() && cursor <= issue.end();
