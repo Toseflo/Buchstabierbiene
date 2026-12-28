@@ -359,18 +359,78 @@ public final class BeeChatBar {
 
         if (cols.isEmpty()) return cols;
 
-        // Keep at most 3 columns closest to the cursor so normal sentences show all fixes at once without overwhelming kids
-        if (cols.size() > 3) {
-            int cursor = input.getCursorPosition();
-            cols.sort(Comparator.comparingInt(c -> Math.min(Math.abs(cursor - c.issue.start()), Math.abs(cursor - c.issue.end()))));
-            cols = new ArrayList<>(cols.subList(0, 3));
-        }
-
-        // Sort left-to-right by word anchor and dynamically push overlapping columns apart!
-        cols.sort(Comparator.comparingInt(c -> c.anchorX));
         int gap = 5;
 
-        // Pass 1: Clamp left edge & push right when overlapping
+        // 1. Placement-aware selection when > 3 misspelled words are visible:
+        // Always include the word closest to the cursor, then pick up to 2 more balancing cursor proximity
+        // AND clean horizontal fit (so well-spaced words like "heuser ... wil ... hols" win over 3 cramped ones!).
+        if (cols.size() > 3) {
+            int cursor = input.getCursorPosition();
+            List<WordColumn> remaining = new ArrayList<>(cols);
+            List<WordColumn> selected = new ArrayList<>(3);
+
+            // Always pick cursor-closest word first
+            remaining.sort(Comparator.comparingInt(c -> cursorDistance(cursor, c.issue)));
+            selected.add(remaining.remove(0));
+
+            while (selected.size() < 3 && !remaining.isEmpty()) {
+                WordColumn bestCand = null;
+                double bestCost = Double.MAX_VALUE;
+                for (WordColumn cand : remaining) {
+                    double cost = cursorDistance(cursor, cand.issue) * 0.8;
+                    int cLeft = cand.anchorX - cand.w / 2;
+                    int cRight = cLeft + cand.w;
+                    for (WordColumn s : selected) {
+                        int sLeft = s.anchorX - s.w / 2;
+                        int sRight = sLeft + s.w;
+                        int overlap = Math.min(cRight + gap, sRight + gap) - Math.max(cLeft, sLeft);
+                        if (overlap > 0) {
+                            cost += overlap * 2.5;
+                        }
+                    }
+                    if (cost < bestCost) {
+                        bestCost = cost;
+                        bestCand = cand;
+                    }
+                }
+                if (bestCand == null) break;
+                selected.add(bestCand);
+                remaining.remove(bestCand);
+            }
+            cols = selected;
+        }
+
+        // 2. Sort left-to-right and symmetrically center any overlapping blocks (1D Pool-Adjacent-Violators!)
+        // Instead of pushing everything blindly to the right, colliding columns split the shift evenly left & right.
+        cols.sort(Comparator.comparingInt(c -> c.anchorX));
+        List<List<WordColumn>> blocks = new ArrayList<>();
+        for (WordColumn c : cols) {
+            List<WordColumn> block = new ArrayList<>();
+            block.add(c);
+            blocks.add(block);
+            // Merge adjacent blocks while they overlap
+            while (blocks.size() >= 2) {
+                List<WordColumn> rightBlk = blocks.get(blocks.size() - 1);
+                List<WordColumn> leftBlk = blocks.get(blocks.size() - 2);
+                int leftEnd = blockStartX(leftBlk, gap) + blockTotalWidth(leftBlk, gap);
+                int rightStart = blockStartX(rightBlk, gap);
+                if (leftEnd + gap > rightStart) {
+                    leftBlk.addAll(rightBlk);
+                    blocks.remove(blocks.size() - 1);
+                } else {
+                    break;
+                }
+            }
+        }
+        for (List<WordColumn> blk : blocks) {
+            int curX = blockStartX(blk, gap);
+            for (WordColumn c : blk) {
+                c.x = curX;
+                curX += c.w + gap;
+            }
+        }
+
+        // 3. Final bounds clamping within [minX, maxRight]
         for (int i = 0; i < cols.size(); i++) {
             WordColumn c = cols.get(i);
             if (i == 0) {
@@ -380,8 +440,6 @@ public final class BeeChatBar {
                 c.x = Math.max(c.x, prev.x + prev.w + gap);
             }
         }
-
-        // Pass 2: If rightmost column overflows maxRight, push back left cleanly
         WordColumn last = cols.get(cols.size() - 1);
         if (last.x + last.w > maxRight) {
             last.x = maxRight - last.w;
@@ -392,7 +450,6 @@ public final class BeeChatBar {
                     c.x = next.x - c.w - gap;
                 }
             }
-            // Drop leftmost columns only if the entire screen is too narrow to fit them all
             while (cols.size() > 1 && cols.get(0).x < minX) {
                 cols.remove(0);
             }
@@ -402,6 +459,33 @@ public final class BeeChatBar {
         }
 
         return cols;
+    }
+
+    private static int cursorDistance(int cursor, SpellEngine.Issue issue) {
+        if (cursor >= issue.start() && cursor <= issue.end()) return 0;
+        return Math.min(Math.abs(cursor - issue.start()), Math.abs(cursor - issue.end()));
+    }
+
+    private static int blockTotalWidth(List<WordColumn> blk, int gap) {
+        int total = 0;
+        for (int i = 0; i < blk.size(); i++) {
+            total += blk.get(i).w;
+            if (i > 0) total += gap;
+        }
+        return total;
+    }
+
+    /** Optimal minimum-squared-error left edge for a packed block of columns around their word anchors. */
+    private static int blockStartX(List<WordColumn> blk, int gap) {
+        int offset = 0;
+        double sumDesiredStart = 0.0;
+        for (WordColumn c : blk) {
+            double idealCenter = c.anchorX;
+            double relCenter = offset + c.w / 2.0;
+            sumDesiredStart += (idealCenter - relCenter);
+            offset += c.w + gap;
+        }
+        return (int) Math.round(sumDesiredStart / blk.size());
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
