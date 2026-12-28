@@ -88,7 +88,11 @@ public final class BeeSignBar {
         if (active == null) return;
 
         List<SpellEngine.Suggestion> sugs = active.suggestions();
-        int totalW = 24; // bee + padding
+        String srcWord = active.typed();
+        String arrow = " → ";
+        int srcW = font.width(srcWord);
+        int arrowW = font.width(arrow);
+        int totalW = 24 + srcW + arrowW + 2; // bee + "typed → "
         int[] chipWidths = new int[sugs.size()];
         for (int i = 0; i < sugs.size(); i++) {
             chipWidths[i] = font.width(sugs.get(i).word()) + 12;
@@ -96,11 +100,13 @@ public final class BeeSignBar {
         }
         totalW += 4;
 
-        int bx = (screenWidth - totalW) / 2;
+        int bx = Math.max(4, (screenWidth - totalW) / 2);
         HoneyUi.drawRoundedBox(g, bx, barY, totalW, 22, BAR_BG, BAR_BORDER);
         BeeSprite.drawBee(g, bx + 5, barY + 6, 1, false);
+        g.text(font, srcWord, bx + 24, barY + 7, 0xFFE2D3B8, false);
+        g.text(font, arrow, bx + 24 + srcW, barY + 7, BAR_BORDER, false);
 
-        int cx = bx + 24;
+        int cx = bx + 24 + srcW + arrowW + 2;
         for (int i = 0; i < sugs.size(); i++) {
             SpellEngine.Suggestion sug = sugs.get(i);
             int cw = chipWidths[i];
