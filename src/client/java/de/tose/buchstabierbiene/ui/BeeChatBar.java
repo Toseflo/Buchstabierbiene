@@ -533,10 +533,12 @@ public final class BeeChatBar {
     public boolean keyPressed(int keyCode, int modifiers) {
         if (!ModConfig.get().enabled || ModConfig.get().selfTypeMode) return false;
         String text = input.getValue();
-        // Kid-friendly 1-key Tab shortcut: accepts #1 suggestion when typing normal chat (never interferes with /commands!)
+        // Kid-friendly 1-key Tab shortcut: accepts #1 suggestion ONLY when the popup is visibly shown at the cursor
+        // (never steals /command completion or mid-word player-name Tab-completion!)
         if (keyCode == InputConstants.KEY_TAB && text != null && !text.startsWith("/")) {
             SpellEngine.Issue active = pickActiveIssue();
-            if (active != null && !active.suggestions().isEmpty()) {
+            if (active != null && !active.suggestions().isEmpty()
+                && !isActivelyTypingIssue(active, text, System.currentTimeMillis())) {
                 int cursor = input.getCursorPosition();
                 if (cursor >= active.start() && cursor <= active.end() + 1) {
                     applySuggestion(active, active.suggestions().get(0));
@@ -568,13 +570,27 @@ public final class BeeChatBar {
         for (String verified : BuchstabierbieneClient.engine().observeSentMessage(chatBody, online)) {
             NicknameStore.rememberVerifiedNickname(verified);
         }
+        boolean hadAssisted = !assistedWordsInCurrentMessage.isEmpty();
         List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody, assistedWordsInCurrentMessage);
         assistedWordsInCurrentMessage.clear();
+        Minecraft mc = Minecraft.getInstance();
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
-            Minecraft mc = Minecraft.getInstance();
             if (mc.gui != null && mc.gui.toastManager() != null) {
                 mc.gui.toastManager().addToast(new BeePraiseToast(mastered, BienenHeft.getMasteredCount(mastered.get(0))));
+            }
+            return;
+        }
+
+        // Clean-message streak celebration (5 consecutive error-free messages of >= 3 words, 5 min cooldown)
+        int wordCount = TextTokenizer.tokenize(chatBody).size();
+        boolean hadIssues = hadAssisted
+            || FamilyFriendlyFilter.check(chatBody).isPresent()
+            || !BuchstabierbieneClient.engine().checkMessage(chatBody, online).isEmpty();
+        if (BienenHeft.recordSentChatCleanliness(wordCount, hadIssues)) {
+            playGentleChime(1.35f);
+            if (mc.gui != null && mc.gui.toastManager() != null) {
+                mc.gui.toastManager().addToast(BeePraiseToast.forCleanStreak(BienenHeft.CLEAN_STREAK_GOAL));
             }
         }
     }

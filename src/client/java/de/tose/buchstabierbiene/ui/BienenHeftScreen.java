@@ -469,11 +469,12 @@ public final class BienenHeftScreen extends Screen {
         g.text(this.font, this.font.plainSubstrByWidth("Schreib ein Wort im Chat richtig oder klick auf Üben ›.", maxW), left + 8, y2 + 12, MUTED_INK, false);
         g.text(this.font, this.font.plainSubstrByWidth("Kurze Denk-Pause zwischen den Waben — 3 volle = Kann ich!", maxW), left + 8, y2 + 22, TIP_GREEN, false);
 
-        // Step 3 (Beehive ranks)
+        // Step 3 (Beehive ranks & Tab tip)
         int y3 = y2 + 39;
         g.text(this.font, "3. Bienchen & Ränge:", left, y3, INK, false);
         String ranks = "Kleine Biene -> Honigsammler -> Wort-Bienchen -> Super-Biene";
         g.text(this.font, this.font.plainSubstrByWidth(ranks, maxW), left + 8, y3 + 11, 0xFF92400E, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Tipp: Mit Tab im Chat nimmst du direkt den untersten Vorschlag!", maxW), left + 8, y3 + 23, MUTED_INK, false);
     }
 
     private void renderPracticeView(GuiGraphicsExtractor g, int topY, int areaH) {
@@ -614,7 +615,7 @@ public final class BienenHeftScreen extends Screen {
                 g.text(this.font, e.word, tx, y + 3, INK, false);
             }
 
-            // Right side: 2-click safe dismiss (× -> "Weg?") + 3 pixel honeycomb cells
+            // Right side: Übungswörter = 2-click safe dismiss (× -> "Weg?"); Kann ich schon = friendly "↻" retry button
             int rightEdge = rowRight - 4;
             if (!showMastered) {
                 boolean confirmDel = e.word.equalsIgnoreCase(pendingDeleteWord);
@@ -638,6 +639,24 @@ public final class BienenHeftScreen extends Screen {
                     rowRects.add(new HitRect(rowLeft, y, (dx - 4) - rowLeft, rowH - 1, e));
                     rightEdge = dx - 8;
                 }
+            } else {
+                String retryLbl = "Nochmal";
+                int rw = this.font.width(retryLbl) + 10;
+                int rx = rightEdge - rw;
+                int ry = y + 5;
+                int rh = 18;
+                boolean rHover = mouseX >= rx && mouseX <= rx + rw && mouseY >= ry && mouseY <= ry + rh;
+                HoneyUi.drawRoundedBox(g, rx, ry, rw, rh,
+                    rHover ? 0xFFFEF3C7 : 0xFFFAF1DC,
+                    rHover ? 0xFFD97706 : 0xFFE2CCA2);
+                g.text(this.font, retryLbl, rx + 5, ry + 5, rHover ? 0xFF92400E : 0xFF7C5A32, false);
+                if (rHover) {
+                    hoveredCooldownTip = "Nochmal üben (deine Bienchen bleiben!)";
+                    hoveredCooldownX = rx + rw / 2;
+                    hoveredCooldownY = ry;
+                }
+                dismissRects.add(new HitRect(rx, ry, rw, rh, e));
+                rightEdge = rx - 6;
             }
 
             int cellsTotalW = 3 * 9 + 2 * 3;
@@ -809,7 +828,13 @@ public final class BienenHeftScreen extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null && !showHelp && !showRanks) {
             for (HitRect d : dismissRects) {
                 if (d.contains(event.x(), event.y())) {
-                    if (d.entry.word.equalsIgnoreCase(pendingDeleteWord)) {
+                    if (showMastered) {
+                        BienenHeft.resetWordForPractice(d.entry.word);
+                        showMastered = false;
+                        pendingDeleteWord = null;
+                        updateTabStates();
+                        startPractice(d.entry);
+                    } else if (d.entry.word.equalsIgnoreCase(pendingDeleteWord)) {
                         BienenHeft.removeWord(d.entry.word);
                         pendingDeleteWord = null;
                         updateTabStates();

@@ -48,6 +48,23 @@ public final class BeePraiseToast implements Toast {
         this.toastWidth = Math.max(164, Math.min(245, 34 + textW + 10));
     }
 
+    private BeePraiseToast(String title, String subtitle) {
+        this.title = title;
+        this.subtitle = subtitle;
+        this.filledHoneycombs = 0;
+        this.showCombs = false;
+        Font font = Minecraft.getInstance().font;
+        int textW = Math.max(font.width(title), font.width(subtitle));
+        this.toastWidth = Math.max(164, Math.min(245, 34 + textW + 10));
+    }
+
+    public static BeePraiseToast forCleanStreak(int streakCount) {
+        return new BeePraiseToast(
+            "Super! " + streakCount + " Nachrichten fehlerfrei!",
+            "Deine Biene tanzt! +1 ★"
+        );
+    }
+
     @Override
     public int width() {
         return toastWidth;

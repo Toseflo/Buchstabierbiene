@@ -22,6 +22,11 @@ public final class BienenHeft {
     private static final long COOLDOWN_HONEYCOMB_2_MS = 30_000L;   // 30s before 2nd honeycomb
     private static final long COOLDOWN_HONEYCOMB_3_MS = 180_000L;  // 3 min before final 3rd ("Kann ich!") honeycomb
     public static final int MASTERY_GOAL = 3;
+    public static final int CLEAN_STREAK_GOAL = 5;
+    private static final long CLEAN_STREAK_COOLDOWN_MS = 5 * 60_000L; // 5 min cooldown between clean-streak celebrations
+
+    private static int cleanMessageStreak = 0;
+    private static long lastCleanStreakMs = 0L;
 
     /** Spaced-repetition cooldown: 0s for 1st honeycomb, 30s for 2nd, 3 minutes for final 3rd honeycomb! */
     public static long requiredCooldownMs(WordEntry entry) {
@@ -201,6 +206,46 @@ public final class BienenHeft {
         if (data.entries.remove(word.toLowerCase(Locale.GERMAN)) != null) {
             save();
         }
+    }
+
+    /** Moves a mastered word back into Übungswörter (0 honeycombs) while keeping all earned Bienchen! */
+    public static synchronized void resetWordForPractice(String word) {
+        if (word == null) return;
+        WordEntry entry = data.entries.get(word.toLowerCase(Locale.GERMAN));
+        if (entry != null) {
+            entry.timesMastered = 0;
+            entry.lastBeeMs = 0L;
+            entry.lastSeenMs = System.currentTimeMillis();
+            save();
+        }
+    }
+
+    /**
+     * Tracks consecutive error-free chat messages (with >= 3 words).
+     * Every 5 clean messages (with a 5-minute cooldown), awards +1 Bienchen so even children
+     * who already write everything correctly still see the dancing bee celebrate occasionally!
+     */
+    public static synchronized boolean recordSentChatCleanliness(int wordCount, boolean hadAnyIssueOrAssist) {
+        if (hadAnyIssueOrAssist) {
+            cleanMessageStreak = 0;
+            return false;
+        }
+        if (wordCount < 3) {
+            return false; // Ignore tiny "hi"/"ok" messages without breaking the streak
+        }
+        cleanMessageStreak++;
+        if (cleanMessageStreak >= CLEAN_STREAK_GOAL) {
+            long now = System.currentTimeMillis();
+            if (lastCleanStreakMs == 0L || now - lastCleanStreakMs >= CLEAN_STREAK_COOLDOWN_MS) {
+                cleanMessageStreak = 0;
+                lastCleanStreakMs = now;
+                data.totalBienchen++;
+                save();
+                return true;
+            }
+            cleanMessageStreak = CLEAN_STREAK_GOAL;
+        }
+        return false;
     }
 
     public static synchronized boolean hasWord(String word) {
