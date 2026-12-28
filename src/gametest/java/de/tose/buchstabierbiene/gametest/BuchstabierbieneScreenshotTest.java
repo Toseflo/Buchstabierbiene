@@ -17,8 +17,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
         context.waitFor(mc -> BuchstabierbieneClient.engine().isReady(), 20 * 60);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            world.getServer().runCommand("gamerule sendCommandFeedback false");
-            world.getServer().runCommand("gamemode creative @a");
+            world.getServer().runCommand("gamerule send_command_feedback false");
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("weather clear");
             context.waitFor(mc -> mc.player != null);

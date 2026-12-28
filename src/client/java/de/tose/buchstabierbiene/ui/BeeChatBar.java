@@ -189,23 +189,29 @@ public final class BeeChatBar {
             int boxBorder = cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER;
             HoneyUi.drawRoundedBox(graphics, col.x, colTopY, col.w, col.h, BAR_BG, boxBorder);
 
-            // Little golden pointer down to the exact word center (vertical triangle if aligned, crisp diagonal stem if shifted!)
+            // Little golden pointer down to the word (straight triangle if aligned, crisp 45° slanted arrow ↙/↘ if shifted!)
             int ptrX = Math.max(col.x + 5, Math.min(col.x + col.w - 6, col.anchorX));
             int ptrColor = cfg.selfTypeMode ? COPY_CARD_BORDER : TEXT_CHANGED;
             if (Math.abs(col.anchorX - ptrX) <= 3) {
                 graphics.fill(ptrX - 2, colBottomY, ptrX + 3, colBottomY + 1, ptrColor);
                 graphics.fill(ptrX - 1, colBottomY + 1, ptrX + 2, colBottomY + 2, ptrColor);
                 graphics.fill(ptrX, colBottomY + 2, ptrX + 1, colBottomY + 3, ptrColor);
+            } else if (col.anchorX < ptrX) {
+                // Crisp 4x4 slanted arrow pointing down-left (↙) toward the shifted word
+                int ax = ptrX - 3;
+                graphics.fill(ax + 3, colBottomY, ax + 4, colBottomY + 1, ptrColor);
+                graphics.fill(ax, colBottomY + 1, ax + 1, colBottomY + 2, ptrColor);
+                graphics.fill(ax + 2, colBottomY + 1, ax + 3, colBottomY + 2, ptrColor);
+                graphics.fill(ax, colBottomY + 2, ax + 2, colBottomY + 3, ptrColor);
+                graphics.fill(ax, colBottomY + 3, ax + 3, colBottomY + 4, ptrColor);
             } else {
-                // Crisp diagonal golden connector from box bottom directly onto the shifted word
-                int steps = 4;
-                for (int s = 0; s <= steps; s++) {
-                    int x0 = ptrX + (col.anchorX - ptrX) * s / steps;
-                    int x1 = ptrX + (col.anchorX - ptrX) * Math.min(steps, s + 1) / steps;
-                    int lx = Math.min(x0, x1);
-                    int rx = Math.max(x0, x1) + 1;
-                    graphics.fill(lx, colBottomY + s, rx, colBottomY + s + 1, ptrColor);
-                }
+                // Crisp 4x4 slanted arrow pointing down-right (↘) toward the shifted word
+                int ax = ptrX;
+                graphics.fill(ax, colBottomY, ax + 1, colBottomY + 1, ptrColor);
+                graphics.fill(ax + 1, colBottomY + 1, ax + 2, colBottomY + 2, ptrColor);
+                graphics.fill(ax + 3, colBottomY + 1, ax + 4, colBottomY + 2, ptrColor);
+                graphics.fill(ax + 2, colBottomY + 2, ax + 4, colBottomY + 3, ptrColor);
+                graphics.fill(ax + 1, colBottomY + 3, ax + 4, colBottomY + 4, ptrColor);
             }
 
             int rowY = colBottomY - 3; // Draw bottom-up so #1 best suggestion sits closest to the misspelled word!

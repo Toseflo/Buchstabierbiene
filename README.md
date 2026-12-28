@@ -12,7 +12,9 @@
 
 <br/>
 
-![Buchstabierbiene im Minecraft-Chat](docs/screenshots/01_chat_suggestions.png)
+<img src="docs/screenshots/01_chat_suggestions.png" alt="Buchstabierbiene im Minecraft-Chat" width="680"/>
+
+*Direkt über jedem Fehlerwort — geänderte Buchstaben leuchten gelb auf, schräge Pfeile (`↙` / `↘`) zeigen genau auf das passende Wort.*
 
 </div>
 
@@ -22,9 +24,12 @@
 > **Nur auf dem eigenen Computer nötig:** Buchstabierbiene wird einfach auf dem PC oder Mac Ihres Kindes installiert — Freunde und Minecraft-Server müssen nichts einrichten.  
 > *(Funktioniert mit Minecraft Java Edition am PC/Mac; nicht auf Tablet, Handy oder Konsole.)*
 
-### 📄 Zum Ausdrucken & Weitergeben (PDF)
-- 💛 **[Eltern-Info als PDF herunterladen](docs/Buchstabierbiene-Elterninfo.pdf)** *(1 Seite — ideal zum Weiterleiten per WhatsApp oder E-Mail)*
-- 🐝 **[Kurzanleitung für Kinder als PDF herunterladen](docs/Buchstabierbiene-fuer-Kinder.pdf)** *(1 Seite — kindgerecht erklärt mit Bildern)*
+### 📄 Handouts zum Weitergeben & Ausdrucken (PDF)
+
+| 💛 Für Eltern (Digital) | 🐝 Für Kinder (Ausdruckbar) |
+| :--- | :--- |
+| **[Eltern-Info als PDF öffnen](docs/Buchstabierbiene-Elterninfo.pdf)** | **[Kinder-Anleitung als PDF öffnen](docs/Buchstabierbiene-fuer-Kinder.pdf)** |
+| *1 Seite im Querformat — kompakt erklärt, ideal zum Weiterleiten per WhatsApp oder E-Mail.* | *1 Seite A4 quer auf weißem Papier (druckerfreundlich) — mit Bildern, Honigwaben & Bienen-Rängen für den Schreibtisch.* |
 
 ---
 
@@ -32,11 +37,12 @@
 
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
-| ✨ **Lernen ohne Druck** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Geänderte Buchstaben leuchten gelb auf (z. B. `bettwesche` → `Bettw`**`ä`**`sche`) — so prägt sich das richtige Wortbild ganz nebenbei ein. |
-| ✏️ **„Schreiben nach Gehör“** | Speziell für Grundschulkinder entwickelt: erkennt typische Lautfehler (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und meckert nicht über normale Kleinschreibung oder Minecraft-Begriffe. |
-| 📒 **Eigenes Bienen-Heft** | Persönliche Stolperwörter landen im liebevoll gestalteten Schulheft — dort steht immer nur die **richtige** Schreibweise mit einfacher Eselsbrücke (*„Wie waschen!“*). Durch Richtigschreiben oder das kleine *„Schau – Merk – Tipp!“*-Üben füllen sich Honigwaben. |
-| ⌨️ **Selbst abtippen** | Auf Wunsch ersetzt ein Klick das Wort nicht automatisch, sondern zeigt es als ruhige Vorlage zum Selbst-Abtippen. |
-| 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran, es freundlicher zu sagen — ohne Schimpfen und ohne den Chat zu blockieren. |
+| ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`bettwesche` → `Bettw`**`ä`**`sche`). |
+| ✏️ **„Schreiben nach Gehör“** | Speziell für Kinder bis ca. 9 Jahre entwickelt: erkennt typische Grundschul-Lautfehler (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und meckert nicht über normale Kleinschreibung oder Minecraft-Begriffe. |
+| 📒 **Eigenes Bienen-Heft** | Persönliche Stolperwörter landen im liebevoll gestalteten Schulheft — dort steht immer nur die **richtige** Schreibweise mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie waschen!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
+| 🍯 **Honigwaben statt Noten** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt. |
+| ⌨️ **Selbst abtippen (optional)** | Auf Wunsch ersetzt ein Klick das Wort nicht automatisch, sondern zeigt es als ruhige Vorlage zum Selbst-Abschreiben. |
+| 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran, es freundlicher zu sagen — ohne Schimpfen, ohne das böse Wort zu wiederholen und ohne den Chat zu blockieren. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
 ---
@@ -44,21 +50,38 @@
 ## 🖼️ Einblicke aus dem Spiel
 
 ### 📒 Mein Bienen-Heft
-*Persönliche Übungswörter auf liniertem Papier, gelber Textmarker auf den schwierigen Buchstaben, einfache Eselsbrücken und 3 Honigwaben pro Wort:*
+*Persönliche Übungswörter auf liniertem Papier, gelber Textmarker auf schwierigen Buchstaben, einfache Eselsbrücken, `3 volle Waben = Kann ich!` und ein `?`-Hilfeknopf oben rechts:*
 
-![Mein Bienen-Heft](docs/screenshots/04_bienen_heft.png)
+<p align="center">
+  <img src="docs/screenshots/04_bienen_heft.png" alt="Mein Bienen-Heft" width="600"/>
+</p>
 
 ### 🎯 Lernmodus & freundliche Erinnerung
 
 | ⌨️ Optionaler „Selbst abtippen“-Modus | 🤝 Sanfter Freundlichkeits-Hinweis |
 | :---: | :---: |
-| ![Selbst abtippen](docs/screenshots/02_chat_selftype.png) | ![Freundliche Sprache](docs/screenshots/03_chat_friendly_hint.png) |
+| <img src="docs/screenshots/02_chat_selftype.png" alt="Selbst abtippen" width="400"/> | <img src="docs/screenshots/03_chat_friendly_hint.png" alt="Freundlicher Hinweis" width="400"/> |
 | *Ruhige Vorlage über dem Wort — echtes Abschreiben statt Klicken.* | *Freundlicher Stupser ohne Wiederholung des Schimpfworts.* |
 
 ### ⚙️ Übersichtliche Einstellungen
 *Direkt über die kleine Biene im Chat erreichbar — jede Funktion klar erklärt und einzeln umschaltbar:*
 
-![Einstellungen](docs/screenshots/05_settings.png)
+<p align="center">
+  <img src="docs/screenshots/05_settings.png" alt="Einstellungen" width="600"/>
+</p>
+
+---
+
+## 🎮 Bedienung im Spiel
+
+- **Vorschläge im Chat:** Direkt über falsch geschriebenen Wörtern erscheint eine kompakte Box. Ein Klick übernimmt das Wort *(im Selbst-Abtippen-Modus bleibt sie eine ruhige Vorlage)*.
+- **Kleine Biene links über dem Chat:**
+  - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten links auch zu den Einstellungen)*
+  - **Rechtsklick:** öffnet direkt die **Einstellungen**
+- **Im Bienen-Heft:**
+  - **Klick auf ein Wort / `Üben ›`:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
+  - **`?` oben rechts:** öffnet die kindgerechte 3-Schritte-Kurzanleitung direkt im Heft.
+  - **`×` rechts am Wort:** entfernt versehentliche Einmal-Vertipper.
 
 ---
 
@@ -95,18 +118,6 @@
    - Im Minecraft-Launcher unten links das neue Profil **`fabric-loader-26.3`** auswählen und auf **Spielen** klicken — fertig! 🐝
 
 </details>
-
----
-
-## 🎮 Bedienung im Spiel
-
-- **Vorschläge im Chat:** Direkt über falsch geschriebenen Wörtern erscheint eine kompakte Box (bei eindeutigen Wörtern genau 1 klarer Vorschlag, bei mehrdeutigen wie `wi` → `wie` / `wir` bis zu 2). Ein Klick übernimmt das Wort.
-- **Kleine Biene über dem Chat:**
-  - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten links auch zu den Einstellungen)*
-  - **Rechtsklick:** öffnet direkt die **Einstellungen**
-- **Im Bienen-Heft:**
-  - **Klick auf ein Wort:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
-  - **`×` rechts am Wort:** entfernt versehentliche Einmal-Vertipper.
 
 ---
 
