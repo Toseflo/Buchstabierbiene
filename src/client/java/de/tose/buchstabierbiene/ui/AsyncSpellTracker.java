@@ -14,7 +14,7 @@ import java.util.concurrent.*;
  * suppression stay 100% consistent with 0 ms render-thread lag.
  */
 public final class AsyncSpellTracker {
-    public static final long TYPING_PAUSE_MS = 1_500L;
+    public static final long TYPING_PAUSE_MS = 1_000L;
     private static final long DEBOUNCE_MS = 35L;
 
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
