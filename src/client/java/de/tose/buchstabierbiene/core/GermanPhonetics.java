@@ -89,6 +89,7 @@ public final class GermanPhonetics {
         Map.entry("packur", List.of("Parkour")),
         Map.entry("garnicht", List.of("gar nicht")),
         Map.entry("nd", List.of("nicht", "und")),
+        Map.entry("ned", List.of("nicht")),
         Map.entry("se", List.of("sie")),
         Map.entry("su", List.of("zu")),
         Map.entry("di", List.of("die")),

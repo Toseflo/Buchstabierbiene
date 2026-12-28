@@ -50,7 +50,7 @@ public final class SpellEngine {
     /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
-        "se", "su", "di", "ig", "wil", "drit", "nd",
+        "se", "su", "di", "ig", "wil", "drit", "nd", "ned",
         "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "fer", "halo",
         "jetst", "mahe", "braure", "potal", "mackiren",
         "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "hols", "stelen", "stak",
