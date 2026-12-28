@@ -11,6 +11,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.SignEditScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import java.util.List;
 
 public final class BuchstabierbieneScreenshotTest implements FabricClientGameTest {
     @Override
@@ -43,12 +52,12 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
                 }
             });
 
-            // 1. Chat with 3 errors (every single underlined word has its own box, no English system chat!)
+            // 1. Chat with 3 errors (wait 24 ticks so 1.0s typing pause elapses cleanly!)
             context.runOnClient(mc -> {
                 ModConfig.get().selfTypeMode = false;
                 mc.gui.setScreen(new ChatScreen("ich baue heuser und wi fil", false));
             });
-            context.waitTicks(6);
+            context.waitTicks(24);
             context.takeScreenshot(TestScreenshotOptions.of("01_chat_suggestions").disableCounterPrefix());
 
             // 2. Chat in "Selbst abtippen" mode
@@ -56,7 +65,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
                 ModConfig.get().selfTypeMode = true;
                 mc.gui.setScreen(new ChatScreen("ich habe heuser bekomen", false));
             });
-            context.waitTicks(6);
+            context.waitTicks(24);
             context.takeScreenshot(TestScreenshotOptions.of("02_chat_selftype").disableCounterPrefix());
 
             // 3. Chat with gentle family-friendly hint
@@ -64,7 +73,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
                 ModConfig.get().selfTypeMode = false;
                 mc.gui.setScreen(new ChatScreen("ja das ist kake", false));
             });
-            context.waitTicks(6);
+            context.waitTicks(24);
             context.takeScreenshot(TestScreenshotOptions.of("03_chat_friendly_hint").disableCounterPrefix());
 
             // 4. Full custom illustrated "Mein Bienen-Heft" screen
@@ -93,6 +102,29 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             context.runOnClient(mc -> mc.gui.setScreen(new CapsLockHelpScreen(null)));
             context.waitTicks(4);
             context.takeScreenshot(TestScreenshotOptions.of("07_capslock_help").disableCounterPrefix());
+
+            // 8. Sign editor with wavy underlines across lines + suggestion bar (close pause screen first so server places sign!)
+            context.runOnClient(mc -> mc.gui.setScreen(null));
+            context.waitTicks(2);
+            world.getServer().runCommand("execute at @p run setblock ~ ~ ~2 oak_sign");
+            context.waitTicks(6);
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                BlockPos signPos = mc.player.blockPosition().offset(0, 0, 2);
+                if (mc.level.getBlockEntity(signPos) instanceof SignBlockEntity realSign) {
+                    List<Component> lines = List.of(
+                        Component.literal("Wilkommen"),
+                        Component.literal("im heuser dorf"),
+                        Component.literal("fil spass!"),
+                        Component.literal("")
+                    );
+                    SignText text = new SignText(lines, lines, DyeColor.BLACK, false);
+                    realSign.setText(text, SignTextSlot.FRONT);
+                    mc.gui.setScreen(new SignEditScreen(realSign, SignTextSlot.FRONT, false));
+                }
+            });
+            context.waitTicks(24);
+            context.takeScreenshot(TestScreenshotOptions.of("08_sign_helper").disableCounterPrefix());
 
             context.runOnClient(mc -> mc.gui.setScreen(null));
         }

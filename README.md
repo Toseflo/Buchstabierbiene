@@ -62,7 +62,14 @@
 | ⌨️ Optionaler „Selbst abtippen“-Modus | 🤝 Sanfter Freundlichkeits-Hinweis |
 | :---: | :---: |
 | <img src="docs/screenshots/02_chat_selftype.png" alt="Selbst abtippen" width="400"/> | <img src="docs/screenshots/03_chat_friendly_hint.png" alt="Freundlicher Hinweis" width="400"/> |
-| *Ruhige Vorlage über dem Wort — echtes Abschreiben statt Klicken.* | *Freundlicher Stupser ohne Wiederholung des Schimpfworts.* |
+| *Ruhige Vorlage über dem Wort — echtes Abschreiben statt Klicken.* | *Freundlicher Stupser als Sprechblase der Biene — ohne das Schimpfwort zu wiederholen.* |
+
+### 🪵 Schreibhilfe auf Schildern & Feststelltasten-Hilfe
+
+| 🪵 Wellenlinien & Vorschläge auf allen 4 Schild-Zeilen | ⌨️ Visuelle Feststelltasten-Hilfe (*Caps Lock*) |
+| :---: | :---: |
+| <img src="docs/screenshots/08_sign_helper.png" alt="Schreibhilfe auf Schildern" width="400"/> | <img src="docs/screenshots/07_capslock_help.png" alt="Feststelltasten-Hilfe" width="400"/> |
+| *Unterstreicht Tippfehler direkt auf dem Schild und korrigiert per 1-Klick über alle 4 Zeilen.* | *Erklärt Grundschulkindern 100 % offline mit Tastatur-Skizze, wie Großbuchstaben wieder ausgehen.* |
 
 ### ⚙️ Übersichtliche Einstellungen
 *Direkt über die kleine Biene im Chat erreichbar — jede Funktion klar erklärt und einzeln umschaltbar:*
