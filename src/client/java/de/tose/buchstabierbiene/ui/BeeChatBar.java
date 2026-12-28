@@ -24,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.*;
+import java.util.concurrent.*;
 
 /**
  * Kid-friendly dynamic suggestion overlay above the Minecraft chat input box:
@@ -76,13 +77,20 @@ public final class BeeChatBar {
         }
     }
 
+    private static final ScheduledExecutorService CHECK_EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "Buchstabierbiene-Check");
+        t.setDaemon(true);
+        return t;
+    });
+
     private final Screen parentScreen;
     private final EditBox input;
 
-    private String lastText = "";
-    private List<SpellEngine.Issue> currentIssues = List.of();
-    private Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private volatile String lastText = "";
+    private volatile List<SpellEngine.Issue> currentIssues = List.of();
+    private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
     private SpellEngine.Issue lastActiveIssue = null;
+    private ScheduledFuture<?> pendingCheck = null;
 
     private String praiseText = null;
     private long praiseUntilMs = 0L;
@@ -471,7 +479,22 @@ public final class BeeChatBar {
         this.currentWarning = ModConfig.get().familyFriendlyHint
             ? FamilyFriendlyFilter.check(newText)
             : Optional.empty();
-        this.currentIssues = engine.checkMessage(newText, getOnlinePlayerNames());
+
+        if (pendingCheck != null) {
+            pendingCheck.cancel(false);
+        }
+        if (newText.isBlank()) {
+            this.currentIssues = List.of();
+            return;
+        }
+        Collection<String> playersSnapshot = getOnlinePlayerNames();
+        // Run spellcheck asynchronously with a tiny 35ms debounce so typing stays 100% 0ms lag-free!
+        pendingCheck = CHECK_EXECUTOR.schedule(() -> {
+            List<SpellEngine.Issue> computed = engine.checkMessage(newText, playersSnapshot);
+            if (newText.equals(this.lastText)) {
+                this.currentIssues = computed;
+            }
+        }, 35, TimeUnit.MILLISECONDS);
     }
 
     private void applySuggestion(SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {

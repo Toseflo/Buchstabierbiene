@@ -1,0 +1,37 @@
+package de.tose.buchstabierbiene.mixin;
+
+import de.tose.buchstabierbiene.BuchstabierbieneClient;
+import de.tose.buchstabierbiene.ModConfig;
+import de.tose.buchstabierbiene.NicknameStore;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.List;
+
+@Mixin(ChatComponent.class)
+public abstract class ChatComponentMixin {
+    @Inject(
+        method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
+        at = @At("HEAD")
+    )
+    private void buchstabierbiene$observeIncomingChat(
+        Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci
+    ) {
+        if (!ModConfig.get().enabled || message == null) return;
+        var engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return;
+
+        String raw = message.getString();
+        if (raw == null || raw.isBlank()) return;
+        for (String learned : engine.observeIncomingChat(raw, List.of())) {
+            NicknameStore.rememberVerifiedNickname(learned);
+        }
+    }
+}

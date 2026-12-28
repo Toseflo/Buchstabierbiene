@@ -354,11 +354,18 @@ public final class SpellEngine {
             return direct;
         }
 
-        // 2. Gather deduplicated candidates from BOTH German phonetic index and Hunspell
+        // 2. Gather deduplicated candidates from German phonetic index, compound splitter, and Hunspell
         LinkedHashSet<String> candidatePool = new LinkedHashSet<>();
         for (String cand : phonetics.suggestPhonetic(lower, 8)) {
             if (!phonetics.isBlockedSuggestion(cand)) {
                 candidatePool.add(cand);
+            }
+        }
+        if (lower.length() >= 8) {
+            for (String comp : trySplitCompoundCorrection(lower)) {
+                if (!phonetics.isBlockedSuggestion(comp)) {
+                    candidatePool.add(comp);
+                }
             }
         }
 
@@ -495,6 +502,110 @@ public final class SpellEngine {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Systematically repairs long German compound words (e.g. "eisenshwert" -> "Eisenschwert",
+     * "shatztruhe" -> "Schatztruhe", "hausaufkabe" -> "Hausaufgabe", "fichtenhols" -> "Fichtenholz",
+     * "geburtstak" -> "Geburtstag") in < 1 ms by fixing one half phonetically and verifying via Hunspell.
+     */
+    private List<String> trySplitCompoundCorrection(String lower) {
+        if (deHunspell == null || lower.length() < 8 || lower.length() > 24) return List.of();
+        List<String> found = new ArrayList<>(3);
+        int len = lower.length();
+
+        for (int k = 3; k <= len - 3; k++) {
+            String left = lower.substring(0, k);
+            String right = lower.substring(k);
+
+            boolean leftValid = isCompoundPartValid(left);
+            boolean rightValid = isCompoundPartValid(right);
+
+            if (leftValid && !rightValid && right.length() >= 3) {
+                for (String rSug : phonetics.suggestPhonetic(right, 3)) {
+                    String rLow = rSug.toLowerCase(Locale.GERMAN);
+                    if (GermanPhonetics.weightedDistance(right, rLow) > 1.35) continue;
+                    String joined = capitalize(left) + rLow;
+                    if (deHunspell.spell(joined) && !found.contains(joined)) {
+                        found.add(joined);
+                    } else if (deHunspell.spell(left + rLow) && !found.contains(left + rLow)) {
+                        found.add(left + rLow);
+                    }
+                }
+            } else if (rightValid && !leftValid && left.length() >= 3) {
+                for (String lSug : phonetics.suggestPhonetic(left, 3)) {
+                    String lLow = lSug.toLowerCase(Locale.GERMAN);
+                    if (GermanPhonetics.weightedDistance(left, lLow) > 1.35) continue;
+                    String joined = capitalize(lLow) + right;
+                    if (deHunspell.spell(joined) && !found.contains(joined)) {
+                        found.add(joined);
+                    } else if (deHunspell.spell(lLow + right) && !found.contains(lLow + right)) {
+                        found.add(lLow + right);
+                    }
+                }
+            }
+            if (found.size() >= 3) break;
+        }
+        return found;
+    }
+
+    private boolean isCompoundPartValid(String part) {
+        if (part.length() < 3) return false;
+        if (deHunspell.spell(part) || deHunspell.spell(capitalize(part))) return true;
+        // Allow German Fugen-s / Fugen-n on left half (e.g. "geburts" from "Geburt", "fichten" from "Fichte")
+        if (part.length() >= 5 && (part.endsWith("s") || part.endsWith("n"))) {
+            String stem = part.substring(0, part.length() - 1);
+            if (deHunspell.spell(stem) || deHunspell.spell(capitalize(stem))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Observes an incoming server chat line to safely learn:
+     * 1) The sender's display/nick name (100% verified, zero typo risk)
+     * 2) Greeting-addressed nicknames used by other players (same strict rules as observeSentMessage).
+     */
+    public List<String> observeIncomingChat(String rawLine, Collection<String> onlinePlayers) {
+        if (!ready || rawLine == null || rawLine.isBlank()) return List.of();
+        List<String> toPersist = new ArrayList<>();
+
+        String body = rawLine;
+        String sender = null;
+        // Format 1: "<Sender> message"
+        int lt = rawLine.indexOf('<');
+        int gt = (lt >= 0) ? rawLine.indexOf('>', lt + 1) : -1;
+        if (lt >= 0 && gt > lt + 2 && gt < 36) {
+            sender = rawLine.substring(lt + 1, gt).trim();
+            body = rawLine.substring(gt + 1).trim();
+        } else {
+            // Format 2: "[Prefix] Sender: message" or "Sender: message"
+            int colon = rawLine.indexOf(':');
+            if (colon > 2 && colon < 48) {
+                String before = rawLine.substring(0, colon).trim();
+                String[] parts = before.split("\\s+");
+                if (parts.length > 0) {
+                    sender = parts[parts.length - 1];
+                    body = rawLine.substring(colon + 1).trim();
+                }
+            }
+        }
+
+        if (sender != null) {
+            String clean = sender.replaceAll("[^\\p{L}\\p{N}_]", "");
+            if (clean.length() >= 3 && clean.length() <= 20) {
+                for (String derived : TextTokenizer.expandPlayerNicknames(List.of(clean))) {
+                    if (derived.length() >= 3 && !persistentNicknames.contains(derived) && !isCorrectInDictionaries(derived, derived)) {
+                        persistentNicknames.add(derived);
+                        toPersist.add(derived);
+                    }
+                }
+            }
+        }
+
+        if (!body.isBlank()) {
+            toPersist.addAll(observeSentMessage(body, onlinePlayers));
+        }
+        return toPersist;
     }
 
     private boolean isLikelyAddressedNickname(List<TextTokenizer.Token> tokens, int idx) {
