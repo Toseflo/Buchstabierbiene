@@ -469,12 +469,13 @@ public final class BienenHeftScreen extends Screen {
         g.text(this.font, this.font.plainSubstrByWidth("Schreib ein Wort im Chat richtig oder klick auf Üben ›.", maxW), left + 8, y2 + 12, MUTED_INK, false);
         g.text(this.font, this.font.plainSubstrByWidth("Kurze Denk-Pause zwischen den Waben — 3 volle = Kann ich!", maxW), left + 8, y2 + 22, TIP_GREEN, false);
 
-        // Step 3 (Beehive ranks & Tab tip)
+        // Step 3 (Beehive ranks, clean-chat streak & Tab tip)
         int y3 = y2 + 39;
         g.text(this.font, "3. Bienchen & Ränge:", left, y3, INK, false);
         String ranks = "Kleine Biene -> Honigsammler -> Wort-Bienchen -> Super-Biene";
         g.text(this.font, this.font.plainSubstrByWidth(ranks, maxW), left + 8, y3 + 11, 0xFF92400E, false);
-        g.text(this.font, this.font.plainSubstrByWidth("Tipp: Mit Tab im Chat nimmst du direkt den untersten Vorschlag!", maxW), left + 8, y3 + 23, MUTED_INK, false);
+        g.text(this.font, this.font.plainSubstrByWidth("5 fehlerfreie Nachrichten im Chat = Extra-Bienchen!", maxW), left + 8, y3 + 22, TIP_GREEN, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Tipp: Mit Tab im Chat nimmst du direkt den untersten Vorschlag!", maxW), left + 8, y3 + 33, MUTED_INK, false);
     }
 
     private void renderPracticeView(GuiGraphicsExtractor g, int topY, int areaH) {
