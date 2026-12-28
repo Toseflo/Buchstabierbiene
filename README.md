@@ -43,7 +43,7 @@
 | 🍯 **Honigwaben & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
 | 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard, Befehlen und dem Chat anderer Spieler) automatisch beim Spielen — komplett lokal auf dem PC. |
-| 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger, ohne das Schimpfwort zu wiederholen und ohne den Chat zu blockieren. |
+| 🤝 **Freundlicher Umgangston & Caps-Lock-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger und ohne den Chat zu blockieren. Ist aus Versehen die Feststelltaste (*Caps Lock*) an, hilft ein 1-Klick-Button **`klein schreiben`** sofort weiter. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
 ---
@@ -85,6 +85,7 @@
   - **Streng:** Für Kinder, die schon sicher schreiben und gezielt sauberes Hochdeutsch üben möchten (erinnert z. B. auch an *freu → freue* oder *gibts → gibt's*).
 - **Im Bienen-Heft:**
   - **Klick auf ein Wort / `Üben ›`:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
+  - **Klick auf das Rang-Badge oben rechts** *(z. B. `Kleine Biene`)*: zeigt den kompletten **Bienenstock-Weg** mit allen 8 Rängen bis zur *Goldenen Biene*.
   - **`?` oben rechts:** öffnet die kindgerechte 3-Schritte-Kurzanleitung direkt im Heft.
   - **`×` rechts am Wort:** entfernt versehentliche Einmal-Vertipper.
 
