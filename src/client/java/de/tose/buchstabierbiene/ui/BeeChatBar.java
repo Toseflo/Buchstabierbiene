@@ -157,19 +157,31 @@ public final class BeeChatBar {
 
         int availableW = Math.max(40, maxBarRight - cursorX);
 
-        // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) with 1-click "klein schreiben" helper!
+        // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right,
+        // explaining in plain kid language where Caps Lock is ("Taste links neben A") + 1-click "klein machen" button!
         if (cfg.familyFriendlyHint && tracker.currentWarning().isEmpty() && isAccidentalCapsLock(text)) {
-            String btnLabel = "klein schreiben";
+            String btnLabel = "klein machen";
             int bw = font.width(btnLabel) + 12;
-            String msg = "Psst — Feststelltaste (Caps Lock) noch an?";
-            int maxMsgW = Math.max(60, availableW - bw - 18);
+            String msg = "Alles GROSS! Taste links neben dem A drücken!";
+            int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
+            int maxMsgW = Math.max(60, (bubbleRight - cursorX) - bw - 18);
             String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
             int mw = font.width(fitMsg) + 14;
-            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, mw, 20, WARN_BG, WARN_BORDER);
-            graphics.text(font, fitMsg, cursorX + 7, barY + 7, WARN_TEXT, false);
+            int msgX = Math.max(cursorX + bw + 4, bubbleRight - mw);
+            int py = barY + 1;
 
-            capsBtnX = cursorX + mw + 4;
-            capsBtnY = barY + 1;
+            HoneyUi.drawRoundedBox(graphics, msgX, py, mw, 20, WARN_BG, WARN_BORDER);
+            graphics.text(font, fitMsg, msgX + 7, py + 6, WARN_TEXT, false);
+            if (beeW > 0) {
+                int tailX = msgX + mw;
+                int tailY = py + 8;
+                graphics.fill(tailX, tailY, tailX + 1, tailY + 5, WARN_BORDER);
+                graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, WARN_BORDER);
+                graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, WARN_BORDER);
+            }
+
+            capsBtnX = Math.max(cursorX, msgX - bw - 4);
+            capsBtnY = py;
             capsBtnW = bw;
             capsBtnH = 20;
             boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
@@ -498,15 +510,15 @@ public final class BeeChatBar {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!ModConfig.get().enabled) return false;
 
-        if (beeW > 0 && mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH) {
-            if (button == InputConstants.MOUSE_BUTTON_LEFT && capsBtnW > 0
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && capsBtnW > 0
             && mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
             && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH) {
             fixCapsLockInInput();
             return true;
         }
 
-        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+        if (beeW > 0 && mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 Minecraft.getInstance().gui.setScreen(new BienenHeftScreen(parentScreen));
                 return true;
             } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
