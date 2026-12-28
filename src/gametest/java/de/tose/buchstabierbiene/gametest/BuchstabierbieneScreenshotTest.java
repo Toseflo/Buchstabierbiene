@@ -5,6 +5,7 @@ import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
 import de.tose.buchstabierbiene.ui.BienenHeftScreen;
+import de.tose.buchstabierbiene.ui.CapsLockHelpScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -87,6 +88,11 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             });
             context.waitTicks(6);
             context.takeScreenshot(TestScreenshotOptions.of("06_chat_firstword_history").disableCounterPrefix());
+
+            // 7. Visual Caps-Lock keyboard-sketch help popup
+            context.runOnClient(mc -> mc.gui.setScreen(new CapsLockHelpScreen(null)));
+            context.waitTicks(4);
+            context.takeScreenshot(TestScreenshotOptions.of("07_capslock_help").disableCounterPrefix());
 
             context.runOnClient(mc -> mc.gui.setScreen(null));
         }
