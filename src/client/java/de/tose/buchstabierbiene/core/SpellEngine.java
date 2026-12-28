@@ -284,6 +284,16 @@ public final class SpellEngine {
             }
 
             if (!tokOk) {
+                // Don't offer absurd spelling suggestions ("kake" -> "Gage", "schit" -> "schied") for words already handled by FamilyFriendlyFilter
+                if (FamilyFriendlyFilter.check(tok.text()).isPresent()) {
+                    i++;
+                    continue;
+                }
+                // Allow 2-letter English words ("of", "is", "be", "to", ...) when directly adjacent to a clearly English word ("Sea of Thieves", "The cake is a lie")
+                if (isEnglishShortWordInContext(tokens, i)) {
+                    i++;
+                    continue;
+                }
                 // Avoid flagging likely player nicknames right after a greeting or "du" (e.g. "Hi Archy", "Wo bist du Poli")
                 if (isLikelyAddressedNickname(tokens, i)) {
                     i++;
@@ -425,7 +435,7 @@ public final class SpellEngine {
             // Also collapse repeated letters for short chat interjections (e.g. heyy/heey -> hey, ouhh/ouhhh -> ouh, hii -> hi, wbbb -> wb)
             if (!ok && lower.length() >= 3 && lower.length() <= 10) {
                 String collapsed = collapseRepeats(lower);
-                if (!collapsed.equals(lower) && collapsed.length() <= 4
+                if (!collapsed.equals(lower) && collapsed.length() <= 3
                     && (allowlist.contains(collapsed) || playerNames.contains(collapsed))) {
                     ok = true;
                 }
@@ -855,6 +865,29 @@ public final class SpellEngine {
 
     /** German colloquial short prefixes ("raus-" -> "heraus-", "rum-" -> "herum-", etc.). */
     private static final String[] HER_PREFIXES = {"raus", "rein", "runter", "rauf", "rüber", "rum"};
+
+    /** 2-letter English words accepted only when directly adjacent to a clearly English word. */
+    private static final Set<String> EN_SHORT_2 = Set.of(
+        "of", "is", "be", "to", "it", "me", "my", "as", "at", "we", "no", "go", "do", "up", "by", "on", "or", "if", "us"
+    );
+
+    private boolean isEnglishShortWordInContext(List<TextTokenizer.Token> tokens, int idx) {
+        if (!enableEnglish || enHunspell == null) return false;
+        String lower = tokens.get(idx).text().toLowerCase(Locale.GERMAN);
+        if (!EN_SHORT_2.contains(lower)) return false;
+        if (idx > 0 && isPurelyEnglishWord(tokens.get(idx - 1).text())) return true;
+        return idx + 1 < tokens.size() && isPurelyEnglishWord(tokens.get(idx + 1).text());
+    }
+
+    private boolean isPurelyEnglishWord(String word) {
+        if (word == null || word.length() < 3 || enHunspell == null) return false;
+        String lower = word.toLowerCase(Locale.GERMAN);
+        String cap = capitalize(lower);
+        boolean inEn = enHunspell.spell(word) || enHunspell.spell(lower) || enHunspell.spell(cap);
+        if (!inEn) return false;
+        boolean inDe = deHunspell != null && (deHunspell.spell(word) || deHunspell.spell(lower) || deHunspell.spell(cap));
+        return !inDe;
+    }
 
     /** 3-letter English words that are overwhelmingly German kid typos in German chat ("get"->geht, "bet"->Bett, etc.). */
     private static final Set<String> EN_FALSE_FRIENDS_3 = Set.of("get", "bet", "sat", "sin", "nit");

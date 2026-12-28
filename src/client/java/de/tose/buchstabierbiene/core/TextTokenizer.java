@@ -163,7 +163,9 @@ public final class TextTokenizer {
     private static boolean isStretchedRun(char low, int run, boolean atEnd) {
         boolean isVowel = "aeiouäöü".indexOf(low) >= 0;
         if (!isVowel) {
-            return run >= 4; // Consonants only at 4+ so "immmer"/"schwimmm" are still caught
+            // Consonants stretched 3+ times at word end ("neinnn", "mannn") are chat emphasis;
+            // mid-word stays at 4+ so real German typos like "immmer" are still caught!
+            return run >= 4 || (atEnd && run >= 3);
         }
         if (run >= 3) return true;
         // 2-vowel emphasis: ii, uu, ää, öö, üü anywhere ("neiin", "guute", "suuper", "nachtüü")

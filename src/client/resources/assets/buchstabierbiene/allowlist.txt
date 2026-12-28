@@ -186,6 +186,31 @@ pöhse
 gm
 wd
 acc
+mc
+gz
+lagge
+verbuggt
+bitti
+danki
+okey
+leude
+hö
+ho
+aso
+uhm
+ahmm
+kk
+bissel
+dat
+jz
+jmd
+egl
+gehn
+funst
+iwer
+wech
+ebend
+nagut
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe

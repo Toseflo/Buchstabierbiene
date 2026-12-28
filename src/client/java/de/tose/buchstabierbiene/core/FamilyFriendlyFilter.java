@@ -36,7 +36,7 @@ public final class FamilyFriendlyFilter {
         // EN: eindeutige Profanity & Abkürzungen
         "wtf", "stfu", "kys",
         "fck", "fuk", "fkn",
-        "shit", "shits", "shitty", "bullshit",
+        "shit", "shits", "shitty", "bullshit", "schit",
         "bitch", "bitches", "bitchy",
         "cunt", "cunts",
         "asshole", "assholes", "dumbass", "jackass",
