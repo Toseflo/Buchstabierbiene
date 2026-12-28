@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐝 Buchstabierbiene
+<h1><img src="docs/screenshots/bee_flying.gif" alt="Fliegende Buchstabierbiene" width="44" valign="middle"/> Buchstabierbiene <img src="docs/screenshots/bee_celebrating.gif" alt="Jubelnde Buchstabierbiene mit Glitzer" width="44" valign="middle"/></h1>
 
 **Spielerisch richtig schreiben lernen — direkt im Minecraft-Chat.**  
 *Die kostenlose, kinderfreundliche Schreib- und Lernhilfe für Grundschulkinder (Minecraft Java Edition).*
