@@ -108,12 +108,23 @@ public final class GermanPhonetics {
         Map.entry("gets", List.of("geht's", "geht"))
     );
 
-    /** Words that should never be suggested to children under 9 (vulgar/obscure/surnames). */
+    /**
+     * Words that should never be suggested to children as spelling corrections:
+     * adult/vulgar/drug/NS terms that Hunspell could suggest by 1-letter proximity,
+     * plus obscure/surname noise that displaced everyday Grundschul words.
+     * Note: All FamilyFriendlyFilter words are ALSO automatically blocked in isBlockedSuggestion().
+     */
     private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
-        "libidinös", "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
+        // Adult / vulgar / drug / NS terms (never suggest to kids!)
+        "libidinös", "dirne", "dirnen", "bordell", "porno", "pornos",
+        "kokain", "heroin", "heroine", "nazi", "nazis", "hitler",
+        "vergewaltigen", "vergewaltigung", "erektion", "orgasmus", "inzest", "sodomie",
+        "schiss", "schissen", "scheiß", "scheiße", "scheißen",
+        // Obscure Hunspell / surname / archaic noise
+        "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
         "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
-        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "dirne", "schissen"
+        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich"
     );
 
     /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */
@@ -162,7 +173,9 @@ public final class GermanPhonetics {
     }
 
     public boolean isBlockedSuggestion(String word) {
-        return word == null || CHILD_UNSAFE_OR_OBSCURE.contains(word.toLowerCase(Locale.GERMAN));
+        if (word == null || word.isBlank()) return true;
+        String lower = word.toLowerCase(Locale.GERMAN);
+        return CHILD_UNSAFE_OR_OBSCURE.contains(lower) || FamilyFriendlyFilter.check(word).isPresent();
     }
 
     public int frequencyRank(String word) {

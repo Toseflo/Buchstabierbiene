@@ -30,6 +30,7 @@ public final class FamilyFriendlyFilter {
         "spast", "spasti", "spastis", "spasten",
         "vollidiot", "vollidioten",
         "wixer", "wixxer",
+        "nazi", "nazis", "hitler",
         // DE: milde Fäkalstufe (nur exakte Wörter, niemals Substring wegen Kaktus/Kakao!)
         "kack", "kacke", "kacken", "kake", "kak",
         // EN: eindeutige Profanity & Abkürzungen
@@ -66,7 +67,7 @@ public final class FamilyFriendlyFilter {
             + "|fresse\\s+halten"
             + "|verpiss\\s+dich"
             + "|leck\\s+mich(?:\\s+am\\s+arsch)?"
-            + "|du\\s+(?:bist\\s+(?:ein\\s+)?)?(?:opfer|idiot|depp|hurensohn|arschloch|spast|spasti|missgeburt|bastard)"
+            + "|du\\s+(?:bist\\s+(?:ein\\s+)?)?(?:opfer|idiot|depp|trottel|blödmann|bloedmann|dummkopf|penner|hurensohn|arschloch|spast|spasti|missgeburt|bastard)"
             + "|(?:bring\\s+dich\\s+um|töte\\s+dich|toete\\s+dich)"
             + ")" + WB_END,
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
