@@ -29,13 +29,13 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
-        topY = Math.max(8, (this.height - 234) / 2);
+        topY = Math.max(6, (this.height - 236) / 2);
 
-        int startY = topY + 36;
-        int cardH = 34;
-        int stepY = 39;
+        int startY = topY + 34;
+        int cardH = 30;
+        int stepY = 34;
 
-        // Balanced 2x4 grid (8 self-explanatory options, zero scrolling!)
+        // Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270!)
         // Left column: Lernen & Sprache
         addCard(leftX, startY, colW, cardH,
             "Rechtschreibhilfe", "Buchstabierbiene ein- oder ausschalten",
@@ -56,25 +56,39 @@ public final class ModConfigScreen extends Screen {
                 BuchstabierbieneClient.engine().setEnableEnglish(v);
             });
 
-        // Right column: Freundlichkeit & Aussehen
+        addCard(leftX, startY + stepY * 4, colW, cardH,
+            "Schweizer Deutsch", "Erlaubt ss statt ß (z. B. weiss, gross)",
+            () -> cfg.swissGerman, v -> {
+                cfg.swissGerman = v;
+                BuchstabierbieneClient.engine().setSwissGerman(v);
+            });
+
+        // Right column: Server, Freundlichkeit & Aussehen
         addCard(rightX, startY, colW, cardH,
             "Freundliche Sprache", "Netter Hinweis bei Schimpfwörtern",
             () -> cfg.familyFriendlyHint, v -> cfg.familyFriendlyHint = v);
 
         addCard(rightX, startY + stepY, colW, cardH,
+            "Server-Begriffe lernen", "Erkennt Weltennamen wie Phantasia",
+            () -> cfg.learnServerWords, v -> {
+                cfg.learnServerWords = v;
+                BuchstabierbieneClient.engine().setLearnServerWords(v);
+            });
+
+        addCard(rightX, startY + stepY * 2, colW, cardH,
             "Biene im Chat", "Klick öffnet dein Bienen-Heft",
             () -> cfg.showBee, v -> cfg.showBee = v);
 
-        addCard(rightX, startY + stepY * 2, colW, cardH,
+        addCard(rightX, startY + stepY * 3, colW, cardH,
             "Fehler unterstreichen", "Gelbe Wellenlinie unter Tippfehlern",
             () -> cfg.showUnderline, v -> cfg.showUnderline = v);
 
-        addCard(rightX, startY + stepY * 3, colW, cardH,
+        addCard(rightX, startY + stepY * 4, colW, cardH,
             "Lob-Ton", "Leises Pling beim Verbessern",
             () -> cfg.playSounds, v -> cfg.playSounds = v);
 
         // Footer buttons
-        int footerY = Math.min(this.height - 26, startY + stepY * 4 + 6);
+        int footerY = Math.min(this.height - 24, startY + stepY * 5 + 5);
         this.addRenderableWidget(new HoneyUi.HoneyButton(
             leftX, footerY, colW, 22,
             Component.literal("Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)"),

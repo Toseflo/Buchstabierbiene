@@ -36,25 +36,37 @@ public final class SpellEngine {
 
     /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
     private static final Set<String> FORCE_FLAG = Set.of(
-        "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan",
+        "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
         "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen",
         "jetst", "mahe", "braure", "potal", "mackiren",
         "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "stelen", "stak",
         "must", "felt", "said", "sits", "gets"
     );
 
+    /** Subset of FORCE_FLAG that are valid Swiss German spellings (ss instead of ß). */
+    private static final Set<String> SWISS_SS_WORDS = Set.of("gross", "grosses", "weiss");
+
     private volatile Hunspell deHunspell;
     private volatile Suggester deSuggester;
     private volatile Hunspell enHunspell;
     private volatile boolean ready = false;
     private volatile boolean enableEnglish = true;
+    private volatile boolean swissGerman = false;
+    private volatile boolean learnServerWords = true;
 
     private final GermanPhonetics phonetics = new GermanPhonetics();
     private final Set<String> allowlist = ConcurrentHashMap.newKeySet();
+    private final Set<String> customWords = ConcurrentHashMap.newKeySet();
+    private final Set<String> resourcePackWords = ConcurrentHashMap.newKeySet();
     private final Set<String> domainTerms = ConcurrentHashMap.newKeySet();
     private final Set<String> persistentNicknames = ConcurrentHashMap.newKeySet();
     private final Set<String> sessionNicknames = Collections.synchronizedSet(new LinkedHashSet<>());
+    private final Set<String> sessionServerTerms = Collections.synchronizedSet(new LinkedHashSet<>());
     private final Map<String, Integer> greetedCounts = new ConcurrentHashMap<>();
+    /** RAM-only per-sender accuracy counters [okWords, totalWords] for trusted server-word voting (never persisted or shown). */
+    private final Map<String, int[]> sessionSenderAccuracy = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> sessionServerWordVotes = new ConcurrentHashMap<>();
+    private final Set<String> sessionServerWordCapitalized = ConcurrentHashMap.newKeySet();
     private final Map<String, Boolean> correctCache = new ConcurrentHashMap<>();
     private final Map<String, List<Suggestion>> suggestionCache = new ConcurrentHashMap<>();
 
@@ -130,6 +142,94 @@ public final class SpellEngine {
         }
     }
 
+    public void setSwissGerman(boolean swissGerman) {
+        if (this.swissGerman != swissGerman) {
+            this.swissGerman = swissGerman;
+            this.correctCache.clear();
+        }
+    }
+
+    public void setLearnServerWords(boolean learnServerWords) {
+        this.learnServerWords = learnServerWords;
+    }
+
+    public void addCustomWords(Collection<String> words) {
+        if (words == null) return;
+        for (String w : words) {
+            if (w != null && w.length() >= 2) {
+                customWords.add(w.toLowerCase(Locale.GERMAN));
+            }
+        }
+        correctCache.clear();
+    }
+
+    public void replaceResourcePackWords(Collection<String> words) {
+        resourcePackWords.clear();
+        if (words != null) {
+            for (String w : words) {
+                if (w != null && w.length() >= 2) {
+                    resourcePackWords.add(w.toLowerCase(Locale.GERMAN));
+                }
+            }
+        }
+        correctCache.clear();
+    }
+
+    /** Clears all RAM-only session state (nicknames, server terms, sender accuracy) on disconnect/server change. */
+    public void clearSessionState() {
+        sessionNicknames.clear();
+        greetedCounts.clear();
+        sessionServerTerms.clear();
+        sessionSenderAccuracy.clear();
+        sessionServerWordVotes.clear();
+        sessionServerWordCapitalized.clear();
+    }
+
+    /**
+     * Tier-1 server vocabulary learning from trusted server UI sources
+     * (scoreboard sidebar, tab header/footer, custom dimensions, warp/server commands, system chat).
+     */
+    public void observeServerUiText(String text) {
+        if (!ready || !learnServerWords || text == null || text.isBlank()) return;
+        for (TextTokenizer.Token tok : TextTokenizer.tokenize(text)) {
+            String w = tok.text();
+            String lower = w.toLowerCase(Locale.GERMAN);
+            if (lower.length() < 4 || lower.length() > 22) continue;
+            if (sessionServerTerms.contains(lower) || allowlist.contains(lower) || domainTerms.contains(lower)) continue;
+            if (isForceFlagged(lower) || !phonetics.overrideSuggestions(lower).isEmpty()) continue;
+            if (FamilyFriendlyFilter.check(w).isPresent()) continue;
+            if (isCorrectInDictionaries(w, lower)) continue;
+
+            // Guard even Tier-1 against obvious 1-char typos of very common everyday German words
+            List<Suggestion> sugs = suggest(w);
+            if (!sugs.isEmpty()) {
+                String bestLow = sugs.get(0).word().toLowerCase(Locale.GERMAN);
+                int rank = phonetics.frequencyRank(bestLow);
+                double dist = GermanPhonetics.weightedDistance(lower, bestLow);
+                if (rank < 5_000 && dist <= 0.90) continue;
+            }
+            addSessionServerTerm(lower);
+        }
+    }
+
+    private void addSessionServerTerm(String lower) {
+        synchronized (sessionServerTerms) {
+            if (sessionServerTerms.size() >= 256) {
+                Iterator<String> it = sessionServerTerms.iterator();
+                if (it.hasNext()) {
+                    it.next();
+                    it.remove();
+                }
+            }
+            sessionServerTerms.add(lower);
+        }
+    }
+
+    private boolean isForceFlagged(String lower) {
+        if (!FORCE_FLAG.contains(lower)) return false;
+        return !(swissGerman && SWISS_SS_WORDS.contains(lower));
+    }
+
     public void addDomainTerms(Collection<String> terms) {
         for (String t : terms) {
             if (t != null && t.length() >= 2) {
@@ -190,6 +290,12 @@ public final class SpellEngine {
                     continue;
                 }
                 List<Suggestion> sugs = suggest(tok.text());
+                // Short 1-2 word chat messages are often playful greetings, pet names, or insider words ("Yeet", "Stüß", "Beeber").
+                // Only flag them if the match is a high-confidence real everyday German typo!
+                if (tokens.size() <= 2 && !isHighConfidenceShortMsgTypo(tok.text(), sugs)) {
+                    i++;
+                    continue;
+                }
                 issues.add(new Issue(tok.start(), tok.end(), tok.text(), false, sugs));
             }
             i++;
@@ -298,7 +404,9 @@ public final class SpellEngine {
         String lower = word.toLowerCase(Locale.GERMAN);
 
         if (playerNames.contains(lower) || persistentNicknames.contains(lower) || sessionNicknames.contains(lower)) return true;
-        if (FORCE_FLAG.contains(lower)) return false;
+        if (customWords.contains(lower) || resourcePackWords.contains(lower)) return true;
+        if (learnServerWords && sessionServerTerms.contains(lower)) return true;
+        if (isForceFlagged(lower)) return false;
         if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
 
         Boolean cached = correctCache.get(lower);
@@ -600,12 +708,127 @@ public final class SpellEngine {
                     }
                 }
             }
-        }
-
-        if (!body.isBlank()) {
-            toPersist.addAll(observeSentMessage(body, onlinePlayers));
+            if (!body.isBlank()) {
+                toPersist.addAll(observeSentMessage(body, onlinePlayers));
+                if (learnServerWords && clean.length() >= 2) {
+                    observePlayerChatForServerVocab(clean.toLowerCase(Locale.GERMAN), body, onlinePlayers);
+                }
+            }
+        } else if (learnServerWords) {
+            // System / plugin broadcast message without player prefix (e.g. "Willkommen in Phantasia!")
+            observeServerUiText(rawLine);
         }
         return toPersist;
+    }
+
+    /**
+     * Tier-2 RAM-only trusted-player consensus for server-specific terms (e.g. world names like "Phantasia"):
+     * - Tracks per-sender ok/total word count strictly in RAM (never persisted, never shown in UI).
+     * - Hard trust threshold: >= 15 words and >= 92% spelling accuracy.
+     * - Requires >= 2 distinct trusted senders, >= 1 capitalized occurrence, plus phonetic/split/blocklist guards.
+     */
+    private void observePlayerChatForServerVocab(String senderKey, String body, Collection<String> onlinePlayers) {
+        List<TextTokenizer.Token> tokens = TextTokenizer.tokenize(body);
+        if (tokens.isEmpty()) return;
+
+        Set<String> playerNames = onlinePlayers == null || onlinePlayers.isEmpty()
+            ? Set.of()
+            : TextTokenizer.expandPlayerNicknames(onlinePlayers);
+
+        if (sessionSenderAccuracy.size() > 250 && !sessionSenderAccuracy.containsKey(senderKey)) {
+            return;
+        }
+        int[] stats = sessionSenderAccuracy.computeIfAbsent(senderKey, k -> new int[2]);
+        List<String> unknownCandidates = null;
+
+        for (TextTokenizer.Token tok : tokens) {
+            String w = tok.text();
+            if (w.length() < 3) continue;
+            boolean ok = isAccepted(w, playerNames);
+            synchronized (stats) {
+                stats[1]++;
+                if (ok) stats[0]++;
+            }
+            if (!ok && w.length() >= 4 && w.length() <= 20) {
+                String low = w.toLowerCase(Locale.GERMAN);
+                if (sessionServerWordVotes.size() < 512 || sessionServerWordVotes.containsKey(low)) {
+                    sessionServerWordVotes.computeIfAbsent(low, k -> ConcurrentHashMap.newKeySet()).add(senderKey);
+                    if (Character.isUpperCase(w.charAt(0))) {
+                        sessionServerWordCapitalized.add(low);
+                    }
+                    if (unknownCandidates == null) unknownCandidates = new ArrayList<>();
+                    unknownCandidates.add(low);
+                }
+            }
+        }
+
+        if (unknownCandidates == null) return;
+        for (String low : unknownCandidates) {
+            if (sessionServerTerms.contains(low)) continue;
+            if (!sessionServerWordCapitalized.contains(low)) continue;
+            Set<String> voters = sessionServerWordVotes.get(low);
+            if (voters == null || voters.size() < 2) continue;
+
+            int trustedVotes = 0;
+            for (String v : voters) {
+                int[] st = sessionSenderAccuracy.get(v);
+                if (st != null) {
+                    int ok, tot;
+                    synchronized (st) { ok = st[0]; tot = st[1]; }
+                    if (tot >= 15 && ok * 100 >= tot * 92) {
+                        trustedVotes++;
+                    }
+                }
+            }
+            if (trustedVotes < 2) continue;
+            if (isSafeServerTermCandidate(low)) {
+                addSessionServerTerm(low);
+            }
+        }
+    }
+
+    private boolean isSafeServerTermCandidate(String low) {
+        if (isForceFlagged(low) || !phonetics.overrideSuggestions(low).isEmpty()) return false;
+        if (FamilyFriendlyFilter.check(low).isPresent()) return false;
+
+        // 2-word split guard: never learn accidental merged common words like "garnicht" or "nichtmehr"
+        for (int i = 2; i <= low.length() - 2; i++) {
+            String a = low.substring(0, i);
+            String b = low.substring(i);
+            if (phonetics.frequencyRank(a) < 3_000 && phonetics.frequencyRank(b) < 3_000) {
+                return false;
+            }
+        }
+
+        // Phonetic & frequency-coupled distance guard against common kid typos ("vileicht", "heuser", "fergessen")
+        List<Suggestion> sugs = suggest(capitalize(low));
+        if (!sugs.isEmpty()) {
+            String topLow = sugs.get(0).word().toLowerCase(Locale.GERMAN);
+            int rank = phonetics.frequencyRank(topLow);
+            double dist = GermanPhonetics.weightedDistance(low, topLow);
+            boolean sameKey = GermanPhonetics.grundschulKey(low).equals(GermanPhonetics.grundschulKey(topLow));
+            if ((rank < 20_000 && dist < 0.95) || (sameKey && rank < 25_000)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isHighConfidenceShortMsgTypo(String typed, List<Suggestion> sugs) {
+        String lower = typed.toLowerCase(Locale.GERMAN);
+        if (isForceFlagged(lower) || !phonetics.overrideSuggestions(lower).isEmpty()) {
+            return true;
+        }
+        if (sugs == null || sugs.isEmpty()) {
+            return false;
+        }
+        String topLow = sugs.get(0).word().toLowerCase(Locale.GERMAN);
+        int rank = phonetics.frequencyRank(topLow);
+        double dist = GermanPhonetics.weightedDistance(lower, topLow);
+        boolean sameKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(topLow));
+        return (sameKey && rank < 8_000)
+            || (dist <= 0.85 && rank < 5_000)
+            || (lower.length() >= 8 && dist <= 0.85);
     }
 
     private boolean isLikelyAddressedNickname(List<TextTokenizer.Token> tokens, int idx) {
@@ -629,6 +852,17 @@ public final class SpellEngine {
         if (deHunspell != null) {
             if (deHunspell.spell(original) || deHunspell.spell(lower) || deHunspell.spell(capitalize(lower))) {
                 return true;
+            }
+            // Optional Swiss German support: accept "ss" wherever standard German uses "ß"
+            if (swissGerman && lower.contains("ss")) {
+                int idx = lower.indexOf("ss");
+                while (idx >= 0) {
+                    String withEszett = lower.substring(0, idx) + "ß" + lower.substring(idx + 2);
+                    if (deHunspell.spell(withEszett) || deHunspell.spell(capitalize(withEszett))) {
+                        return true;
+                    }
+                    idx = lower.indexOf("ss", idx + 1);
+                }
             }
         }
         // Only check English dictionary for words >= 4 chars so short German kid typos

@@ -23,6 +23,10 @@ public final class ModConfig {
     public boolean enableSigns = true;
     /** Allow English words alongside German (helpful for Minecraft/Denglisch). */
     public boolean enableEnglish = true;
+    /** Accept Swiss German spelling ("ss" instead of "ß", e.g. weiss, gross, Strasse). */
+    public boolean swissGerman = false;
+    /** Automatically learn server-specific terms (world names like Phantasia, events, currencies) from scoreboard/chat. */
+    public boolean learnServerWords = true;
     /** Self-type mode: show suggestions, but let the child type the correction themselves instead of 1-click replacing. */
     public boolean selfTypeMode = false;
     /** Play a soft cheerful chime when a word is improved or mastered. */

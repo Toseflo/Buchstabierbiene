@@ -6,6 +6,7 @@ import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
 import de.tose.buchstabierbiene.NicknameStore;
+import de.tose.buchstabierbiene.ServerContextScanner;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.TextTokenizer;
@@ -112,6 +113,8 @@ public final class BeeChatBar {
 
         SpellEngine engine = BuchstabierbieneClient.engine();
         if (!engine.isReady()) return;
+
+        ServerContextScanner.refreshIfNeeded();
 
         String text = input.getValue();
         if (!text.equals(lastText)) {
