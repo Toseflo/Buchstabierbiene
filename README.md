@@ -39,10 +39,10 @@
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). |
 | ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
-| 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
+| 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. **Tipp für Eltern:** Lassen Sie sich ab und zu das Bienen-Heft zeigen — Kinder sind stolz auf ihre Honigwaben und Ränge, und gemeinsames Mitfreuen motiviert weit mehr als Kontrolle! |
 | 🍯 **Honigwaben & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
-| 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spielernamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard/Befehlen) automatisch — ohne über typischen Minecraft-Chat zu meckern. |
+| 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard, Befehlen und dem Chat anderer Spieler) automatisch beim Spielen — komplett lokal auf dem PC. |
 | 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger, ohne das Schimpfwort zu wiederholen und ohne den Chat zu blockieren. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
@@ -76,7 +76,7 @@
 ## 🎮 Bedienung im Spiel
 
 - **Vorschläge im Chat:** Direkt über falsch geschriebenen Wörtern erscheint eine kompakte Box. Ein Klick übernimmt das Wort *(im Selbst-Abtippen-Modus bleibt sie eine ruhige Vorlage)*.
-- **Kleine Biene links über dem Chat:**
+- **Kleine Biene rechts über dem Chat:**
   - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten links auch zu den Einstellungen)*
   - **Rechtsklick:** öffnet direkt die **Einstellungen**
 - **Im Bienen-Heft:**
@@ -92,6 +92,7 @@
 | :--- | :--- |
 | **Kostet die Buchstabierbiene etwas?** | **Nein** — 100 % kostenlos, ohne Werbung und ohne Abo. |
 | **Ist das sicher für PC & Minecraft-Account?** | **Ja.** Es wird nur die Anzeige beim Tippen auf dem eigenen PC erweitert — sicher und problemlos auch auf Online-Servern mit Freunden nutzbar. |
+| **Liegt die Biene manchmal auch daneben?** | **Ja, das kann vorkommen** — bei sehr kniffligen Vertippern oder seltenen Wörtern passt ein Vorschlag manchmal nicht. Deshalb wird nie etwas automatisch ersetzt: Ihr Kind entscheidet immer selbst, ob ein Vorschlag sinnvoll ist. |
 | **Kann mein Kind etwas kaputtmachen?** | **Nein.** Über die kleine Biene über dem Chat lässt sich alles jederzeit an- oder ausschalten. |
 | **Wie bekomme ich sie wieder weg?** | Einfach die Datei `buchstabierbiene-1.0.0.jar` wieder aus dem `mods`-Ordner löschen — fertig. |
 
@@ -131,7 +132,7 @@ Getestet an **2.443 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
 
 | Mod | **Top-1** *(2.443 Blind-Wörter)* | **Top-3** *(2.443 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **93,2 %** | **95,0 %** | **71,6 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
+| **🐝 Buchstabierbiene** | **92,3 %** | **94,1 %** | **69,2 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
 | Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 36,8 % *(MC: 43,3 %, Chat: 18,6 %)* |
 | Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 83,0 % *(MC: 86,0 %, Chat: 74,6 %)* |
 
@@ -144,7 +145,7 @@ Getestet an **2.443 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
 </p>
 
-*Buchstabierbiene liegt in **allen 10 von 10 Fehlerkategorien** vorn (96,0 % – 100,0 % Top-1 bei den 7 deutschen Grundschul-Lautkategorien), liefert bei **99,8 %** der Fehler sinnvolle Vorschläge — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
+*Bei den 7 deutschen Grundschul-Lautkategorien liegt Buchstabierbiene zwischen **96,0 % und 100,0 % Top-1**, schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**76 %** bleiben bei 100 erfundenen Weltennamen komplett ohne Popup) — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
 
 </details>
 

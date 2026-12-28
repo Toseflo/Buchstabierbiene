@@ -144,19 +144,20 @@ public final class BeeChatBar {
         Font font = Minecraft.getInstance().font;
         int cursorX = barX;
 
-        // 2. Animated bee button inside a crisp 22x22 rounded honey tile on the left
+        // 2. Animated bee button inside a crisp 22x22 rounded honey tile on the RIGHT
+        // (stays clear of Minecraft's left-aligned /command Tab-completion popup & avoids ItemStudio widgets via maxBarRight!)
         boolean beeHovered = false;
         if (cfg.showBee) {
             beeW = 22;
             beeH = 22;
-            beeX = cursorX;
+            beeX = maxBarRight - beeW;
             beeY = barY;
             beeHovered = mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH;
             int tileBg = celebrating ? 0xEE1E3324 : (beeHovered ? 0xF545351A : 0xE6262017);
             int tileBorder = celebrating ? 0xFF4ADE80 : (beeHovered ? TEXT_CHANGED : 0xCCCA8A04);
             HoneyUi.drawRoundedBox(graphics, beeX, beeY, beeW, beeH, tileBg, tileBorder);
             BeeSprite.drawBee(graphics, beeX + 4, beeY + 6, 1, celebrating);
-            cursorX += beeW + 6;
+            maxBarRight = beeX - 6;
         } else {
             beeW = 0;
         }
@@ -281,7 +282,7 @@ public final class BeeChatBar {
     private void drawBeeTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int barY) {
         String label = "Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)";
         int tw = font.width(label) + 10;
-        int tipX = Math.min(beeX, screenWidth - tw - 4);
+        int tipX = Math.max(4, Math.min(beeX + beeW - tw, screenWidth - tw - 4));
         int tipY = Math.max(2, barY - 21);
         HoneyUi.drawRoundedBox(graphics, tipX, tipY, tw, 17, BAR_BG, BAR_BORDER);
         graphics.text(font, label, tipX + 5, tipY + 5, TEXT_CHANGED, false);
