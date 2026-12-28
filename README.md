@@ -26,10 +26,10 @@
 
 ### 📄 Handouts zum Weitergeben & Ausdrucken (PDF)
 
-| 💛 Für Eltern (Digital) | 🐝 Für Kinder (Ausdruckbar) |
-| :--- | :--- |
-| **[Eltern-Info als PDF öffnen](docs/Buchstabierbiene-Elterninfo.pdf)** | **[Kinder-Anleitung als PDF öffnen](docs/Buchstabierbiene-fuer-Kinder.pdf)** |
-| *1 Seite im Querformat — kompakt erklärt, ideal zum Weiterleiten per WhatsApp oder E-Mail.* | *1 Seite A5 quer auf weißem Papier (druckerfreundlich) — handliche Schreibtischkarte, lässt sich auch 2× auf ein A4-Blatt drucken.* |
+| 💛 Eltern-Info (Digital) | 🐝 Kinderkarte (A5) | ✂️ Druckvorlage (A4) |
+| :--- | :--- | :--- |
+| **[Elterninfo PDF](docs/Buchstabierbiene-Elterninfo.pdf)** | **[Kinderkarte A5 PDF](docs/Buchstabierbiene-Kinderkarte-A5.pdf)** | **[Druckvorlage A4 PDF](docs/Buchstabierbiene-Druckvorlage-A4.pdf)** |
+| *1 Seite im Querformat — kompakt erklärt zum Weiterleiten per WhatsApp oder E-Mail.* | *1 handliche A5-Schreibtischkarte auf weißem Papier — zum Anschauen oder als A4-Poster.* | *2× Kinderkarte auf einem A4-Blatt mit Schnittlinie `✂` in der Mitte — einfach drucken & einmal durchschneiden!* |
 
 ---
 
