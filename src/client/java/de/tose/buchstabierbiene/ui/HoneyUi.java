@@ -171,23 +171,27 @@ public final class HoneyUi {
 
             Font font = Minecraft.getInstance().font;
 
+            boolean compact = h <= 31;
+            int titleY = compact ? y + 4 : y + 6;
+            int pillY = compact ? y + 3 : y + 5;
+            int subY = compact ? y + 16 : y + 20;
+
             // Top-left title
             String fitTitle = font.plainSubstrByWidth(title, Math.max(20, w - 50));
-            g.text(font, fitTitle, x + 8, y + 6, TEXT_TITLE, false);
+            g.text(font, fitTitle, x + 8, titleY, TEXT_TITLE, false);
 
             // Top-right AN / AUS pill
             int pillW = 30;
-            int pillH = 13;
+            int pillH = compact ? 12 : 13;
             int pillX = x + w - 8 - pillW;
-            int pillY = y + 4;
             drawRoundedBox(g, pillX, pillY, pillW, pillH,
                 on ? PILL_ON_BG : PILL_OFF_BG,
                 on ? PILL_ON_BORDER : PILL_OFF_BORDER);
-            g.centeredText(font, on ? "AN" : "AUS", pillX + pillW / 2, pillY + 3, on ? PILL_ON_TEXT : PILL_OFF_TEXT);
+            g.centeredText(font, on ? "AN" : "AUS", pillX + pillW / 2, pillY + (compact ? 2 : 3), on ? PILL_ON_TEXT : PILL_OFF_TEXT);
 
-            // Bottom 1-line plain-German explanation
+            // Bottom 1-line plain-German explanation (cleanly padded above bottom border!)
             String fitSub = font.plainSubstrByWidth(subtitle, Math.max(20, w - 16));
-            g.text(font, fitSub, x + 8, y + 21, TEXT_SUBTITLE, false);
+            g.text(font, fitSub, x + 8, subY, TEXT_SUBTITLE, false);
         }
 
         @Override

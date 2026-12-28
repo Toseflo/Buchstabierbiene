@@ -28,12 +28,17 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
-        topY = Math.max(4, (this.height - 252) / 2);
+        boolean roomy = this.height >= 295;
+        int strictH = roomy ? 22 : 20;
+        int cardH = roomy ? 34 : 29;
+        int stepY = roomy ? 38 : 32;
+        int totalH = 34 + strictH + 6 + stepY * 5 + 6 + 22;
+        topY = Math.max(4, (this.height - totalH) / 2);
 
         // Prominent full-width strictness selector bar right below header
         int strictY = topY + 34;
         this.addRenderableWidget(new HoneyUi.HoneyButton(
-            leftX, strictY, fullW, 20,
+            leftX, strictY, fullW, strictH,
             strictnessLabel(cfg.safeStrictness()),
             HoneyUi.ButtonStyle.SECONDARY,
             () -> {
@@ -43,9 +48,7 @@ public final class ModConfigScreen extends Screen {
             }
         ));
 
-        int startY = strictY + 25;
-        int cardH = 29;
-        int stepY = 32;
+        int startY = strictY + strictH + 6;
 
         // Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270!)
         // Left column: Lernen & Sprache
