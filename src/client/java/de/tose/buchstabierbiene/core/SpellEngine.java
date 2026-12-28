@@ -51,7 +51,7 @@ public final class SpellEngine {
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
         "se", "su", "di", "ig", "wil", "drit", "nd",
-        "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "fer",
+        "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "fer", "halo",
         "jetst", "mahe", "braure", "potal", "mackiren",
         "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "hols", "stelen", "stak",
         "must", "felt", "said", "sits", "gets", "get", "bet", "sat", "sin", "nit"
@@ -527,6 +527,11 @@ public final class SpellEngine {
         int len = Math.max(1, lower.length());
         double ratio = dist / len;
         if (samePKey && dist <= 1.60 && rank < 50_000) {
+            return true;
+        }
+        // Very short typos of top-1000 everyday words ("ws"->"was", "ds"->"das", "ic"->"ich"):
+        // 1-char edit has high ratio (1.0/2 = 0.50), so allow dist <= 1.0 directly for short words!
+        if (rank < 1_000 && len <= 4 && dist <= 1.0) {
             return true;
         }
         if (rank < 10_000) {

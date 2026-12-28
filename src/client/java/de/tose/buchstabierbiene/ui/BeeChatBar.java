@@ -87,6 +87,7 @@ public final class BeeChatBar {
     private final EditBox input;
 
     private volatile String lastText = "";
+    private volatile long lastEditMs = 0L;
     private volatile List<SpellEngine.Issue> currentIssues = List.of();
     private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
     private SpellEngine.Issue lastActiveIssue = null;
@@ -342,9 +343,11 @@ public final class BeeChatBar {
         if (displayPos < 0 || displayPos > text.length()) return List.of();
         String visible = text.substring(displayPos);
 
+        long now = System.currentTimeMillis();
         List<WordColumn> cols = new ArrayList<>();
         for (SpellEngine.Issue issue : currentIssues) {
             if (issue.suggestions().isEmpty()) continue;
+            if (isActivelyTypingIssue(issue, now)) continue;
             if (issue.end() <= displayPos) continue;
 
             int visStart = Math.max(0, issue.start() - displayPos);
@@ -613,6 +616,7 @@ public final class BeeChatBar {
         }
 
         this.lastText = newText;
+        this.lastEditMs = System.currentTimeMillis();
         this.currentWarning = ModConfig.get().familyFriendlyHint
             ? FamilyFriendlyFilter.check(newText)
             : Optional.empty();
@@ -690,9 +694,11 @@ public final class BeeChatBar {
 
         if (displayPos < 0 || displayPos > text.length()) return;
         String visiblePrefixBase = text.substring(displayPos);
+        long now = System.currentTimeMillis();
 
         for (SpellEngine.Issue issue : currentIssues) {
             if (issue.suggestions().isEmpty()) continue;
+            if (isActivelyTypingIssue(issue, now)) continue;
             if (issue.end() <= displayPos) continue;
             int visStart = Math.max(0, issue.start() - displayPos);
             int visEnd = Math.min(visiblePrefixBase.length(), issue.end() - displayPos);
@@ -721,6 +727,16 @@ public final class BeeChatBar {
             out.add(tok.text().toLowerCase(Locale.GERMAN));
         }
         return out;
+    }
+
+    /**
+     * Suppresses popups & underlines on the word currently being typed at the cursor
+     * until the child finishes the word (space/punctuation) or pauses for 550ms — calm like Word/Google Docs!
+     */
+    private boolean isActivelyTypingIssue(SpellEngine.Issue issue, long now) {
+        if (now - lastEditMs >= 550L) return false;
+        int cursor = input.getCursorPosition();
+        return cursor >= issue.start() && cursor <= issue.end();
     }
 
     private static boolean isAccidentalCapsLock(String text) {
