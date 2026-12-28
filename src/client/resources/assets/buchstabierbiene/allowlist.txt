@@ -243,6 +243,9 @@ reloggen
 reloggst
 dorfis
 rtp
+perma
+permaban
+höhö
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)
 cringe

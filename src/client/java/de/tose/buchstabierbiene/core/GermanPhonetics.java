@@ -148,8 +148,10 @@ public final class GermanPhonetics {
      */
     private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
         // Adult / vulgar / drug / NS terms (never suggest to kids!)
-        "libidinös", "dirne", "dirnen", "bordell", "porno", "pornos",
-        "kokain", "heroin", "heroine", "nazi", "nazis", "hitler",
+        "libidinös", "dirne", "dirnen", "bordell", "puff", "porno", "pornos",
+        "sperma", "spermien", "penis", "vagina", "dildo", "anal", "sex", "sexy", "erotik", "erotisch",
+        "onanieren", "masturbieren", "suizid", "selbstmord",
+        "kokain", "heroin", "heroine", "meth", "ecstasy", "nazi", "nazis", "hitler",
         "vergewaltigen", "vergewaltigung", "erektion", "orgasmus", "inzest", "sodomie",
         "schiss", "schissen", "scheiß", "scheiße", "scheißen",
         // Obscure Hunspell / surname / archaic noise
