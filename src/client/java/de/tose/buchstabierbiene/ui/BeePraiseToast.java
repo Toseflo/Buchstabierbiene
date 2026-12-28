@@ -21,19 +21,31 @@ public final class BeePraiseToast implements Toast {
     private final String title;
     private final String subtitle;
     private final int filledHoneycombs;
+    private final boolean showCombs;
     private final int toastWidth;
     private Toast.Visibility wantedVisibility = Toast.Visibility.SHOW;
 
-    public BeePraiseToast(String word, int filledHoneycombs) {
-        this.filledHoneycombs = Math.max(0, Math.min(BienenHeft.MASTERY_GOAL, filledHoneycombs));
-        this.title = "Prima! „" + word + "“ richtig!";
-        this.subtitle = (this.filledHoneycombs >= BienenHeft.MASTERY_GOAL)
-            ? "Alle 3 Waben voll! +2 ★"
-            : "+1 Wabe · +2 ★";
+    public BeePraiseToast(java.util.List<String> words, int firstWordFilledHoneycombs) {
+        int count = words.size();
+        String first = words.get(0);
+        this.filledHoneycombs = Math.max(0, Math.min(BienenHeft.MASTERY_GOAL, firstWordFilledHoneycombs));
+        this.showCombs = (count == 1);
+
+        if (count == 1) {
+            this.title = "Prima! „" + first + "“ richtig!";
+            this.subtitle = (this.filledHoneycombs >= BienenHeft.MASTERY_GOAL)
+                ? "Alle 3 Waben voll! +2 ★"
+                : "+1 Wabe · +2 ★";
+        } else {
+            int extra = count - 1;
+            this.title = "Prima! „" + first + "“ +" + extra + (extra == 1 ? " weiteres!" : " weitere!");
+            this.subtitle = "+" + count + " Waben · +" + (count * 2) + " ★";
+        }
 
         Font font = Minecraft.getInstance().font;
-        int textW = Math.max(font.width(title), font.width(subtitle) + 40);
-        this.toastWidth = Math.max(164, Math.min(230, 34 + textW + 10));
+        int subW = font.width(subtitle) + (showCombs ? 40 : 0);
+        int textW = Math.max(font.width(title), subW);
+        this.toastWidth = Math.max(164, Math.min(245, 34 + textW + 10));
     }
 
     @Override
@@ -72,11 +84,13 @@ public final class BeePraiseToast implements Toast {
         g.text(font, title, 30, 6, TITLE_COLOR, false);
         g.text(font, subtitle, 30, 18, SUB_COLOR, false);
 
-        // 3 mini pixel honeycombs on the bottom-right
-        int combStartX = w - 38;
-        int combY = 17;
-        for (int i = 0; i < BienenHeft.MASTERY_GOAL; i++) {
-            drawMiniComb(g, combStartX + i * 11, combY, i < filledHoneycombs);
+        // 3 mini pixel honeycombs on the bottom-right (for single-word praise)
+        if (showCombs) {
+            int combStartX = w - 38;
+            int combY = 17;
+            for (int i = 0; i < BienenHeft.MASTERY_GOAL; i++) {
+                drawMiniComb(g, combStartX + i * 11, combY, i < filledHoneycombs);
+            }
         }
     }
 

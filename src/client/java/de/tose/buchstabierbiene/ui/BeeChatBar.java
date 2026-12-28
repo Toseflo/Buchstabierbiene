@@ -574,8 +574,7 @@ public final class BeeChatBar {
             playGentleChime(1.35f);
             Minecraft mc = Minecraft.getInstance();
             if (mc.gui != null && mc.gui.toastManager() != null) {
-                String word = mastered.get(0);
-                mc.gui.toastManager().addToast(new BeePraiseToast(word, BienenHeft.getMasteredCount(word)));
+                mc.gui.toastManager().addToast(new BeePraiseToast(mastered, BienenHeft.getMasteredCount(mastered.get(0))));
             }
         }
     }
