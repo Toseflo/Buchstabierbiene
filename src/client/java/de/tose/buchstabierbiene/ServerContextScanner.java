@@ -1,7 +1,10 @@
 package de.tose.buchstabierbiene;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import net.minecraft.commands.arguments.MessageArgument;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.TextTokenizer;
 import net.minecraft.client.Minecraft;
@@ -74,6 +77,7 @@ public final class ServerContextScanner {
         ClientPacketListener conn = Minecraft.getInstance().getConnection();
         if (conn != lastConnection) {
             engine.clearSessionState();
+            TextTokenizer.clearDynamicChatCommands();
             lastConnection = conn;
             lastScanMs = 0L;
             lastPackScanMs = 0L;
@@ -125,7 +129,7 @@ public final class ServerContextScanner {
             }
         } catch (Exception ignored) {}
 
-        // 3. Server command tree literals under /warp, /server, /welt, etc.
+        // 3. Server command tree: world literals under /warp, /server, /welt + auto-discover chat channel commands
         try {
             var root = conn.getCommands().getRoot();
             for (String cmd : WORLD_COMMANDS) {
@@ -137,6 +141,31 @@ public final class ServerContextScanner {
                     }
                 }
             }
+            Set<String> chatCmds = new HashSet<>();
+            for (CommandNode<?> node : root.getChildren()) {
+                if (!(node instanceof LiteralCommandNode<?> lit)) continue;
+                boolean hasLiteralSub = false;
+                boolean hasMessageArg = false;
+                for (CommandNode<?> child : node.getChildren()) {
+                    if (child instanceof LiteralCommandNode<?>) {
+                        hasLiteralSub = true;
+                    } else if (child instanceof ArgumentCommandNode<?, ?> arg) {
+                        if (arg.getType() instanceof MessageArgument) {
+                            hasMessageArg = true;
+                        } else if (arg.getType() instanceof StringArgumentType sat
+                                && sat.getType() == StringArgumentType.StringType.GREEDY_PHRASE) {
+                            String name = arg.getName().toLowerCase(Locale.ROOT);
+                            if (name.contains("msg") || name.contains("message") || name.contains("chat") || name.contains("nachricht")) {
+                                hasMessageArg = true;
+                            }
+                        }
+                    }
+                }
+                if (hasMessageArg && !hasLiteralSub) {
+                    chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
+                }
+            }
+            TextTokenizer.setDynamicChatCommands(chatCmds);
         } catch (Exception ignored) {}
 
         // 4. Optional server resource-pack allowlist (re-checked at most once every 30s)

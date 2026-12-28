@@ -11,15 +11,18 @@ public final class GermanPhonetics {
     public record FreqWord(String word, String lower, int rank) {}
 
     /**
-     * Direct curated helpers for very short or extreme "Schreiben nach Gehör" words
-     * observed in real kids' chat (where 1-2 letters differ from 3-4 letter words).
+     * Focused curated helpers for very short (2-4 letter) noise-sensitive typos, multi-word
+     * splits ("garnicht" -> "gar nicht"), Minecraft terms outside the 80k lexicon, and extreme
+     * elementary-school phonetic spellings where automatic ranking differs from the intended word.
      */
     private static final Map<String, List<String>> KIDS_OVERRIDES = Map.ofEntries(
+        // Short 2-4 letter noise-guards & ambiguous everyday words
         Map.entry("fil", List.of("viel")),
         Map.entry("ni", List.of("nie")),
         Map.entry("wi", List.of("wie", "wir")),
         Map.entry("hir", List.of("hier")),
         Map.entry("ish", List.of("ich")),
+        Map.entry("ihs", List.of("ich")),
         Map.entry("ioch", List.of("ich")),
         Map.entry("auh", List.of("auch")),
         Map.entry("aur", List.of("auch", "auf", "aus")),
@@ -32,67 +35,11 @@ public final class GermanPhonetics {
         Map.entry("aine", List.of("eine")),
         Map.entry("noh", List.of("noch")),
         Map.entry("nich", List.of("nicht")),
-        Map.entry("nict", List.of("nicht")),
         Map.entry("is", List.of("ist")),
-        Map.entry("tuhen", List.of("tun")),
-        Map.entry("ausversehen", List.of("aus Versehen")),
-        Map.entry("jedenfall", List.of("jeden Fall", "jedenfalls")),
-        Map.entry("wielang", List.of("wie lang", "wie lange")),
-        Map.entry("kanst", List.of("kannst")),
-        Map.entry("gipt", List.of("gibt")),
-        Map.entry("disen", List.of("diesen")),
-        Map.entry("jetst", List.of("jetzt")),
-        Map.entry("mahe", List.of("mache")),
-        Map.entry("braure", List.of("brauche")),
-        Map.entry("brare", List.of("brauche")),
-        Map.entry("potal", List.of("Portal")),
-        Map.entry("mackiren", List.of("markieren")),
-        Map.entry("platziren", List.of("platzieren")),
-        Map.entry("befohr", List.of("bevor")),
-        Map.entry("bettwesche", List.of("Bettwäsche")),
-        Map.entry("heusern", List.of("Häusern")),
-        Map.entry("heuser", List.of("Häuser")),
-        Map.entry("beume", List.of("Bäume")),
-        Map.entry("meuse", List.of("Mäuse")),
-        Map.entry("serwern", List.of("Servern")),
-        Map.entry("geshänk", List.of("Geschenk")),
-        Map.entry("gesänk", List.of("Geschenk")),
-        Map.entry("bwoner", List.of("Bewohner")),
-        Map.entry("endkristal", List.of("Endkristall")),
-        Map.entry("kürbisd", List.of("Kürbis")),
-        Map.entry("axolotle", List.of("Axolotl")),
-        Map.entry("axolotel", List.of("Axolotl")),
-        Map.entry("axelotel", List.of("Axolotl")),
-        Map.entry("schüs", List.of("tschüss")),
-        Map.entry("tolete", List.of("Toilette")),
-        Map.entry("eingesbert", List.of("eingesperrt")),
-        Map.entry("vielire", List.of("verliere")),
-        Map.entry("heslig", List.of("hässlich")),
-        Map.entry("heise", List.of("heiße")),
-        Map.entry("spass", List.of("Spaß")),
-        Map.entry("gross", List.of("groß")),
-        Map.entry("grosse", List.of("große")),
-        Map.entry("grosses", List.of("großes")),
-        Map.entry("strasse", List.of("Straße")),
-        Map.entry("weiss", List.of("weiß")),
-        Map.entry("heisst", List.of("heißt")),
-        Map.entry("draussen", List.of("draußen")),
-        Map.entry("gesbert", List.of("gesperrt")),
-        Map.entry("deke", List.of("Decke", "denke")),
-        Map.entry("kutz", List.of("kurz")),
-        Map.entry("sgte", List.of("sagte")),
-        Map.entry("bisin", List.of("bisschen")),
-        Map.entry("uterwks", List.of("unterwegs")),
-        Map.entry("insoldi", List.of("Entschuldigung")),
-        Map.entry("ihs", List.of("ich")),
-        Map.entry("nigs", List.of("nichts")),
-        Map.entry("packur", List.of("Parkour")),
-        Map.entry("garnicht", List.of("gar nicht")),
         Map.entry("nd", List.of("nicht", "und")),
         Map.entry("ned", List.of("nicht")),
         Map.entry("nit", List.of("nicht", "mit")),
         Map.entry("bi", List.of("bin", "bei")),
-        Map.entry("bil", List.of("Bild", "will")),
         Map.entry("kei", List.of("kein", "keine")),
         Map.entry("se", List.of("sie")),
         Map.entry("su", List.of("zu")),
@@ -101,39 +48,53 @@ public final class GermanPhonetics {
         Map.entry("ig", List.of("ich")),
         Map.entry("wil", List.of("will")),
         Map.entry("drit", List.of("dritt")),
-        Map.entry("wergesen", List.of("vergessen")),
-        Map.entry("bewekliche", List.of("bewegliche")),
+        Map.entry("kutz", List.of("kurz")),
+        Map.entry("nigs", List.of("nichts")),
+        Map.entry("deke", List.of("Decke", "denke")),
+        Map.entry("mahe", List.of("mache")),
         Map.entry("mahen", List.of("machen")),
-        Map.entry("ahbe", List.of("habe")),
         Map.entry("amchen", List.of("machen")),
-        Map.entry("klik", List.of("klick")),
-        Map.entry("troz", List.of("trotz")),
-        Map.entry("rüsstung", List.of("Rüstung")),
-        Map.entry("kurtz", List.of("kurz")),
-        Map.entry("kapput", List.of("kaputt")),
-        Map.entry("süs", List.of("süß")),
-        Map.entry("solen", List.of("sollen")),
-        Map.entry("kome", List.of("komme")),
-        Map.entry("komen", List.of("kommen")),
-        Map.entry("jemant", List.of("jemand")),
-        Map.entry("nimand", List.of("niemand")),
-        Map.entry("schnel", List.of("schnell")),
-        Map.entry("weisst", List.of("weißt")),
-        Map.entry("file", List.of("viele")),
-        Map.entry("hunt", List.of("Hund")),
+        Map.entry("keien", List.of("keine")),
         Map.entry("walt", List.of("Wald")),
-        Map.entry("berk", List.of("Berg")),
         Map.entry("hols", List.of("Holz")),
         Map.entry("halo", List.of("Hallo")),
+        Map.entry("file", List.of("viele")),
+        // Extreme phonetic spellings & en_US >= 5 guards
+        Map.entry("tuhen", List.of("tun")),
+        Map.entry("braure", List.of("brauche")),
+        Map.entry("brare", List.of("brauche")),
+        Map.entry("potal", List.of("Portal")),
+        Map.entry("bettwesche", List.of("Bettwäsche")),
+        Map.entry("meuse", List.of("Mäuse")),
+        Map.entry("serwern", List.of("Servern")),
+        Map.entry("gesänk", List.of("Geschenk")),
+        Map.entry("schüs", List.of("tschüss")),
+        Map.entry("vielire", List.of("verliere")),
+        Map.entry("gross", List.of("groß")),
+        Map.entry("grosses", List.of("großes")),
+        Map.entry("weiss", List.of("weiß")),
+        Map.entry("weisst", List.of("weißt")),
+        Map.entry("bisin", List.of("bisschen")),
+        Map.entry("uterwks", List.of("unterwegs")),
+        Map.entry("insoldi", List.of("Entschuldigung")),
+        Map.entry("ekelich", List.of("ekelig")),
         Map.entry("stelen", List.of("stehlen", "stellen")),
         Map.entry("stak", List.of("stark", "Stack")),
-        Map.entry("smarakt", List.of("Smaragd")),
-        Map.entry("ekelich", List.of("ekelig")),
-        Map.entry("keien", List.of("keine")),
+        // Minecraft / gaming terms outside the 80k German frequency lexicon
+        Map.entry("endkristal", List.of("Endkristall")),
+        Map.entry("axolotle", List.of("Axolotl")),
+        Map.entry("axolotel", List.of("Axolotl")),
+        Map.entry("axelotel", List.of("Axolotl")),
+        Map.entry("packur", List.of("Parkour")),
         Map.entry("neder", List.of("Nether")),
         Map.entry("redsdon", List.of("Redstone")),
         Map.entry("pilligar", List.of("Pillager")),
         Map.entry("spactator", List.of("Spectator")),
+        // Multi-word splits ("garnicht" -> "gar nicht")
+        Map.entry("garnicht", List.of("gar nicht")),
+        Map.entry("ausversehen", List.of("aus Versehen")),
+        Map.entry("jedenfall", List.of("jeden Fall", "jedenfalls")),
+        Map.entry("wielang", List.of("wie lang", "wie lange")),
         Map.entry("zumglück", List.of("zum Glück")),
         Map.entry("aufjedenfall", List.of("auf jeden Fall")),
         Map.entry("bescheidsagen", List.of("Bescheid sagen")),
@@ -150,18 +111,18 @@ public final class GermanPhonetics {
 
     /**
      * Words that should never be suggested to children as spelling corrections:
-     * adult/vulgar/drug/NS terms that Hunspell could suggest by 1-letter proximity,
+     * adult/vulgar/drug terms that Hunspell could suggest by 1-letter proximity,
      * plus obscure/surname noise that displaced everyday Grundschul words.
-     * Note: All FamilyFriendlyFilter words are ALSO automatically blocked in isBlockedSuggestion().
+     * Note: All FamilyFriendlyFilter words are ALSO automatically blocked in addWord() & isBlockedSuggestion().
      */
     private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
-        // Adult / vulgar / drug / NS terms (never suggest to kids!)
+        // Adult / vulgar / drug terms not already in FamilyFriendlyFilter (never suggest to kids!)
         "libidinös", "dirne", "dirnen", "bordell", "puff", "porno", "pornos",
         "sperma", "spermien", "penis", "vagina", "dildo", "anal", "sex", "sexy", "erotik", "erotisch",
         "onanieren", "masturbieren", "suizid", "selbstmord",
-        "kokain", "heroin", "heroine", "meth", "ecstasy", "nazi", "nazis", "hitler",
+        "kokain", "heroin", "heroine", "meth", "ecstasy",
         "vergewaltigen", "vergewaltigung", "erektion", "orgasmus", "inzest", "sodomie",
-        "schiss", "schissen", "scheiß", "scheiße", "scheißen",
+        "schiss", "schissen",
         // Obscure Hunspell / surname / archaic noise
         "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
@@ -169,12 +130,9 @@ public final class GermanPhonetics {
         "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "et"
     );
 
-    /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */
+    /** Everyday German nouns whose lowercase forms happen to be valid rare verb imperatives in de_DE.dic. */
     private static final Set<String> PREFER_CAPITALIZED_NOUNS = Set.of(
-        "platz", "schule", "freund", "fackel", "diamanten", "diamant", "smaragd",
-        "wurm", "vogel", "vögel", "garten", "bäcker", "rüstung", "zucker", "schatz", "blitz",
-        "katze", "hund", "kind", "wald", "berg", "tag", "geld", "haus", "häuser",
-        "baum", "bäume", "maus", "mäuse", "portal", "monster", "zombie", "schwert", "kiste"
+        "platz", "schule", "freund", "fackel", "diamanten", "wurm", "vögel", "holz"
     );
 
     public static boolean preferCapitalizedNoun(String lower) {
@@ -190,7 +148,7 @@ public final class GermanPhonetics {
     public void addWord(String word, int rank) {
         if (word == null || word.length() < 2) return;
         String lower = word.toLowerCase(Locale.GERMAN);
-        if (CHILD_UNSAFE_OR_OBSCURE.contains(lower)) return;
+        if (CHILD_UNSAFE_OR_OBSCURE.contains(lower) || FamilyFriendlyFilter.check(lower).isPresent()) return;
         if (byLower.containsKey(lower)) return;
 
         FreqWord fw = new FreqWord(word, lower, rank);

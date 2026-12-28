@@ -33,13 +33,12 @@ public final class SpellEngine {
         }
     }
 
-    /** Extra colloquial / dialectal words accepted in RELAXED mode (still gently corrected in NORMAL & STRICT). */
+    /** Extra colloquial / dialectal words accepted only in RELAXED mode (gently corrected in NORMAL & STRICT). */
     private static final Set<String> RELAXED_COLLOQUIAL = Set.of(
-        "is", "nich", "net", "ned", "nd", "dat", "wat", "bissel", "gehn", "schaun", "gesehn", "stehn", "drinne",
-        "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "iwi", "iwas", "ih", "wech", "ebend", "ma"
+        "is", "nich", "net", "ned", "nd", "schaun", "gesehn", "stehn", "iwi", "iwas", "ih", "ma"
     );
 
-    /** Colloquial allowlist words that STRICT (school standard German) mode intentionally flags. */
+    /** Colloquial words (from allowlist.txt or de_DE.dic like "hab") that STRICT (school standard German) mode flags. */
     private static final Set<String> STRICT_DISALLOWED_COLLOQUIAL = Set.of(
         "gibts", "gehts", "habs", "hab", "obs", "wirs", "isses", "isser", "bistn", "hastn",
         "kannste", "machste", "bekommste", "siehste", "drinne", "wech", "ebend", "dat",
@@ -47,18 +46,19 @@ public final class SpellEngine {
         "dus", "wär", "wa", "nh", "bidde", "funst", "leude", "iwie", "iwann", "iwo", "iwer"
     );
 
-    /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
+    /**
+     * Archaic/dialectal de_DE.dic words, -s clitic collisions, and short non-override kid typos
+     * that must always be flagged even in 1-2 word messages or after greetings.
+     */
     private static final Set<String> FORCE_FLAG = Set.of(
-        "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
-        "se", "su", "di", "ig", "wil", "drit", "nd", "ned",
-        "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen", "dine", "fer", "halo",
-        "jetst", "mahe", "braure", "potal", "mackiren",
-        "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "hols", "stelen", "stak",
-        "must", "felt", "said", "sits", "gets", "get", "bet", "sat", "sin", "nit"
+        // Valid in de_DE.dic or -s clitic rule, yet almost always a German kid typo in chat
+        "platziren", "vielire", "halo", "file", "stelen", "stak", "weiss", "hols",
+        // Short non-override kid typos protected against short-message/nickname skipping
+        "kom", "wiso", "fer", "get", "bet", "sat", "sin"
     );
 
     /** Subset of FORCE_FLAG that are valid Swiss German spellings (ss instead of ß). */
-    private static final Set<String> SWISS_SS_WORDS = Set.of("gross", "grosses", "weiss");
+    private static final Set<String> SWISS_SS_WORDS = Set.of("weiss");
 
     private volatile Hunspell deHunspell;
     private volatile Suggester deSuggester;
@@ -741,9 +741,9 @@ public final class SpellEngine {
             || (lower.length() >= 8 && dist <= 0.85);
     }
 
-    /** Short 3-letter spoken German 1st-person/imperative verb forms without trailing -e (safe against kid typos). */
+    /** Short 3-letter spoken German 1st-person/imperative verb forms not already in de_DE.dic. */
     private static final Set<String> SHORT_ELIDED_VERBS = Set.of(
-        "ess", "geb", "les", "hab", "geh", "seh", "sag", "hol", "bau", "leg", "ruf"
+        "ess", "geb", "les", "seh"
     );
 
     /** German colloquial short prefixes ("raus-" -> "heraus-", "rum-" -> "herum-", etc.). */

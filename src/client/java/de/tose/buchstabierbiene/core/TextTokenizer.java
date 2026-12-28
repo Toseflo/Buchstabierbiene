@@ -1,6 +1,7 @@
 package de.tose.buchstabierbiene.core;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -12,33 +13,65 @@ public final class TextTokenizer {
 
     private static final Pattern URL_PATTERN = Pattern.compile("https?://\\S+|www\\.\\S+", Pattern.CASE_INSENSITIVE);
     private static final Pattern LAUGH_PATTERN = Pattern.compile("^(?:[hjm]?[aeo]{1,2}){2,}h?$|^l+o+l+$|^x+d+$|^h+e+h+e+$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|l|staff|msg|tell|w|whisper|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|l|s|sc|tc|pc|ac|staff|tm|teammsg|say|msg|tell|w|whisper|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Set<String> DYNAMIC_CHAT_COMMANDS = ConcurrentHashMap.newKeySet();
 
     private TextTokenizer() {}
+
+    /** Registers server-advertised chat commands discovered from Minecraft's Brigadier command tree. */
+    public static void setDynamicChatCommands(Collection<String> commands) {
+        DYNAMIC_CHAT_COMMANDS.clear();
+        if (commands != null) {
+            for (String c : commands) {
+                if (c != null && !c.isBlank()) {
+                    DYNAMIC_CHAT_COMMANDS.add(c.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+    }
+
+    public static void clearDynamicChatCommands() {
+        DYNAMIC_CHAT_COMMANDS.clear();
+    }
 
     /**
      * Returns the character index where the actual chat message body starts, or -1 if the input
      * is a non-chat slash command (e.g. "/plot home").
-     * Supports /g, /l, /staff, /msg, /tell, /w, /whisper, /r, /reply, /me (skipping the recipient for private messages).
+     * Supports built-in chat channels (/g, /l, /s, /sc, /tc, /pc, /ac, /staff, /tm, /teammsg, /say,
+     * /msg, /tell, /w, /whisper, /r, /reply, /me) plus any server-advertised Brigadier message commands.
      */
     public static int extractChatBodyStart(String input) {
         if (input == null || input.isBlank()) return -1;
         if (!input.startsWith("/")) return 0;
         var m = MESSAGE_CMD.matcher(input);
-        if (!m.find()) {
-            return -1; // Regular command like /plot home
-        }
-        int scanStart = m.end();
-        String cmd = m.group().trim().toLowerCase(Locale.ROOT);
-        if (cmd.equals("/msg") || cmd.equals("/tell") || cmd.equals("/w") || cmd.equals("/whisper")) {
-            while (scanStart < input.length() && !Character.isWhitespace(input.charAt(scanStart))) {
-                scanStart++;
+        if (m.find()) {
+            int scanStart = m.end();
+            String cmd = m.group().trim().toLowerCase(Locale.ROOT);
+            if (cmd.equals("/msg") || cmd.equals("/tell") || cmd.equals("/w") || cmd.equals("/whisper")) {
+                while (scanStart < input.length() && !Character.isWhitespace(input.charAt(scanStart))) {
+                    scanStart++;
+                }
+                while (scanStart < input.length() && Character.isWhitespace(input.charAt(scanStart))) {
+                    scanStart++;
+                }
             }
-            while (scanStart < input.length() && Character.isWhitespace(input.charAt(scanStart))) {
-                scanStart++;
+            return scanStart < input.length() ? scanStart : -1;
+        }
+        // Check dynamically discovered Brigadier message commands (e.g. custom server chat channels)
+        if (!DYNAMIC_CHAT_COMMANDS.isEmpty()) {
+            int sp = input.indexOf(' ');
+            if (sp > 1) {
+                String cmd = input.substring(1, sp).toLowerCase(Locale.ROOT);
+                if (DYNAMIC_CHAT_COMMANDS.contains(cmd)) {
+                    int scanStart = sp + 1;
+                    while (scanStart < input.length() && Character.isWhitespace(input.charAt(scanStart))) {
+                        scanStart++;
+                    }
+                    return scanStart < input.length() ? scanStart : -1;
+                }
             }
         }
-        return scanStart < input.length() ? scanStart : -1;
+        return -1;
     }
 
     public static List<Token> tokenize(String input) {
