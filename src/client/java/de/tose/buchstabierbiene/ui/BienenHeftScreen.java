@@ -232,12 +232,12 @@ public final class BienenHeftScreen extends Screen {
             updateTabStates();
 
             if (practicing.isMastered()) {
-                practiceFeedback = "Geschafft! Alle 3 Honigwaben sind voll! (+1 Bienchen)";
+                practiceFeedback = "Geschafft! Alle 3 Honigwaben voll! (+1 ★)";
                 practiceInput.setEditable(false);
             } else if (cooldown > 0) {
-                practiceFeedback = "Richtig! Üb gern erst ein anderes Wort — gleich zählt die nächste Wabe.";
+                practiceFeedback = "Richtig! Noch " + cooldown + " s bis zur nächsten Wabe.";
             } else {
-                practiceFeedback = "Super! Eine Honigwabe gefüllt! (+1 Bienchen)";
+                practiceFeedback = "Super! 1 Honigwabe gefüllt! (+1 Bienchen ★)";
             }
             practiceInput.setValue("");
         } else if (typed.equalsIgnoreCase(practicing.word)) {
