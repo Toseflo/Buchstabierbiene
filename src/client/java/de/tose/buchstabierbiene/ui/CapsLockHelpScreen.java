@@ -22,11 +22,17 @@ public final class CapsLockHelpScreen extends Screen {
     private static final int CAPS_SHADOW = 0xFFF59E0B;
 
     private final Screen parent;
+    private final Runnable onConvertLowercase;
     private int cardX, cardY, cardW, cardH;
 
     public CapsLockHelpScreen(Screen parent) {
+        this(parent, null);
+    }
+
+    public CapsLockHelpScreen(Screen parent, Runnable onConvertLowercase) {
         super(Component.literal("Feststelltaste ausschalten"));
         this.parent = parent;
+        this.onConvertLowercase = onConvertLowercase;
     }
 
     @Override
@@ -36,15 +42,30 @@ public final class CapsLockHelpScreen extends Screen {
         cardX = (this.width - cardW) / 2;
         cardY = (this.height - cardH) / 2;
 
-        int btnW = 120;
-        this.addRenderableWidget(new HoneyUi.HoneyButton(
-            cardX + (cardW - btnW) / 2,
-            cardY + cardH - 28,
-            btnW, 20,
-            Component.literal("Verstanden!"),
-            HoneyUi.ButtonStyle.PRIMARY,
-            this::onClose
-        ));
+        if (onConvertLowercase != null) {
+            int btnW = 176;
+            this.addRenderableWidget(new HoneyUi.HoneyButton(
+                cardX + (cardW - btnW) / 2,
+                cardY + cardH - 28,
+                btnW, 20,
+                Component.literal("Verstanden & klein machen!"),
+                HoneyUi.ButtonStyle.PRIMARY,
+                () -> {
+                    onConvertLowercase.run();
+                    this.onClose();
+                }
+            ));
+        } else {
+            int btnW = 120;
+            this.addRenderableWidget(new HoneyUi.HoneyButton(
+                cardX + (cardW - btnW) / 2,
+                cardY + cardH - 28,
+                btnW, 20,
+                Component.literal("Verstanden!"),
+                HoneyUi.ButtonStyle.PRIMARY,
+                this::onClose
+            ));
+        }
     }
 
     @Override
@@ -62,7 +83,7 @@ public final class CapsLockHelpScreen extends Screen {
 
         // Header with bee
         BeeSprite.drawBee(g, cardX + 14, cardY + 11, 2, false);
-        g.text(this.font, "Wie schalte ich GROSSBUCHSTABEN aus?", cardX + 50, cardY + 14, INK, false);
+        g.text(this.font, "Wie schalte ich GROẞBUCHSTABEN aus?", cardX + 50, cardY + 14, INK, false);
         g.text(this.font, "Das ist die Feststelltaste (Caps Lock)!", cardX + 50, cardY + 26, MUTED_INK, false);
         g.fill(cardX + 12, cardY + 41, cardX + cardW - 12, cardY + 42, 0xFFE6D5B3);
 

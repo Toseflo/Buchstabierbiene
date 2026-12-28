@@ -161,11 +161,11 @@ public final class BeeChatBar {
         int availableW = Math.max(40, maxBarRight - cursorX);
 
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right:
-        // single unified speech bubble "[ Alles GROSS — Feststelltaste noch an?  [Ausschalten?] ]▸ 🐝"
+        // single unified speech bubble "[ Alles GROẞ — Feststelltaste noch an?  [Ausschalten?] ]▸ 🐝"
         if (cfg.familyFriendlyHint && visibleWarn.isEmpty() && isAccidentalCapsLock(text)) {
             String btnLabel = "Ausschalten?";
             int bw = font.width(btnLabel) + 10;
-            String msg = "Alles GROSS — Feststelltaste noch an?";
+            String msg = "Alles GROẞ — Feststelltaste noch an?";
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int maxMsgW = Math.max(50, (bubbleRight - cursorX) - bw - 22);
             String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
@@ -516,7 +516,7 @@ public final class BeeChatBar {
         if (button == InputConstants.MOUSE_BUTTON_LEFT && capsBtnW > 0
             && mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
             && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH) {
-            Minecraft.getInstance().gui.setScreen(new CapsLockHelpScreen(parentScreen));
+            Minecraft.getInstance().gui.setScreen(new CapsLockHelpScreen(parentScreen, this::fixCapsLockInInput));
             return true;
         }
 
@@ -773,6 +773,24 @@ public final class BeeChatBar {
             }
         }
         return letters >= 8 && upper * 100 >= letters * 75;
+    }
+
+    private void fixCapsLockInInput() {
+        String text = input.getValue();
+        int start = TextTokenizer.extractChatBodyStart(text);
+        if (start < 0 || start >= text.length()) return;
+        String prefix = text.substring(0, start);
+        String body = text.substring(start).toLowerCase(Locale.GERMAN);
+        if (!body.isEmpty() && Character.isLetter(body.charAt(0))) {
+            body = Character.toUpperCase(body.charAt(0)) + body.substring(1);
+        }
+        String fixed = prefix + body;
+        input.setValue(fixed);
+        input.setCursorPosition(fixed.length());
+        input.setHighlightPos(fixed.length());
+        capsBtnW = 0;
+        playGentleChime(1.15f);
+        tracker.onTextChanged(fixed, BuchstabierbieneClient.engine(), true);
     }
 
     private void showPraise(String text) {
