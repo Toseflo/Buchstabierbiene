@@ -602,8 +602,11 @@ public final class BienenHeftScreen extends Screen {
             }
 
             int cellsTotalW = 3 * 9 + 2 * 3;
-            boolean almostDone = !showMastered && e.timesMastered == BienenHeft.MASTERY_GOAL - 1;
-            String actLbl = showMastered ? "Kann ich!" : (almostDone ? "Noch 1! ›" : "Üben ›");
+            int cooldownSec = showMastered ? 0 : BienenHeft.remainingPracticeCooldownSeconds(e);
+            boolean almostDone = !showMastered && cooldownSec == 0 && e.timesMastered == BienenHeft.MASTERY_GOAL - 1;
+            String actLbl = showMastered
+                ? "Kann ich!"
+                : (cooldownSec > 0 ? "Noch " + cooldownSec + "s" : (almostDone ? "Noch 1! ›" : "Üben ›"));
             int aw = this.font.width(actLbl);
             int badgePadX = 6;
             int gapLblCells = 6;
@@ -611,11 +614,14 @@ public final class BienenHeftScreen extends Screen {
             int badgeX = rightEdge - badgeW;
             int badgeY = y + 5;
             int badgeH = 18;
-            int badgeBg = showMastered ? 0xFFEAF4EC : (rowHover || almostDone ? 0xFFFEF3C7 : 0xFFFAF1DC);
-            int badgeBorder = showMastered ? 0xFFA7D7B2 : (rowHover ? 0xFFD97706 : (almostDone ? 0xFFE09F24 : 0xFFE2CCA2));
+            int badgeBg = showMastered ? 0xFFEAF4EC
+                : (cooldownSec > 0 ? 0xFFF2EAD8 : (rowHover || almostDone ? 0xFFFEF3C7 : 0xFFFAF1DC));
+            int badgeBorder = showMastered ? 0xFFA7D7B2
+                : (cooldownSec > 0 ? 0xFFD9C9AA : (rowHover ? 0xFFD97706 : (almostDone ? 0xFFE09F24 : 0xFFE2CCA2)));
             HoneyUi.drawRoundedBox(g, badgeX, badgeY, badgeW, badgeH, badgeBg, badgeBorder);
 
-            int lblColor = showMastered ? TIP_GREEN : (rowHover || almostDone ? 0xFF92400E : 0xFF7C5A32);
+            int lblColor = showMastered ? TIP_GREEN
+                : (cooldownSec > 0 ? MUTED_INK : (rowHover || almostDone ? 0xFF92400E : 0xFF7C5A32));
             g.text(this.font, actLbl, badgeX + badgePadX, badgeY + 5, lblColor, false);
 
             int cellStartX = badgeX + badgePadX + aw + gapLblCells;

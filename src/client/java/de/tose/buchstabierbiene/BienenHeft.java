@@ -99,8 +99,8 @@ public final class BienenHeft {
             if (tip != null && !tip.isBlank()) entry.tip = tip;
             entry.timesHelped++;
             entry.lastSeenMs = now;
-            // Gentle step back if a previously mastered word tripped the child up again
-            if (entry.timesMastered > 0) {
+            // Only step back a previously mastered word if the child needed a 1-click fix again (never on self-typing!)
+            if (!selfTyped && entry.isMastered()) {
                 entry.timesMastered = Math.max(0, entry.timesMastered - 1);
             }
         }
@@ -157,6 +157,13 @@ public final class BienenHeft {
      *
      * @return remaining cooldown seconds (>0) if practiced too recently, or 0 on success
      */
+    public static int remainingPracticeCooldownSeconds(WordEntry entry) {
+        if (entry == null || entry.isMastered() || entry.lastBeeMs <= 0L) return 0;
+        long elapsed = System.currentTimeMillis() - entry.lastBeeMs;
+        if (elapsed >= SELF_TYPE_COOLDOWN_MS) return 0;
+        return (int) Math.ceil((SELF_TYPE_COOLDOWN_MS - elapsed) / 1000.0);
+    }
+
     public static synchronized int recordPracticeSuccess(String word) {
         if (word == null || word.isBlank()) return 0;
         String key = word.toLowerCase(Locale.GERMAN);

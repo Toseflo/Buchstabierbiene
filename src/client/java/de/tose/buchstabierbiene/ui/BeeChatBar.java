@@ -122,8 +122,10 @@ public final class BeeChatBar {
             onTextChanged(text, engine);
         }
 
+        long now = System.currentTimeMillis();
         SpellEngine.Issue active = pickActiveIssue();
-        if (active != null && !active.suggestions().isEmpty()) {
+        // Only remember lastActiveIssue if the popup was actually visible to the child (not hidden while mid-word typing "i-s-t"!)
+        if (active != null && !active.suggestions().isEmpty() && !isActivelyTypingIssue(active, text, now)) {
             lastActiveIssue = active;
         }
 
@@ -139,7 +141,6 @@ public final class BeeChatBar {
         int barX = bounds[0];
         int maxBarRight = bounds[1];
 
-        long now = System.currentTimeMillis();
         boolean celebrating = praiseText != null && now < praiseUntilMs;
 
         chips.clear();
@@ -604,10 +605,10 @@ public final class BeeChatBar {
                         : newTokens.contains(sugLow) && !oldTokens.contains(sugLow);
                     if (matched) {
                         boolean earnedBee = BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), sug.tip(), true);
-                        showPraise(earnedBee
-                            ? "Stark selbst getippt! +1 Bienchen ★"
-                            : "Super selbst verbessert!");
-                        playGentleChime(1.22f);
+                        if (earnedBee) {
+                            showPraise("Stark selbst getippt! +1 ★");
+                            playGentleChime(1.22f);
+                        }
                         lastActiveIssue = null;
                         selfTypeNudge = null;
                         break;
