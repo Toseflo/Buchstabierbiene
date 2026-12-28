@@ -331,11 +331,11 @@ public final class BeeChatBar {
 
         if (cols.isEmpty()) return cols;
 
-        // Keep at most 3 columns closest to the cursor so the chat stays calm and readable for kids
-        if (cols.size() > 3) {
+        // Keep at most 2 columns closest to the cursor so kids are never overwhelmed by 3-5 popups at once
+        if (cols.size() > 2) {
             int cursor = input.getCursorPosition();
             cols.sort(Comparator.comparingInt(c -> Math.min(Math.abs(cursor - c.issue.start()), Math.abs(cursor - c.issue.end()))));
-            cols = new ArrayList<>(cols.subList(0, 3));
+            cols = new ArrayList<>(cols.subList(0, 2));
         }
 
         // Sort left-to-right by word anchor and dynamically push overlapping columns apart!

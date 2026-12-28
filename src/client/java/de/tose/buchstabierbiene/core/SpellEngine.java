@@ -35,7 +35,7 @@ public final class SpellEngine {
 
     /** Extra colloquial / dialectal words accepted in RELAXED mode (still gently corrected in NORMAL & STRICT). */
     private static final Set<String> RELAXED_COLLOQUIAL = Set.of(
-        "is", "nich", "net", "ned", "dat", "wat", "bissel", "gehn", "schaun", "gesehn", "stehn", "drinne",
+        "is", "nich", "net", "ned", "nd", "dat", "wat", "bissel", "gehn", "schaun", "gesehn", "stehn", "drinne",
         "kannste", "machste", "bekommste", "fürn", "iwann", "iwo", "iwi", "iwas", "ih", "wech", "ebend", "ma"
     );
 
@@ -50,6 +50,7 @@ public final class SpellEngine {
     /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan", "kom", "wiso",
+        "se", "su", "di", "ig", "wil", "drit", "nd",
         "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen",
         "jetst", "mahe", "braure", "potal", "mackiren",
         "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "stelen", "stak",
@@ -335,6 +336,11 @@ public final class SpellEngine {
         String lower = word.toLowerCase(Locale.GERMAN);
 
         if (playerNames.contains(lower) || nicknameMemory.contains(lower)) return true;
+        // Genitive -s on player names & nicknames ("Toses" -> Tose, "Rockys" -> Rocky, "Lollis" -> Lolli)
+        if (lower.length() >= 4 && lower.endsWith("s")) {
+            String base = lower.substring(0, lower.length() - 1);
+            if (playerNames.contains(base) || nicknameMemory.contains(base)) return true;
+        }
         if (customWords.contains(lower) || resourcePackWords.contains(lower)) return true;
         if (learnServerWords && serverVocabMemory.contains(lower)) return true;
         if (strictness == Strictness.RELAXED && RELAXED_COLLOQUIAL.contains(lower)) return true;
