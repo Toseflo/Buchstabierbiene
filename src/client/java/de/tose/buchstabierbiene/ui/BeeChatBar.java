@@ -753,13 +753,13 @@ public final class BeeChatBar {
 
     /**
      * Suppresses popups & underlines on stale issues (when the user just typed another letter like "is" -> "ist")
-     * or on the word currently being typed at the cursor until finished (space/punctuation) or 550ms pause!
+     * or on the word currently being typed at the cursor until finished (space/punctuation) or 1.5s pause!
      */
     private boolean isActivelyTypingIssue(SpellEngine.Issue issue, String text, long now) {
         if (issue.end() > text.length()) return true;
         if (issue.end() < text.length() && Character.isLetter(text.charAt(issue.end()))) return true;
         if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return true;
-        if (now - lastEditMs >= 550L) return false;
+        if (now - lastEditMs >= 1_500L) return false;
         int cursor = input.getCursorPosition();
         return cursor >= issue.start() && cursor <= issue.end();
     }
