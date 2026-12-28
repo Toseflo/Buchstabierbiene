@@ -736,7 +736,7 @@ public final class SpellEngine {
         int rank = phonetics.frequencyRank(topLow);
         double dist = GermanPhonetics.weightedDistance(lower, topLow);
         boolean sameKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(topLow));
-        return (sameKey && rank < 8_000)
+        return (sameKey && (rank < 8_000 || (dist <= 0.40 && rank < 40_000)))
             || (dist <= 0.85 && rank < 5_000)
             || (lower.length() >= 8 && dist <= 0.85);
     }
