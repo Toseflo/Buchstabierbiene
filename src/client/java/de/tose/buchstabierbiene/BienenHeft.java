@@ -188,7 +188,13 @@ public final class BienenHeft {
     public static synchronized List<WordEntry> getPracticeWords() {
         return data.entries.values().stream()
             .filter(e -> !e.isMastered())
-            .sorted((a, b) -> Long.compare(b.lastSeenMs, a.lastSeenMs))
+            // Float "almost mastered" words (2/3 honeycombs) gently to the top so kids feel excited to finish them!
+            .sorted((a, b) -> {
+                boolean aAlmost = a.timesMastered == MASTERY_GOAL - 1;
+                boolean bAlmost = b.timesMastered == MASTERY_GOAL - 1;
+                if (aAlmost != bAlmost) return aAlmost ? -1 : 1;
+                return Long.compare(b.lastSeenMs, a.lastSeenMs);
+            })
             .toList();
     }
 

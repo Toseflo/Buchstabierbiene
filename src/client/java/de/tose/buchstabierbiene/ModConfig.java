@@ -19,6 +19,8 @@ public final class ModConfig {
 
     /** Master switch for Buchstabierbiene. */
     public boolean enabled = true;
+    /** Also show spelling suggestions when editing Minecraft signs. */
+    public boolean enableSigns = true;
     /** Allow English words alongside German (helpful for Minecraft/Denglisch). */
     public boolean enableEnglish = true;
     /** Self-type mode: show suggestions, but let the child type the correction themselves instead of 1-click replacing. */

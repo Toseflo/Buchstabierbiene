@@ -20,6 +20,13 @@ public final class SpellEngine {
     public record Suggestion(String word, List<WordDiff.Segment> diff, String tip) {}
     public record Issue(int start, int end, String typed, boolean joinedCompound, List<Suggestion> suggestions) {}
 
+    /** Greeting / direct-address cue words after which an unknown word is very likely a player nickname. */
+    private static final Set<String> GREETING_CUES = Set.of(
+        "hi", "hey", "heyy", "heyyy", "heey", "hallo", "hallu", "hiho", "heyho",
+        "moin", "moinsen", "moinsens", "wb", "wbbb", "bb", "bye", "tschüss", "cu",
+        "gn", "gn8", "danke", "thx", "du"
+    );
+
     /** Archaic/dialectal forms & English false friends that are almost always German kid typos in chat. */
     private static final Set<String> FORCE_FLAG = Set.of(
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan",
@@ -167,6 +174,11 @@ public final class SpellEngine {
             }
 
             if (!tokOk) {
+                // Avoid flagging likely player nicknames right after a greeting or "du" (e.g. "Hi Archy", "Wo bist du Poli")
+                if (isLikelyAddressedNickname(tokens, i)) {
+                    i++;
+                    continue;
+                }
                 List<Suggestion> sugs = suggest(tok.text());
                 issues.add(new Issue(tok.start(), tok.end(), tok.text(), false, sugs));
             }
@@ -192,12 +204,20 @@ public final class SpellEngine {
 
         boolean ok = isCorrectInDictionaries(word, lower);
         if (!ok) {
-            // Check unstretched chat forms like "sooooo" -> "so", "HILFEEEE" -> "Hilfe"
+            // Check unstretched chat forms like "sooooo" -> "so", "HILFEEEE" -> "Hilfe", "toseeee" -> player "tose"
             for (String unstretched : TextTokenizer.unstretchCandidates(word)) {
                 String uLow = unstretched.toLowerCase(Locale.GERMAN);
-                if (allowlist.contains(uLow) || isCorrectInDictionaries(unstretched, uLow)) {
+                if (playerNames.contains(uLow) || allowlist.contains(uLow) || isCorrectInDictionaries(unstretched, uLow)) {
                     ok = true;
                     break;
+                }
+            }
+            // Also collapse repeated letters for short chat interjections (e.g. heyy/heey -> hey, ouhh/ouhhh -> ouh, hii -> hi, wbbb -> wb)
+            if (!ok && lower.length() >= 3 && lower.length() <= 10) {
+                String collapsed = collapseRepeats(lower);
+                if (!collapsed.equals(lower) && collapsed.length() <= 4
+                    && (allowlist.contains(collapsed) || playerNames.contains(collapsed))) {
+                    ok = true;
                 }
             }
         }
@@ -374,6 +394,23 @@ public final class SpellEngine {
         return Optional.empty();
     }
 
+    private boolean isLikelyAddressedNickname(List<TextTokenizer.Token> tokens, int idx) {
+        if (idx <= 0) return false;
+        String prev = tokens.get(idx - 1).text().toLowerCase(Locale.GERMAN);
+        if (!GREETING_CUES.contains(prev)) return false;
+        String word = tokens.get(idx).text();
+        String lower = word.toLowerCase(Locale.GERMAN);
+        if (lower.length() < 3 || FORCE_FLAG.contains(lower) || !phonetics.overrideSuggestions(lower).isEmpty()) {
+            return false;
+        }
+        // Only treat as nickname if it has no very close everyday German phonetic match (so "danke shön" is still caught!)
+        List<Suggestion> sugs = suggest(word);
+        if (sugs.isEmpty()) return true;
+        String bestLow = sugs.get(0).word().toLowerCase(Locale.GERMAN);
+        double dist = GermanPhonetics.weightedDistance(lower, bestLow);
+        return dist >= 0.75;
+    }
+
     private boolean isCorrectInDictionaries(String original, String lower) {
         if (deHunspell != null) {
             if (deHunspell.spell(original) || deHunspell.spell(lower) || deHunspell.spell(capitalize(lower))) {
@@ -402,6 +439,19 @@ public final class SpellEngine {
         if (deHunspell.spell(cap)) return cap;
         if (deHunspell.spell(lower)) return lower;
         return null;
+    }
+
+    private static String collapseRepeats(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        char prev = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != prev) {
+                sb.append(c);
+                prev = c;
+            }
+        }
+        return sb.toString();
     }
 
     private static String capitalize(String s) {

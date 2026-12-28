@@ -79,6 +79,8 @@ public final class GermanPhonetics {
         Map.entry("bisin", List.of("bisschen")),
         Map.entry("uterwks", List.of("unterwegs")),
         Map.entry("insoldi", List.of("Entschuldigung")),
+        Map.entry("nd", List.of("und")),
+        Map.entry("weisst", List.of("weißt")),
         Map.entry("file", List.of("viele")),
         Map.entry("hunt", List.of("Hund")),
         Map.entry("walt", List.of("Wald")),
@@ -111,7 +113,7 @@ public final class GermanPhonetics {
         "libidinös", "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
         "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
-        "spas", "vögel", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich"
+        "spas", "vögel", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "dirne"
     );
 
     /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */

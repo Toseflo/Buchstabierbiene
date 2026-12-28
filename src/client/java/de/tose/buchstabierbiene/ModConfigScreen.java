@@ -29,51 +29,52 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
-        topY = Math.max(10, (this.height - 246) / 2);
+        topY = Math.max(8, (this.height - 234) / 2);
 
-        int startY = topY + 38;
-        int cardH = 36;
-        int stepY = 42;
+        int startY = topY + 36;
+        int cardH = 34;
+        int stepY = 39;
 
-        // Full-width master card at top
-        addCard(leftX, startY, fullW, cardH,
-            "Rechtschreibhilfe im Chat", "Schaltet die ganze Buchstabierbiene im Chat ein oder aus",
+        // Balanced 2x4 grid (8 self-explanatory options, zero scrolling!)
+        // Left column: Lernen & Sprache
+        addCard(leftX, startY, colW, cardH,
+            "Rechtschreibhilfe", "Buchstabierbiene ein- oder ausschalten",
             () -> cfg.enabled, v -> cfg.enabled = v);
 
-        // Balanced 2x3 grid below
-        int gridY = startY + stepY;
+        addCard(leftX, startY + stepY, colW, cardH,
+            "Hilfe auf Schildern", "Vorschläge beim Schilder schreiben",
+            () -> cfg.enableSigns, v -> cfg.enableSigns = v);
 
-        // Left column: Lernen & Sprache
-        addCard(leftX, gridY, colW, cardH,
+        addCard(leftX, startY + stepY * 2, colW, cardH,
             "Selbst abtippen", "Wort abschreiben statt anklicken",
             () -> cfg.selfTypeMode, v -> cfg.selfTypeMode = v);
 
-        addCard(leftX, gridY + stepY, colW, cardH,
+        addCard(leftX, startY + stepY * 3, colW, cardH,
             "Englische Wörter", "Erlaubt z. B. cool, nice oder spawn",
             () -> cfg.enableEnglish, v -> {
                 cfg.enableEnglish = v;
                 BuchstabierbieneClient.engine().setEnableEnglish(v);
             });
 
-        addCard(leftX, gridY + stepY * 2, colW, cardH,
+        // Right column: Freundlichkeit & Aussehen
+        addCard(rightX, startY, colW, cardH,
             "Freundliche Sprache", "Netter Hinweis bei Schimpfwörtern",
             () -> cfg.familyFriendlyHint, v -> cfg.familyFriendlyHint = v);
 
-        // Right column: Aussehen & Ton
-        addCard(rightX, gridY, colW, cardH,
+        addCard(rightX, startY + stepY, colW, cardH,
             "Biene im Chat", "Klick öffnet dein Bienen-Heft",
             () -> cfg.showBee, v -> cfg.showBee = v);
 
-        addCard(rightX, gridY + stepY, colW, cardH,
+        addCard(rightX, startY + stepY * 2, colW, cardH,
             "Fehler unterstreichen", "Gelbe Wellenlinie unter Tippfehlern",
             () -> cfg.showUnderline, v -> cfg.showUnderline = v);
 
-        addCard(rightX, gridY + stepY * 2, colW, cardH,
+        addCard(rightX, startY + stepY * 3, colW, cardH,
             "Lob-Ton", "Leises Pling beim Verbessern",
             () -> cfg.playSounds, v -> cfg.playSounds = v);
 
         // Footer buttons
-        int footerY = Math.min(this.height - 28, gridY + stepY * 3 + 8);
+        int footerY = Math.min(this.height - 26, startY + stepY * 4 + 6);
         this.addRenderableWidget(new HoneyUi.HoneyButton(
             leftX, footerY, colW, 22,
             Component.literal("Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)"),
@@ -90,7 +91,7 @@ public final class ModConfigScreen extends Screen {
 
         this.addRenderableWidget(new HoneyUi.HoneyButton(
             rightX, footerY, colW, 22,
-            CommonComponents.GUI_DONE,
+            Component.literal("Fertig"),
             HoneyUi.ButtonStyle.PRIMARY,
             this::onClose
         ));

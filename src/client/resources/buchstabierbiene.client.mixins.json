@@ -3,6 +3,7 @@
 	"package": "de.tose.buchstabierbiene.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractSignEditScreenMixin",
 		"ChatScreenMixin",
 		"EditBoxAccessor"
 	],
