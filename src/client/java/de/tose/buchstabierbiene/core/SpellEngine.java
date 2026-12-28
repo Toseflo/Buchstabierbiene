@@ -762,7 +762,12 @@ public final class SpellEngine {
             || (lower.length() >= 3 && (enHunspell.spell(word) || enHunspell.spell(lower) || enHunspell.spell(capitalize(lower))));
         if (!isEnglishCand) return false;
         if (idx > 0 && isPurelyEnglishWord(tokens.get(idx - 1).text())) return true;
-        return idx + 1 < tokens.size() && isPurelyEnglishWord(tokens.get(idx + 1).text());
+        if (idx + 1 < tokens.size() && isPurelyEnglishWord(tokens.get(idx + 1).text())) return true;
+        // Look past a 2-letter English connector ("Sea of Thieves", "I want to dine with you")
+        if (idx > 1 && EN_SHORT_2.contains(tokens.get(idx - 1).text().toLowerCase(Locale.GERMAN))
+            && isPurelyEnglishWord(tokens.get(idx - 2).text())) return true;
+        return idx + 2 < tokens.size() && EN_SHORT_2.contains(tokens.get(idx + 1).text().toLowerCase(Locale.GERMAN))
+            && isPurelyEnglishWord(tokens.get(idx + 2).text());
     }
 
     private boolean isPurelyEnglishWord(String word) {
@@ -839,9 +844,12 @@ public final class SpellEngine {
                 }
             }
         }
-        // Allow English dictionary words >= 3 chars (plus contractions like "I'm") while keeping German 3-letter false friends caught!
+        // Allow English dictionary words >= 5 chars (plus contractions like "I'm");
+        // shorter 2-4 letter English words are allowed via allowlist/domainTerms (e.g. nice, mace, raid)
+        // or via isEnglishWordInEnglishContext() when writing an actual English phrase/sentence,
+        // preventing rare English 3-4 letter false friends (dine, bite, heir, ale, ween, jab) from masking German kid typos!
         if (enableEnglish && enHunspell != null
-                && ((lower.length() >= 3 && !isForceFlagged(lower) && phonetics.overrideSuggestions(lower).isEmpty())
+                && ((lower.length() >= 5 && !isForceFlagged(lower) && phonetics.overrideSuggestions(lower).isEmpty())
                     || lower.indexOf('\'') > 0 || lower.indexOf('’') > 0)) {
             String normEn = original.replace('’', '\'');
             String normEnLow = lower.replace('’', '\'');
