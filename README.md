@@ -79,10 +79,10 @@
 - **Kleine Biene rechts über dem Chat:**
   - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten links auch zu den Einstellungen)*
   - **Rechtsklick:** öffnet direkt die **Einstellungen**
-- **3 Strenge-Modi in den Einstellungen:**
-  - **Locker:** Entspannter Chat — erlaubt auch Umgangssprache (*is, nich, net, willste*) und meldet nur echte Tippfehler.
-  - **Normal (Standard):** Ausgewogen für Grundschulkinder — hilft freundlich bei typischen Fehlern, lässt Chat-Grüße & Minecraft-Wörter in Ruhe.
-  - **Streng:** Schul-Übungsmodus — achtet zusätzlich auf sauberes Hochdeutsch (z. B. *freu → freue*, *gibts → gibt's*).
+- **3 Strenge-Modi — welcher passt für mein Kind?**
+  - **Locker:** Für entspanntes Chatten, wenn nur echte Tippfehler auffallen sollen — Umgangssprache wie *is, nich, net, willste* bleibt einfach erlaubt.
+  - **Normal *(Empfohlen für Grundschulkinder)***: Der ausgewogene Standard — hilft freundlich bei typischen Laut- und Rechtschreibfehlern, lässt aber Chat-Grüße & Minecraft-Wörter in Ruhe.
+  - **Streng:** Für Kinder, die schon sicher schreiben und gezielt sauberes Hochdeutsch üben möchten (erinnert z. B. auch an *freu → freue* oder *gibts → gibt's*).
 - **Im Bienen-Heft:**
   - **Klick auf ein Wort / `Üben ›`:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
   - **`?` oben rechts:** öffnet die kindgerechte 3-Schritte-Kurzanleitung direkt im Heft.
