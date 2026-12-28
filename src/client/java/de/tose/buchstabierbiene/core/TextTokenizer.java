@@ -146,8 +146,8 @@ public final class TextTokenizer {
     }
 
     /**
-     * Derives natural short nicknames from online player names (e.g. "Toseflo96" -> "tose",
-     * "Chaosqueen007" -> "chaos", "DREAM565652" -> "dream", "ClementPVP" -> "clement").
+     * Derives natural short nicknames from online player names (e.g. "AlexCraft99" -> "alex",
+     * "MilaQueen07" -> "mila", "LeoPVP" -> "leo").
      */
     public static Set<String> expandPlayerNicknames(Collection<String> playerNames) {
         Set<String> allowed = new HashSet<>();

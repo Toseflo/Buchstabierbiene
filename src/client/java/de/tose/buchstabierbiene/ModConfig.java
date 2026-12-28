@@ -26,7 +26,7 @@ public final class ModConfig {
     public boolean enableEnglish = true;
     /** Accept Swiss German spelling ("ss" instead of "ß", e.g. weiss, gross, Strasse). */
     public boolean swissGerman = false;
-    /** Automatically learn server-specific terms (world names like Phantasia, events, currencies) from scoreboard/chat. */
+    /** Automatically learn server-specific terms (world names, events, currencies) from scoreboard/chat. */
     public boolean learnServerWords = true;
     /** Self-type mode: show suggestions, but let the child type the correction themselves instead of 1-click replacing. */
     public boolean selfTypeMode = false;

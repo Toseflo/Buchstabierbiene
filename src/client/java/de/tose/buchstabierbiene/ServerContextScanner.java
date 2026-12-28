@@ -25,7 +25,7 @@ import java.util.*;
  * Lightweight, throttled scanner that reads trusted Tier-1 server vocabulary directly from
  * Minecraft client state:
  * 1) Custom dimensions (levels)
- * 2) Scoreboard sidebar title & entries (e.g. "Welt: Phantasia")
+ * 2) Scoreboard sidebar title & entries (e.g. "Welt: Bauwelt")
  * 3) Server command tree literals under /warp, /server, /welt, /world, /mv, /event
  * 4) Optional server resource-pack word list: assets/buchstabierbiene/server_words.txt
  */
@@ -107,7 +107,7 @@ public final class ServerContextScanner {
             }
         } catch (Exception ignored) {}
 
-        // 2. Scoreboard sidebar (often shows "Welt: Phantasia", server name, currency, etc.)
+        // 2. Scoreboard sidebar (often shows world name, server name, currency, etc.)
         try {
             if (mc.level != null) {
                 Scoreboard sb = mc.level.getScoreboard();

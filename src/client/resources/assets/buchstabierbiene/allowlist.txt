@@ -317,8 +317,6 @@ farmwelt
 plotwelt
 citybuild
 cb
-schokotaler
-klickbude
 invi
 smaras
 froschlichter
@@ -490,8 +488,6 @@ crea
 survival
 skyblock
 island
-pandora
-minera
 plot
 plots
 chunk

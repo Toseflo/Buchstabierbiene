@@ -17,7 +17,7 @@ public final class CustomWordsStore {
     private static final Path FILE_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene_woerter.txt");
     private static final String DEFAULT_HEADER =
         "# Eigene Wörter für die Buchstabierbiene (ein Wort pro Zeile)\n" +
-        "# Beispiel: Weltennamen, Event-Namen oder Spitznamen (z. B. Phantasia)\n";
+        "# Beispiel: Weltennamen, Event-Namen oder Spitznamen (z. B. Plotwelt)\n";
 
     private CustomWordsStore() {}
 

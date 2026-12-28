@@ -81,7 +81,7 @@ public final class ModConfigScreen extends Screen {
             () -> cfg.familyFriendlyHint, v -> cfg.familyFriendlyHint = v);
 
         addCard(rightX, startY + stepY, colW, cardH,
-            "Server-Begriffe lernen", "Erkennt Weltennamen wie Phantasia",
+            "Server-Begriffe lernen", "Erkennt Welten- & Servernamen selbst",
             () -> cfg.learnServerWords, v -> {
                 cfg.learnServerWords = v;
                 BuchstabierbieneClient.engine().setLearnServerWords(v);

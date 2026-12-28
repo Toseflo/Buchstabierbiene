@@ -289,7 +289,7 @@ public final class SpellEngine {
                     i++;
                     continue;
                 }
-                // Avoid flagging likely player nicknames right after a greeting or "du" (e.g. "Hi Archy", "Wo bist du Poli")
+                // Avoid flagging likely player nicknames right after a greeting or "du" (e.g. "Hi Alex", "Wo bist du Mila")
                 if (nicknameMemory.isLikelyAddressedNickname(tokens, i, phonetics, this::isForceFlagged, this::suggest)) {
                     i++;
                     continue;
@@ -336,7 +336,7 @@ public final class SpellEngine {
         String lower = word.toLowerCase(Locale.GERMAN);
 
         if (playerNames.contains(lower) || nicknameMemory.contains(lower)) return true;
-        // Genitive -s on player names & nicknames ("Toses" -> Tose, "Rockys" -> Rocky, "Lollis" -> Lolli)
+        // Genitive -s on player names & nicknames ("Alexs" -> Alex, "Milas" -> Mila, "Leos" -> Leo)
         if (lower.length() >= 4 && lower.endsWith("s")) {
             String base = lower.substring(0, lower.length() - 1);
             if (playerNames.contains(base) || nicknameMemory.contains(base)) return true;
@@ -683,7 +683,7 @@ public final class SpellEngine {
                 observeServerUiText(rawLine);
             }
         } else if (learnServerWords) {
-            // System / plugin broadcast message without player prefix (e.g. "Willkommen in Phantasia!")
+            // System / plugin broadcast message without player prefix (e.g. "Willkommen in der Bauwelt!")
             observeServerUiText(rawLine);
         }
         return toPersist;

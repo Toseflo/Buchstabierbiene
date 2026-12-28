@@ -110,7 +110,7 @@ public final class NicknameMemory {
                     } else if (rank < 3_000) {
                         safeNickname = dist > 1.05; // Blocks 1-char typos of common words ("frund", "leut", "shön")
                     } else {
-                        safeNickname = dist >= 0.95; // Allows real nicknames near rare words ("Archy"->"Arche", "Poli"->"Pole")
+                        safeNickname = dist >= 0.95; // Allows real nicknames near rare words ("Milo"->"Mile", "Leni"->"Lene")
                     }
                 }
             }

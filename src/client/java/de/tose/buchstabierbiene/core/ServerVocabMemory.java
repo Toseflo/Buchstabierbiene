@@ -7,7 +7,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * RAM-only server vocabulary memory that learns server-specific terms (e.g. world names like "Phantasia",
+ * RAM-only server vocabulary memory that learns server-specific terms (e.g. custom world names,
  * currencies, events) through two strictly guarded tiers:
  * - Tier 1: Trusted server UI sources (scoreboard sidebar, dimensions, warp/server commands, system broadcasts)
  * - Tier 2: Trusted-player chat consensus (>= 15 words, >= 92% accuracy, >= 2 distinct trusted senders,
