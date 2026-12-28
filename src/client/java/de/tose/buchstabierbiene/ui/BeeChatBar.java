@@ -1,0 +1,589 @@
+package de.tose.buchstabierbiene.ui;
+
+import de.tose.buchstabierbiene.BienenHeft;
+import de.tose.buchstabierbiene.BuchstabierbieneClient;
+import de.tose.buchstabierbiene.ModConfig;
+import de.tose.buchstabierbiene.ModConfigScreen;
+import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
+import de.tose.buchstabierbiene.core.SpellEngine;
+import de.tose.buchstabierbiene.core.TextTokenizer;
+import de.tose.buchstabierbiene.core.WordDiff;
+import de.tose.buchstabierbiene.mixin.EditBoxAccessor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+
+import java.util.*;
+
+/**
+ * Kid-friendly dynamic suggestion overlay above the Minecraft chat input box:
+ * Each misspelled word gets its own compact vertical suggestion column directly above
+ * the word, with automatic overlap avoidance and a little golden pointer arrow down to the word!
+ */
+public final class BeeChatBar {
+    private static final int BAR_BG = 0xE61F1B14;
+    private static final int BAR_BORDER = 0xFFF59E0B;
+    private static final int CHIP_BG = 0xEE2E271C;
+    private static final int CHIP_TOP_BG = 0xF2382D1E;
+    private static final int CHIP_HOVER = 0xFF4A3A22;
+    private static final int CHIP_BORDER = 0xFFD97706;
+    private static final int CHIP_SUB_BORDER = 0x889A7228;
+    private static final int COPY_CARD_BORDER = 0xAA94A3B8;
+    private static final int TEXT_NORMAL = 0xFFF8FAFC;
+    private static final int TEXT_CHANGED = 0xFFFDE047;
+    private static final int TIP_COLOR = 0xFF86EFAC;
+    private static final int PRAISE_BG = 0xEE143321;
+    private static final int PRAISE_BORDER = 0xFF4ADE80;
+    private static final int WARN_BG = 0xEE2B2118;
+    private static final int WARN_BORDER = 0xFFFDBA74;
+    private static final int WARN_TEXT = 0xFFFED7AA;
+    private static final int UNDERLINE_ACTIVE = 0xFFFDE047;
+    private static final int UNDERLINE_OTHER = 0xBBF59E0B;
+
+    private record ChipRect(int x, int y, int w, int h, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
+    private static final class WordColumn {
+        final SpellEngine.Issue issue;
+        final int anchorX; // exact center X of the misspelled word in EditBox
+        int x;
+        final int w;
+        final int h;
+        final List<SpellEngine.Suggestion> suggestions;
+        final String joinTag; // "Zusammen!" or "Getrennt!" if applicable
+
+        WordColumn(SpellEngine.Issue issue, int anchorX, int w, int h, List<SpellEngine.Suggestion> suggestions, String joinTag) {
+            this.issue = issue;
+            this.anchorX = anchorX;
+            this.x = anchorX - w / 2;
+            this.w = w;
+            this.h = h;
+            this.suggestions = suggestions;
+            this.joinTag = joinTag;
+        }
+    }
+
+    private final Screen parentScreen;
+    private final EditBox input;
+
+    private String lastText = "";
+    private List<SpellEngine.Issue> currentIssues = List.of();
+    private Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private SpellEngine.Issue lastActiveIssue = null;
+
+    private String praiseText = null;
+    private long praiseUntilMs = 0L;
+
+    private String selfTypeNudge = null;
+    private long selfTypeNudgeUntilMs = 0L;
+
+    private int beeX, beeY, beeW, beeH;
+    private final List<ChipRect> chips = new ArrayList<>();
+
+    public BeeChatBar(Screen parentScreen, EditBox input) {
+        this.parentScreen = parentScreen;
+        this.input = input;
+    }
+
+    public void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled) return;
+
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return;
+
+        String text = input.getValue();
+        if (!text.equals(lastText)) {
+            onTextChanged(text, engine);
+        }
+
+        SpellEngine.Issue active = pickActiveIssue();
+        if (active != null && !active.suggestions().isEmpty()) {
+            lastActiveIssue = active;
+        }
+
+        // 1. Draw friendly wavy underlines beneath misspelled words
+        if (cfg.showUnderline && (!currentIssues.isEmpty() || (cfg.familyFriendlyHint && currentWarning.isPresent()))) {
+            drawUnderlines(graphics, text, active);
+        }
+
+        int barH = 22;
+        int barY = input.getY() - barH - 4;
+        int screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int[] bounds = computeAvailableBounds(input.getX(), barY, barH, screenWidth);
+        int barX = bounds[0];
+        int maxBarRight = bounds[1];
+
+        long now = System.currentTimeMillis();
+        boolean celebrating = praiseText != null && now < praiseUntilMs;
+
+        chips.clear();
+        Font font = Minecraft.getInstance().font;
+        int cursorX = barX;
+
+        // 2. Animated bee button inside a crisp 22x22 rounded honey tile on the left
+        boolean beeHovered = false;
+        if (cfg.showBee) {
+            beeW = 22;
+            beeH = 22;
+            beeX = cursorX;
+            beeY = barY;
+            beeHovered = mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH;
+            int tileBg = celebrating ? 0xEE1E3324 : (beeHovered ? 0xF545351A : 0xE6262017);
+            int tileBorder = celebrating ? 0xFF4ADE80 : (beeHovered ? TEXT_CHANGED : 0xCCCA8A04);
+            HoneyUi.drawRoundedBox(graphics, beeX, beeY, beeW, beeH, tileBg, tileBorder);
+            BeeSprite.drawBee(graphics, beeX + 4, beeY + 6, 1, celebrating);
+            cursorX += beeW + 6;
+        } else {
+            beeW = 0;
+        }
+
+        int availableW = Math.max(40, maxBarRight - cursorX);
+
+        // 3. Gentle family-friendly reminder (calm peach, never blocks sending)
+        if (cfg.familyFriendlyHint && currentWarning.isPresent()) {
+            String msg = currentWarning.get().message();
+            int ww = Math.min(availableW, font.width(msg) + 14);
+            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, ww, 20, WARN_BG, WARN_BORDER);
+            graphics.text(font, font.plainSubstrByWidth(msg, Math.max(10, ww - 14)), cursorX + 7, barY + 7, WARN_TEXT, false);
+            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+            return;
+        }
+
+        // 4. Praise banner when no misspelled words remain
+        if (celebrating && currentIssues.stream().noneMatch(i -> !i.suggestions().isEmpty())) {
+            int pw = Math.min(availableW, font.width(praiseText) + 14);
+            HoneyUi.drawRoundedBox(graphics, cursorX, barY + 1, pw, 20, PRAISE_BG, PRAISE_BORDER);
+            graphics.text(font, font.plainSubstrByWidth(praiseText, Math.max(10, pw - 14)), cursorX + 7, barY + 7, 0xFFBBF7D0, false);
+            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+            return;
+        }
+
+        // 5. Dynamic per-word vertical suggestion columns directly above each misspelled word!
+        List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
+        if (columns.isEmpty()) {
+            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+            return;
+        }
+
+        int bottomAnchorY = input.getY() - 5; // 5px above EditBox leaves room for the golden pointer triangle!
+        int minColTopY = barY;
+
+        for (WordColumn col : columns) {
+            int colTopY = Math.max(4, bottomAnchorY - col.h);
+            minColTopY = Math.min(minColTopY, colTopY);
+            int colBottomY = colTopY + col.h;
+
+            // Column container box
+            int boxBorder = cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER;
+            HoneyUi.drawRoundedBox(graphics, col.x, colTopY, col.w, col.h, BAR_BG, boxBorder);
+
+            // Little golden pointer down to the exact word center (vertical triangle if aligned, crisp diagonal stem if shifted!)
+            int ptrX = Math.max(col.x + 5, Math.min(col.x + col.w - 6, col.anchorX));
+            int ptrColor = cfg.selfTypeMode ? COPY_CARD_BORDER : TEXT_CHANGED;
+            if (Math.abs(col.anchorX - ptrX) <= 3) {
+                graphics.fill(ptrX - 2, colBottomY, ptrX + 3, colBottomY + 1, ptrColor);
+                graphics.fill(ptrX - 1, colBottomY + 1, ptrX + 2, colBottomY + 2, ptrColor);
+                graphics.fill(ptrX, colBottomY + 2, ptrX + 1, colBottomY + 3, ptrColor);
+            } else {
+                // Crisp diagonal golden connector from box bottom directly onto the shifted word
+                int steps = 4;
+                for (int s = 0; s <= steps; s++) {
+                    int x0 = ptrX + (col.anchorX - ptrX) * s / steps;
+                    int x1 = ptrX + (col.anchorX - ptrX) * Math.min(steps, s + 1) / steps;
+                    int lx = Math.min(x0, x1);
+                    int rx = Math.max(x0, x1) + 1;
+                    graphics.fill(lx, colBottomY + s, rx, colBottomY + s + 1, ptrColor);
+                }
+            }
+
+            int rowY = colBottomY - 3; // Draw bottom-up so #1 best suggestion sits closest to the misspelled word!
+            int rowH = 15;
+
+            for (int i = 0; i < col.suggestions.size(); i++) {
+                SpellEngine.Suggestion sug = col.suggestions.get(i);
+                int cy = rowY - rowH;
+                int cx = col.x + 3;
+                int cw = col.w - 6;
+
+                boolean isPrimary = (i == 0);
+                boolean hovered = !cfg.selfTypeMode && mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + rowH;
+                int bg = hovered ? CHIP_HOVER : (isPrimary ? CHIP_TOP_BG : CHIP_BG);
+                int border = cfg.selfTypeMode ? COPY_CARD_BORDER
+                    : (hovered ? TEXT_CHANGED : (isPrimary ? CHIP_BORDER : CHIP_SUB_BORDER));
+                HoneyUi.drawRoundedBox(graphics, cx, cy, cw, rowH, bg, border);
+
+                // Center diff-highlighted word inside the chip
+                int wordW = font.width(sug.word());
+                int tx = cx + (cw - wordW) / 2;
+                int ty = cy + 4;
+                for (WordDiff.Segment seg : sug.diff()) {
+                    int color = seg.changed() ? TEXT_CHANGED : TEXT_NORMAL;
+                    graphics.text(font, seg.text(), tx, ty, color, false);
+                    tx += font.width(seg.text());
+                }
+
+                chips.add(new ChipRect(cx, cy, cw, rowH, col.issue, sug));
+                rowY = cy - 2;
+            }
+
+            // Optional tiny top header inside the column ("Zusammen!" / "Getrennt!" / "Abschreiben")
+            if (col.joinTag != null && !col.joinTag.isEmpty()) {
+                int lw = font.width(col.joinTag);
+                graphics.text(font, col.joinTag, col.x + (col.w - lw) / 2, colTopY + 3, TIP_COLOR, false);
+            }
+        }
+
+        // Calm inline self-type nudge placed cleanly ABOVE the tallest suggestion column (never covers the word!)
+        if (cfg.selfTypeMode && selfTypeNudge != null && now < selfTypeNudgeUntilMs) {
+            int nw = font.width(selfTypeNudge) + 12;
+            int nx = Math.min(cursorX, screenWidth - nw - 6);
+            int ny = Math.max(4, minColTopY - 21);
+            HoneyUi.drawRoundedBox(graphics, nx, ny, nw, 17, BAR_BG, TIP_COLOR);
+            graphics.text(font, selfTypeNudge, nx + 6, ny + 5, TIP_COLOR, false);
+        }
+
+        // Draw bee tooltip LAST so it always renders cleanly above any suggestion columns!
+        if (beeHovered) {
+            drawBeeTooltip(graphics, font, screenWidth, barY);
+        }
+    }
+
+    private void drawBeeTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int barY) {
+        String label = "Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)";
+        int tw = font.width(label) + 10;
+        int tipX = Math.min(beeX, screenWidth - tw - 4);
+        int tipY = Math.max(2, barY - 21);
+        HoneyUi.drawRoundedBox(graphics, tipX, tipY, tw, 17, BAR_BG, BAR_BORDER);
+        graphics.text(font, label, tipX + 5, tipY + 5, TEXT_CHANGED, false);
+    }
+
+    /**
+     * Builds up to 4 per-word vertical columns anchored directly above their misspelled words,
+     * then dynamically resolves horizontal overlaps while keeping columns within [minX, maxRight].
+     */
+    private List<WordColumn> buildWordColumns(String text, Font font, boolean selfTypeMode, int minX, int maxRight) {
+        EditBoxAccessor acc = (EditBoxAccessor) input;
+        int displayPos = acc.buchstabierbiene$displayPos();
+        int textX = acc.buchstabierbiene$textX();
+        if (displayPos < 0 || displayPos > text.length()) return List.of();
+        String visible = text.substring(displayPos);
+
+        List<WordColumn> cols = new ArrayList<>();
+        for (SpellEngine.Issue issue : currentIssues) {
+            if (issue.suggestions().isEmpty()) continue;
+            if (issue.end() <= displayPos) continue;
+
+            int visStart = Math.max(0, issue.start() - displayPos);
+            int visEnd = Math.min(visible.length(), issue.end() - displayPos);
+            if (visEnd <= visStart) continue;
+
+            int x1 = textX + font.width(visible.substring(0, visStart));
+            int x2 = textX + font.width(visible.substring(0, visEnd));
+            int anchorX = (x1 + x2) / 2;
+
+            List<SpellEngine.Suggestion> sugs = issue.suggestions();
+            String rawTip = sugs.get(0).tip();
+            String tag = null;
+            if (issue.joinedCompound()) tag = "Zusammen!";
+            else if ("Getrennt schreiben!".equals(rawTip)) tag = "Getrennt!";
+            else if (selfTypeMode) tag = "Abschreiben";
+
+            int maxTextW = tag != null ? font.width(tag) : 0;
+            for (SpellEngine.Suggestion s : sugs) {
+                maxTextW = Math.max(maxTextW, font.width(s.word()));
+            }
+            int colW = Math.max(38, maxTextW + 16);
+            int headerH = (tag != null) ? 11 : 0;
+            int colH = 6 + headerH + sugs.size() * 15 + Math.max(0, sugs.size() - 1) * 2;
+
+            cols.add(new WordColumn(issue, anchorX, colW, colH, sugs, tag));
+        }
+
+        if (cols.isEmpty()) return cols;
+
+        // Keep at most 3 columns closest to the cursor so the chat stays calm and readable for kids
+        if (cols.size() > 3) {
+            int cursor = input.getCursorPosition();
+            cols.sort(Comparator.comparingInt(c -> Math.min(Math.abs(cursor - c.issue.start()), Math.abs(cursor - c.issue.end()))));
+            cols = new ArrayList<>(cols.subList(0, 3));
+        }
+
+        // Sort left-to-right by word anchor and dynamically push overlapping columns apart!
+        cols.sort(Comparator.comparingInt(c -> c.anchorX));
+        int gap = 5;
+
+        // Pass 1: Clamp left edge & push right when overlapping
+        for (int i = 0; i < cols.size(); i++) {
+            WordColumn c = cols.get(i);
+            if (i == 0) {
+                c.x = Math.max(minX, c.x);
+            } else {
+                WordColumn prev = cols.get(i - 1);
+                c.x = Math.max(c.x, prev.x + prev.w + gap);
+            }
+        }
+
+        // Pass 2: If rightmost column overflows maxRight, push back left cleanly
+        WordColumn last = cols.get(cols.size() - 1);
+        if (last.x + last.w > maxRight) {
+            last.x = maxRight - last.w;
+            for (int i = cols.size() - 2; i >= 0; i--) {
+                WordColumn c = cols.get(i);
+                WordColumn next = cols.get(i + 1);
+                if (c.x + c.w + gap > next.x) {
+                    c.x = next.x - c.w - gap;
+                }
+            }
+            // Drop leftmost columns only if the entire screen is too narrow to fit them all
+            while (cols.size() > 1 && cols.get(0).x < minX) {
+                cols.remove(0);
+            }
+            if (!cols.isEmpty() && cols.get(0).x < minX) {
+                cols.get(0).x = minX;
+            }
+        }
+
+        return cols;
+    }
+
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!ModConfig.get().enabled) return false;
+
+        if (beeW > 0 && mouseX >= beeX && mouseX <= beeX + beeW && mouseY >= beeY && mouseY <= beeY + beeH) {
+            if (button == 0) {
+                Minecraft.getInstance().gui.setScreen(new BienenHeftScreen(parentScreen));
+                return true;
+            } else if (button == 1) {
+                Minecraft.getInstance().gui.setScreen(new ModConfigScreen(parentScreen));
+                return true;
+            }
+        }
+        if (button != 0) return false;
+
+        for (ChipRect chip : chips) {
+            if (chip.contains(mouseX, mouseY)) {
+                if (ModConfig.get().selfTypeMode) {
+                    this.selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+                    this.selfTypeNudgeUntilMs = System.currentTimeMillis() + 2400L;
+                    return true;
+                }
+                applySuggestion(chip.issue, chip.suggestion);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean keyPressed(int keyCode, int modifiers) {
+        if (!ModConfig.get().enabled || ModConfig.get().selfTypeMode) return false;
+        boolean ctrl = (modifiers & 2) != 0;
+        if (ctrl && keyCode == 46) {
+            SpellEngine.Issue active = pickActiveIssue();
+            if (active != null && !active.suggestions().isEmpty()) {
+                applySuggestion(active, active.suggestions().get(0));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void onMessageSent(String message) {
+        if (!ModConfig.get().enabled || message == null || message.startsWith("/")) return;
+        List<String> mastered = BienenHeft.checkMasteredInSentMessage(message);
+        if (!mastered.isEmpty()) {
+            playGentleChime(1.35f);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                mc.player.sendOverlayMessage(
+                    Component.literal("★ Prima! \"" + mastered.get(0) + "\" selbst richtig geschrieben! (+2 Bienchen)")
+                        .withColor(0xFF86EFAC)
+                );
+            }
+        }
+    }
+
+    private void onTextChanged(String newText, SpellEngine engine) {
+        if (lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
+            Set<String> newTokens = extractLowerTokens(newText);
+            Set<String> oldTokens = extractLowerTokens(lastText);
+            String typedLow = lastActiveIssue.typed().toLowerCase(Locale.GERMAN);
+
+            if (!newTokens.contains(typedLow)) {
+                for (SpellEngine.Suggestion sug : lastActiveIssue.suggestions()) {
+                    String sugLow = sug.word().toLowerCase(Locale.GERMAN);
+                    boolean matched = sugLow.contains(" ")
+                        ? newText.toLowerCase(Locale.GERMAN).contains(sugLow) && !lastText.toLowerCase(Locale.GERMAN).contains(sugLow)
+                        : newTokens.contains(sugLow) && !oldTokens.contains(sugLow);
+                    if (matched) {
+                        boolean earnedBee = BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), sug.tip(), true);
+                        showPraise(earnedBee
+                            ? "Stark selbst getippt! +1 Bienchen ★"
+                            : "Super selbst verbessert!");
+                        playGentleChime(1.22f);
+                        lastActiveIssue = null;
+                        selfTypeNudge = null;
+                        break;
+                    }
+                }
+            }
+        }
+
+        this.lastText = newText;
+        this.currentWarning = ModConfig.get().familyFriendlyHint
+            ? FamilyFriendlyFilter.check(newText)
+            : Optional.empty();
+        this.currentIssues = engine.checkMessage(newText, getOnlinePlayerNames());
+    }
+
+    private void applySuggestion(SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
+        String text = input.getValue();
+        if (issue.start() < 0 || issue.end() > text.length()) return;
+
+        String replacement = suggestion.word();
+        String updated = text.substring(0, issue.start()) + replacement + text.substring(issue.end());
+        input.setValue(updated);
+        int newCursor = Math.min(updated.length(), issue.start() + replacement.length());
+        input.setCursorPosition(newCursor);
+        input.setHighlightPos(newCursor);
+
+        lastActiveIssue = null;
+        BienenHeft.recordImproved(issue.typed(), replacement, suggestion.tip(), false);
+        showPraise("Gemerkt: \"" + replacement + "\"");
+        playGentleChime(1.1f);
+
+        this.lastText = updated;
+        this.currentIssues = BuchstabierbieneClient.engine().checkMessage(updated, getOnlinePlayerNames());
+    }
+
+    private SpellEngine.Issue pickActiveIssue() {
+        if (currentIssues.isEmpty()) return null;
+        int cursor = input.getCursorPosition();
+        SpellEngine.Issue best = null;
+        int bestDist = Integer.MAX_VALUE;
+        for (SpellEngine.Issue issue : currentIssues) {
+            if (issue.suggestions().isEmpty()) continue;
+            if (cursor >= issue.start() && cursor <= issue.end() + 1) {
+                return issue;
+            }
+            int dist = Math.min(Math.abs(cursor - issue.start()), Math.abs(cursor - issue.end()));
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = issue;
+            }
+        }
+        return best;
+    }
+
+    private void drawUnderlines(GuiGraphicsExtractor graphics, String text, SpellEngine.Issue active) {
+        EditBoxAccessor acc = (EditBoxAccessor) input;
+        Font font = acc.buchstabierbiene$font();
+        int displayPos = acc.buchstabierbiene$displayPos();
+        int textX = acc.buchstabierbiene$textX();
+        int textY = acc.buchstabierbiene$textY();
+        int maxRight = input.getX() + input.getWidth() - 4;
+
+        if (displayPos < 0 || displayPos > text.length()) return;
+        String visiblePrefixBase = text.substring(displayPos);
+
+        for (SpellEngine.Issue issue : currentIssues) {
+            if (issue.end() <= displayPos) continue;
+            int visStart = Math.max(0, issue.start() - displayPos);
+            int visEnd = Math.min(visiblePrefixBase.length(), issue.end() - displayPos);
+            if (visEnd <= visStart) continue;
+
+            int x1 = textX + font.width(visiblePrefixBase.substring(0, visStart));
+            int x2 = Math.min(maxRight, textX + font.width(visiblePrefixBase.substring(0, visEnd)));
+            if (x2 <= x1) continue;
+
+            boolean isWarnWord = ModConfig.get().familyFriendlyHint && currentWarning.isPresent()
+                && issue.start() >= currentWarning.get().start() && issue.end() <= currentWarning.get().end();
+            boolean isActive = (issue == active);
+            int color = isWarnWord ? WARN_BORDER : (isActive ? UNDERLINE_ACTIVE : UNDERLINE_OTHER);
+            int thickness = (isActive || isWarnWord) ? 2 : 1;
+            int uy = textY + 9;
+            for (int x = x1; x < x2; x++) {
+                int dy = ((x / 2) % 2 == 0) ? 0 : 1;
+                graphics.fill(x, uy + dy, x + 1, uy + dy + thickness, color);
+            }
+        }
+    }
+
+    private static Set<String> extractLowerTokens(String text) {
+        Set<String> out = new HashSet<>();
+        for (TextTokenizer.Token tok : TextTokenizer.tokenize(text)) {
+            out.add(tok.text().toLowerCase(Locale.GERMAN));
+        }
+        return out;
+    }
+
+    private void showPraise(String text) {
+        this.praiseText = text;
+        this.praiseUntilMs = System.currentTimeMillis() + 1800L;
+    }
+
+    private void playGentleChime(float pitch) {
+        if (!ModConfig.get().playSounds) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getSoundManager() != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch, 0.15f));
+        }
+    }
+
+    private static Collection<String> getOnlinePlayerNames() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) return List.of();
+        List<String> names = new ArrayList<>();
+        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+            if (info.getProfile() != null && info.getProfile().name() != null) {
+                names.add(info.getProfile().name());
+            }
+        }
+        return names;
+    }
+
+    private int[] computeAvailableBounds(int startX, int barY, int barH, int screenWidth) {
+        int left = startX;
+        int right = screenWidth - 8;
+        int mid = screenWidth / 2;
+
+        for (boolean moved = true; moved; ) {
+            moved = false;
+            for (GuiEventListener child : parentScreen.children()) {
+                if (!(child instanceof AbstractWidget w)) continue;
+                if (!w.visible || w instanceof EditBox || w.getWidth() > mid) continue;
+                if (w.getY() >= barY + barH || w.getY() + w.getHeight() <= barY) continue;
+                if (w.getX() < mid && w.getX() + w.getWidth() + 4 > left && w.getX() <= left + 24) {
+                    left = w.getX() + w.getWidth() + 4;
+                    moved = true;
+                }
+            }
+        }
+
+        for (GuiEventListener child : parentScreen.children()) {
+            if (!(child instanceof AbstractWidget w)) continue;
+            if (!w.visible || w instanceof EditBox || w.getWidth() > mid) continue;
+            if (w.getY() >= barY + barH || w.getY() + w.getHeight() <= barY) continue;
+            if (w.getX() >= mid && w.getX() - 4 < right) {
+                right = w.getX() - 4;
+            }
+        }
+
+        if (right - left < 80) {
+            left = startX;
+            right = screenWidth - 8;
+        }
+        return new int[]{left, right};
+    }
+}

@@ -1,0 +1,62 @@
+package de.tose.buchstabierbiene;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Persistent client configuration for Buchstabierbiene.
+ */
+public final class ModConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene.json");
+    private static ModConfig instance = new ModConfig();
+
+    /** Master switch for Buchstabierbiene. */
+    public boolean enabled = true;
+    /** Allow English words alongside German (helpful for Minecraft/Denglisch). */
+    public boolean enableEnglish = true;
+    /** Self-type mode: show suggestions, but let the child type the correction themselves instead of 1-click replacing. */
+    public boolean selfTypeMode = false;
+    /** Play a soft cheerful chime when a word is improved or mastered. */
+    public boolean playSounds = true;
+    /** Show the animated bee mascot next to the suggestion bar. */
+    public boolean showBee = true;
+    /** Show soft wavy underlines beneath misspelled words in the chat box. */
+    public boolean showUnderline = true;
+    /** Gently remind the child when a non-family-friendly word or insult is typed. */
+    public boolean familyFriendlyHint = true;
+
+    public static ModConfig get() {
+        return instance;
+    }
+
+    public static void load() {
+        if (Files.exists(CONFIG_PATH)) {
+            try {
+                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
+                ModConfig loaded = GSON.fromJson(json, ModConfig.class);
+                if (loaded != null) {
+                    instance = loaded;
+                }
+            } catch (Exception e) {
+                BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene.json nicht laden, nutze Standardwerte.", e);
+            }
+        }
+        save();
+    }
+
+    public static void save() {
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            Files.writeString(CONFIG_PATH, GSON.toJson(instance), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene.json nicht speichern.", e);
+        }
+    }
+}

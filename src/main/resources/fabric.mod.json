@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${version}",
+	"name": "Buchstabierbiene",
+	"description": "Kinderfreundliche Schreib- und Lernhilfe für den Minecraft-Chat mit Grundschul-Phonetik, Merk-Tipps und Bienen-Heft.",
+	"authors": [
+		"Tose"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"de.tose.buchstabierbiene.BuchstabierbieneClient"
+		],
+		"modmenu": [
+			"de.tose.buchstabierbiene.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		{
+			"config": "${mod_id}.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": ">=26.3 <27.0",
+		"java": ">=25"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

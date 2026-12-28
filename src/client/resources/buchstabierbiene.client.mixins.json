@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "de.tose.buchstabierbiene.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatScreenMixin",
+		"EditBoxAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

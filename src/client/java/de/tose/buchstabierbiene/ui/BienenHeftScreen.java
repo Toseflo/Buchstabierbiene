@@ -1,0 +1,669 @@
+package de.tose.buchstabierbiene.ui;
+
+import de.tose.buchstabierbiene.BienenHeft;
+import de.tose.buchstabierbiene.ModConfig;
+import de.tose.buchstabierbiene.ModConfigScreen;
+import de.tose.buchstabierbiene.core.WordDiff;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+
+import java.util.*;
+
+/**
+ * Full custom illustrated "Mein Bienen-Heft" screen:
+ * Warm lined elementary-school notebook with spiral rings, honey-drip header,
+ * bookmark tabs, yellow highlighter for tricky letters, 3 pixel honeycomb cells,
+ * beehive rank, AND voluntary "Schau - Merk - Tipp!" practice mode to level rare words!
+ */
+public final class BienenHeftScreen extends Screen {
+    private static final int DIM_BG = 0xAA1A140C;
+    private static final int COVER_FILL = 0xFFD97706;
+    private static final int COVER_BORDER = 0xFF78350F;
+    private static final int COVER_LIGHT = 0xFFF59E0B;
+    private static final int COVER_SHADOW = 0xFFB45309;
+    private static final int PAPER_BG = 0xFFFAF3E0;
+    private static final int ROW_HOVER_BG = 0xFFF4E8C8;
+    private static final int PAGE_STACK = 0xFFE5D5B5;
+    private static final int RULE_LINE = 0xFFBFD7EA;
+    private static final int ROW_SEP = 0xFFEBD9B8;
+    private static final int MARGIN_LINE = 0xFFE8A09A;
+    private static final int INK = 0xFF2C2218;
+    private static final int MARKER_BG = 0xFFFEF08A;
+    private static final int MARKER_INK = 0xFF9A3412;
+    private static final int TIP_GREEN = 0xFF166534;
+    private static final int MUTED_INK = 0xFF6B5B4B;
+
+    private record HitRect(int x, int y, int w, int h, BienenHeft.WordEntry entry) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
+    private final Screen parent;
+    private boolean showMastered = false;
+    private int scrollOffset = 0;
+
+    // Optional "Schau - Merk - Tipp!" practice state
+    private BienenHeft.WordEntry practicing = null;
+    private EditBox practiceInput = null;
+    private long peekUntilMs = 0L;
+    private String practiceFeedback = null;
+    private boolean practiceSuccess = false;
+    private long celebrateUntilMs = 0L;
+
+    private int bookX, bookY, bookW, bookH;
+    private int pageX, pageY, pageW, pageH, marginX;
+
+    private BookmarkTabButton practiceTab;
+    private BookmarkTabButton masteredTab;
+    private final List<HitRect> dismissRects = new ArrayList<>();
+    private final List<HitRect> rowRects = new ArrayList<>();
+
+    public BienenHeftScreen(Screen parent) {
+        super(Component.literal("Mein Bienen-Heft"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        this.clearWidgets();
+        bookW = Math.min(376, this.width - 28);
+        bookH = Math.min(236, this.height - 34);
+        bookX = (this.width - bookW) / 2;
+        bookY = Math.max(26, (this.height - bookH) / 2 + 8);
+
+        pageX = bookX + 12;
+        pageY = bookY + 3;
+        pageW = bookW - 18;
+        pageH = bookH - 9;
+        marginX = pageX + 14;
+
+        // Top bookmark tabs
+        int tab1W = Math.min(152, (pageW - 28) / 2);
+        int tab2W = Math.min(160, (pageW - 28) / 2);
+        practiceTab = this.addRenderableWidget(new BookmarkTabButton(
+            pageX + 12, pageY, tab1W, 0xFFF59E0B,
+            Component.empty(),
+            () -> {
+                showMastered = false;
+                practicing = null;
+                scrollOffset = 0;
+                this.init();
+            }
+        ));
+        masteredTab = this.addRenderableWidget(new BookmarkTabButton(
+            pageX + 12 + tab1W + 6, pageY, tab2W, 0xFF22C55E,
+            Component.empty(),
+            () -> {
+                showMastered = true;
+                practicing = null;
+                scrollOffset = 0;
+                this.init();
+            }
+        ));
+        updateTabStates();
+
+        int footerY = pageY + pageH - 24;
+
+        if (practicing != null) {
+            // Practice mode widgets inside the notebook page
+            int fieldX = marginX + 14;
+            int fieldY = pageY + 114;
+            int fieldW = pageW - 170;
+            practiceInput = new EditBox(this.font, fieldX, fieldY, Math.max(110, fieldW), 20, Component.literal("Wort eintippen"));
+            practiceInput.setMaxLength(40);
+            practiceInput.setEditable(!practicing.isMastered());
+            practiceInput.setResponder(s -> {
+                if (!s.isEmpty()) {
+                    practiceSuccess = false;
+                }
+            });
+            this.addRenderableWidget(practiceInput);
+            this.setInitialFocus(practiceInput);
+
+            int btnX = fieldX + Math.max(110, fieldW) + 6;
+            this.addRenderableWidget(new PaperButton(
+                btnX, fieldY, 56, 20,
+                Component.literal("Prüfen"), true,
+                this::checkPracticeAttempt
+            ));
+            this.addRenderableWidget(new PaperButton(
+                btnX + 60, fieldY, 58, 20,
+                Component.literal("Spicken"), false,
+                () -> this.peekUntilMs = System.currentTimeMillis() + 2200L
+            ));
+
+            this.addRenderableWidget(new PaperButton(
+                marginX + 4, footerY, 108, 20,
+                Component.literal("‹ Zurück"), false,
+                () -> {
+                    practicing = null;
+                    practiceFeedback = null;
+                    this.init();
+                }
+            ));
+            this.addRenderableWidget(new PaperButton(
+                pageX + pageW - 114, footerY, 104, 20,
+                CommonComponents.GUI_DONE, true,
+                this::onClose
+            ));
+        } else {
+            practiceInput = null;
+            this.addRenderableWidget(new PaperButton(
+                marginX + 4, footerY, 108, 20,
+                Component.literal("Einstellungen"), false,
+                () -> this.minecraft.gui.setScreen(new ModConfigScreen(this))
+            ));
+            this.addRenderableWidget(new PaperButton(
+                pageX + pageW - 114, footerY, 104, 20,
+                CommonComponents.GUI_DONE, true,
+                this::onClose
+            ));
+        }
+    }
+
+    private void startPractice(BienenHeft.WordEntry entry) {
+        this.practicing = entry;
+        this.practiceFeedback = null;
+        this.practiceSuccess = false;
+        this.peekUntilMs = 0L;
+        this.init();
+    }
+
+    private void checkPracticeAttempt() {
+        if (practicing == null || practiceInput == null || practicing.isMastered()) return;
+        String typed = practiceInput.getValue().trim();
+        if (typed.isEmpty()) return;
+
+        if (typed.equals(practicing.word)) {
+            int cooldown = BienenHeft.recordPracticeSuccess(practicing.word);
+            practiceSuccess = true;
+            celebrateUntilMs = System.currentTimeMillis() + 2400L;
+            playGentleChime(practicing.isMastered() ? 1.35f : 1.18f);
+            updateTabStates();
+
+            if (practicing.isMastered()) {
+                practiceFeedback = "Geschafft! Alle 3 Honigwaben sind voll! (+1 Bienchen)";
+                practiceInput.setEditable(false);
+            } else if (cooldown > 0) {
+                practiceFeedback = "Richtig! Üb gern erst ein anderes Wort — gleich zählt die nächste Wabe.";
+            } else {
+                practiceFeedback = "Super! Eine Honigwabe gefüllt! (+1 Bienchen)";
+            }
+            practiceInput.setValue("");
+        } else if (typed.equalsIgnoreCase(practicing.word)) {
+            practiceSuccess = false;
+            peekUntilMs = System.currentTimeMillis() + 2500L;
+            practiceFeedback = "Fast! Achte auf Groß- und Kleinschreibung!";
+        } else {
+            practiceSuccess = false;
+            peekUntilMs = System.currentTimeMillis() + 3000L;
+            practiceFeedback = "Fast! Schau dir die gelben Buchstaben nochmal kurz an.";
+        }
+    }
+
+    private void playGentleChime(float pitch) {
+        if (!ModConfig.get().playSounds) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getSoundManager() != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch, 0.15f));
+        }
+    }
+
+    private void updateTabStates() {
+        if (practiceTab != null && masteredTab != null) {
+            practiceTab.setSelected(!showMastered);
+            masteredTab.setSelected(showMastered);
+            practiceTab.setMessage(Component.literal("Übungswörter (" + BienenHeft.getPracticeWords().size() + ")"));
+            masteredTab.setMessage(Component.literal("Kann ich schon (" + BienenHeft.getMasteredWords().size() + ")"));
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, this.width, this.height, DIM_BG);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, this.width, this.height, DIM_BG);
+
+        // Inactive bookmark tab behind the notebook
+        if (practiceTab != null && !practiceTab.isSelected()) {
+            practiceTab.extractRenderState(g, mouseX, mouseY, partialTick);
+        }
+        if (masteredTab != null && !masteredTab.isSelected()) {
+            masteredTab.extractRenderState(g, mouseX, mouseY, partialTick);
+        }
+
+        // Beeswax cover + page stack + cream notebook page
+        HoneyUi.drawRoundedBox(g, bookX, bookY, bookW, bookH, COVER_FILL, COVER_BORDER);
+        g.fill(bookX + 1, bookY + 1, bookX + bookW - 1, bookY + 2, COVER_LIGHT);
+        g.fill(bookX + 1, bookY + bookH - 3, bookX + bookW - 1, bookY + bookH - 1, COVER_SHADOW);
+
+        g.fill(pageX + 2, pageY + pageH, pageX + pageW + 2, pageY + pageH + 2, PAGE_STACK);
+        g.fill(pageX + pageW, pageY + 2, pageX + pageW + 2, pageY + pageH + 2, PAGE_STACK);
+        g.fill(pageX, pageY, pageX + pageW, pageY + pageH, PAPER_BG);
+        g.fill(pageX, pageY, pageX + pageW, pageY + 1, 0xFFD6C29F);
+
+        drawHoneyDrips(g, pageX, pageY, pageW);
+        drawSpiralRings(g, bookX, pageX, pageY, pageH);
+
+        // Header
+        boolean happyBee = (System.currentTimeMillis() < celebrateUntilMs)
+            || (showMastered && !BienenHeft.getMasteredWords().isEmpty());
+        BeeSprite.drawBee(g, pageX + 16, pageY + 7, 2, happyBee);
+        g.text(this.font, "Mein Bienen-Heft", pageX + 52, pageY + 11, INK, false);
+
+        int bees = BienenHeft.getTotalBienchen();
+        String rank = getBeeRank(bees);
+        g.text(this.font, bees + " Bienchen gesammelt", pageX + 52, pageY + 23, MUTED_INK, false);
+
+        // Crisp rank pill (shadow=false!)
+        int pillW = this.font.width(rank) + 14;
+        int pillX = pageX + pageW - pillW - 10;
+        int pillY = pageY + 12;
+        HoneyUi.drawRoundedBox(g, pillX, pillY, pillW, 16, 0xFFFEF3C7, 0xFFD97706);
+        g.text(this.font, rank, pillX + (pillW - this.font.width(rank)) / 2, pillY + 4, 0xFF92400E, false);
+
+        int headerBottom = pageY + 39;
+        g.fill(pageX + 4, headerBottom, pageX + pageW - 4, headerBottom + 1, 0xFFD97706);
+        g.fill(pageX + 4, headerBottom + 1, pageX + pageW - 4, headerBottom + 2, 0xFFFDE68A);
+        g.fill(marginX, headerBottom + 2, marginX + 1, pageY + pageH - 28, MARGIN_LINE);
+
+        int listY = headerBottom + 4;
+        int listH = (pageY + pageH - 28) - listY;
+
+        if (practicing != null) {
+            renderPracticeView(g, listY, listH);
+        } else {
+            renderWordList(g, mouseX, mouseY, listY, listH);
+        }
+
+        // Render active bookmark tab + footer/practice widgets on top
+        for (var child : this.children()) {
+            if (child instanceof BookmarkTabButton tab && !tab.isSelected()) continue;
+            if (child instanceof Renderable r) {
+                r.extractRenderState(g, mouseX, mouseY, partialTick);
+            }
+        }
+    }
+
+    private void renderPracticeView(GuiGraphicsExtractor g, int topY, int areaH) {
+        int left = marginX + 14;
+        int right = pageX + pageW - 12;
+
+        // Title + 3 honeycomb cells
+        g.text(this.font, "Schau – Merk – Tipp!", left, topY + 6, 0xFF92400E, false);
+        int cellsX = right - 36;
+        int filled = Math.min(3, practicing.timesMastered);
+        for (int c = 0; c < 3; c++) {
+            drawHoneycombCell(g, cellsX + c * 12, topY + 4, c < filled);
+        }
+
+        // Target word card (covered once the child starts typing, unless peeking!)
+        int cardY = topY + 22;
+        int cardH = 40;
+        boolean typingNow = practiceInput != null && !practiceInput.getValue().isEmpty();
+        boolean peeking = System.currentTimeMillis() < peekUntilMs;
+        boolean celebratingNow = practiceSuccess && System.currentTimeMillis() < celebrateUntilMs;
+        boolean showWord = !typingNow || peeking || celebratingNow || practicing.isMastered();
+
+        HoneyUi.drawRoundedBox(g, left, cardY, right - left, cardH, showWord ? 0xFFFFFBF0 : 0xFFFEF3C7, 0xFFD97706);
+
+        if (showWord) {
+            int tx = left + 10;
+            int ty = cardY + 8;
+            if (practicing.lastTypo != null && !practicing.lastTypo.isEmpty()) {
+                for (WordDiff.Segment seg : WordDiff.diff(practicing.lastTypo, practicing.word)) {
+                    int sw = this.font.width(seg.text());
+                    if (seg.changed()) {
+                        g.fill(tx - 1, ty - 1, tx + sw + 1, ty + 9, MARKER_BG);
+                        g.text(this.font, seg.text(), tx, ty, MARKER_INK, false);
+                    } else {
+                        g.text(this.font, seg.text(), tx, ty, INK, false);
+                    }
+                    tx += sw;
+                }
+            } else {
+                g.text(this.font, practicing.word, tx, ty, INK, false);
+            }
+            if (practicing.tip != null && !practicing.tip.isEmpty()) {
+                String tipLabel = "› " + practicing.tip;
+                int tipW = this.font.width(tipLabel) + 8;
+                g.fill(left + 10, cardY + 22, left + 10 + tipW, cardY + 32, 0xFFEAF4EC);
+                g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
+            }
+        } else {
+            String hiddenMsg = "Verdeckt — tippe aus dem Kopf! (oder Spicken)";
+            String fit = this.font.plainSubstrByWidth(hiddenMsg, right - left - 16);
+            g.text(this.font, fit, left + 10, cardY + 16, 0xFF92400E, false);
+        }
+
+        // Feedback line below the input box
+        int fbY = pageY + 140;
+        if (practiceFeedback != null && !practiceFeedback.isEmpty()) {
+            int fbColor = practiceSuccess ? TIP_GREEN : 0xFF9A3412;
+            String fit = this.font.plainSubstrByWidth(practiceFeedback, right - left);
+            g.text(this.font, fit, left, fbY, fbColor, false);
+        } else {
+            g.text(this.font, "Tippe das Wort ein und drücke Enter!", left, fbY, MUTED_INK, false);
+        }
+    }
+
+    private void renderWordList(GuiGraphicsExtractor g, int mouseX, int mouseY, int listY, int listH) {
+        dismissRects.clear();
+        rowRects.clear();
+
+        List<BienenHeft.WordEntry> entries = showMastered
+            ? BienenHeft.getMasteredWords()
+            : BienenHeft.getPracticeWords();
+
+        if (entries.isEmpty()) {
+            for (int ly = listY + 16; ly < listY + listH - 8; ly += 24) {
+                g.fill(pageX + 8, ly, pageX + pageW - 10, ly + 1, RULE_LINE);
+            }
+            String emptyMsg;
+            if (showMastered) {
+                emptyMsg = "Schreib ein Wort 3-mal richtig, dann füllen sich alle 3 Waben!";
+            } else if (!BienenHeft.getMasteredWords().isEmpty()) {
+                emptyMsg = "Super! Alle Wörter geschafft — schau bei „Kann ich schon“!";
+            } else {
+                emptyMsg = "Dein Heft ist noch ganz frisch! Schreib einfach im Chat los.";
+            }
+            String fit = this.font.plainSubstrByWidth(emptyMsg, pageW - 36);
+            g.text(this.font, fit, pageX + (pageW - this.font.width(fit)) / 2 + 4, listY + listH / 2 - 4, MUTED_INK, false);
+            return;
+        }
+
+        int rowH = 30;
+        int visibleRows = Math.max(1, listH / rowH);
+        int maxScroll = Math.max(0, entries.size() - visibleRows);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+
+        int rightPad = maxScroll > 0 ? 14 : 8;
+        int y = listY;
+        for (int i = scrollOffset; i < Math.min(entries.size(), scrollOffset + visibleRows); i++) {
+            BienenHeft.WordEntry e = entries.get(i);
+            int rowLeft = marginX + 2;
+            int rowRight = pageX + pageW - rightPad;
+            boolean rowHover = !showMastered && mouseX >= rowLeft && mouseX <= rowRight - 16 && mouseY >= y && mouseY < y + rowH - 1;
+            if (rowHover) {
+                g.fill(rowLeft, y, rowRight, y + rowH - 1, ROW_HOVER_BG);
+            }
+
+            // Soft blue school-notebook line right beneath the word
+            g.fill(pageX + 8, y + 13, rowRight, y + 14, RULE_LINE);
+            g.fill(pageX + 8, y + rowH - 1, rowRight, y + rowH, ROW_SEP);
+
+            // Correct word ONLY, sitting cleanly on the line with yellow highlighter
+            int tx = marginX + 6;
+            if (!showMastered && e.lastTypo != null && !e.lastTypo.isEmpty()) {
+                for (WordDiff.Segment seg : WordDiff.diff(e.lastTypo, e.word)) {
+                    int sw = this.font.width(seg.text());
+                    if (seg.changed()) {
+                        g.fill(tx - 1, y + 2, tx + sw + 1, y + 12, MARKER_BG);
+                        g.text(this.font, seg.text(), tx, y + 3, MARKER_INK, false);
+                    } else {
+                        g.text(this.font, seg.text(), tx, y + 3, INK, false);
+                    }
+                    tx += sw;
+                }
+            } else {
+                g.text(this.font, e.word, tx, y + 3, INK, false);
+            }
+
+            // Right side: dismiss × (practice tab) + 3 pixel honeycomb cells
+            int rightEdge = rowRight - 4;
+            if (!showMastered) {
+                int dx = rightEdge - 10;
+                int dy = y + 10;
+                boolean xHover = mouseX >= dx - 2 && mouseX <= dx + 10 && mouseY >= dy - 2 && mouseY <= dy + 10;
+                g.text(this.font, "×", dx + 1, dy, xHover ? 0xFFB91C1C : 0xFFA89984, false);
+                dismissRects.add(new HitRect(dx - 2, dy - 2, 12, 12, e));
+                rowRects.add(new HitRect(rowLeft, y, (dx - 4) - rowLeft, rowH - 1, e));
+                rightEdge = dx - 8;
+            }
+
+            int cellsTotalW = 3 * 9 + 2 * 3;
+            int cellStartX = rightEdge - cellsTotalW;
+            int filledCount = Math.min(3, e.timesMastered);
+            for (int c = 0; c < 3; c++) {
+                drawHoneycombCell(g, cellStartX + c * 12, y + 9, c < filledCount);
+            }
+
+            int tipMaxRight = cellStartX - 8;
+            if (showMastered) {
+                String doneLbl = "Kann ich!";
+                int dw = this.font.width(doneLbl);
+                g.text(this.font, doneLbl, cellStartX - dw - 6, y + 11, TIP_GREEN, false);
+                tipMaxRight = cellStartX - dw - 12;
+            } else {
+                // Always show subtle "Üben ›" so kids immediately see that every word row is clickable!
+                String actLbl = "Üben ›";
+                int aw = this.font.width(actLbl);
+                g.text(this.font, actLbl, cellStartX - aw - 8, y + 10, rowHover ? 0xFF92400E : 0xFFA08C72, false);
+                tipMaxRight = cellStartX - aw - 14;
+            }
+
+            if (e.tip != null && !e.tip.isEmpty()) {
+                int tipX = marginX + 12;
+                int maxTipW = Math.max(40, tipMaxRight - tipX - 10);
+                String tipLabel = "› " + this.font.plainSubstrByWidth(e.tip, maxTipW);
+                int tipPillW = this.font.width(tipLabel) + 8;
+                g.fill(tipX - 3, y + 16, tipX - 3 + tipPillW, y + 26, 0xFFEAF4EC);
+                g.text(this.font, tipLabel, tipX, y + 17, 0xFF2E6F40, false);
+            }
+
+            y += rowH;
+        }
+
+        if (maxScroll > 0) {
+            int trackX = pageX + pageW - 9;
+            int trackY = listY + 2;
+            int trackH = listH - 4;
+            g.fill(trackX, trackY, trackX + 4, trackY + trackH, PAGE_STACK);
+            int thumbH = Math.max(16, (int) ((double) visibleRows / entries.size() * trackH));
+            int thumbY = trackY + (int) ((double) scrollOffset / maxScroll * (trackH - thumbH));
+            g.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, 0xFFD97706);
+        }
+    }
+
+    private static void drawHoneyDrips(GuiGraphicsExtractor g, int px, int py, int pw) {
+        g.fill(px, py, px + pw, py + 2, 0xFFF59E0B);
+        g.fill(px, py + 2, px + pw, py + 3, 0xFFB45309);
+        int[] heights = {4, 3, 5, 3, 4, 5, 3, 4, 3, 5, 4, 3};
+        int idx = 0;
+        for (int dx = px + 18; dx < px + pw - 14; dx += 28) {
+            int dh = heights[idx++ % heights.length];
+            g.fill(dx, py + 2, dx + 4, py + 2 + dh, 0xFFF59E0B);
+            g.fill(dx + 1, py + 2 + dh, dx + 3, py + 3 + dh, 0xFFB45309);
+            g.fill(dx + 1, py + 3, dx + 2, py + 4, 0xFFFDE68A);
+        }
+    }
+
+    private static void drawSpiralRings(GuiGraphicsExtractor g, int bx, int px, int py, int ph) {
+        for (int ry = py + 16; ry < py + ph - 16; ry += 30) {
+            g.fill(px + 3, ry, px + 7, ry + 4, 0xFF5C4028);
+            g.fill(bx - 3, ry + 1, px + 5, ry + 3, 0xFF78716C);
+            g.fill(bx - 3, ry + 1, px + 5, ry + 2, 0xFFD6D3D1);
+            g.fill(bx - 2, ry + 3, px + 4, ry + 4, 0x44000000);
+        }
+    }
+
+    private static void drawHoneycombCell(GuiGraphicsExtractor g, int x, int y, boolean filled) {
+        int border = filled ? 0xFFB45309 : 0xFFC4B08E;
+        int fill = filled ? 0xFFF59E0B : 0xFFF3E7CC;
+        g.fill(x + 3, y, x + 6, y + 1, border);
+        g.fill(x + 1, y + 1, x + 8, y + 2, border);
+        g.fill(x + 3, y + 1, x + 6, y + 2, fill);
+        g.fill(x, y + 2, x + 9, y + 8, border);
+        g.fill(x + 1, y + 2, x + 8, y + 8, fill);
+        g.fill(x + 1, y + 8, x + 8, y + 9, border);
+        g.fill(x + 3, y + 8, x + 6, y + 9, fill);
+        g.fill(x + 3, y + 9, x + 6, y + 10, border);
+        if (filled) {
+            g.fill(x + 1, y + 6, x + 8, y + 8, 0xFFD97706);
+            g.fill(x + 2, y + 2, x + 4, y + 3, 0xFFFEF08A);
+            g.fill(x + 2, y + 3, x + 3, y + 4, 0xFFFEF08A);
+        }
+    }
+
+    private static String getBeeRank(int bees) {
+        if (bees >= 60) return "Super-Biene";
+        if (bees >= 30) return "Honig-Profi";
+        if (bees >= 15) return "Wort-Bienchen";
+        if (bees >= 5) return "Honigsammler";
+        return "Kleine Biene";
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (practicing != null && (event.key() == 257 || event.key() == 335)) { // Enter / KP Enter
+            checkPracticeAttempt();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && practicing == null) {
+            for (HitRect d : dismissRects) {
+                if (d.contains(event.x(), event.y())) {
+                    BienenHeft.removeWord(d.entry.word);
+                    updateTabStates();
+                    return true;
+                }
+            }
+            for (HitRect r : rowRects) {
+                if (r.contains(event.x(), event.y())) {
+                    startPractice(r.entry);
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (practicing == null) {
+            if (scrollY > 0) scrollOffset = Math.max(0, scrollOffset - 1);
+            else if (scrollY < 0) scrollOffset++;
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public void onClose() {
+        this.minecraft.gui.setScreen(this.parent);
+    }
+
+    private static final class BookmarkTabButton extends AbstractButton {
+        private final int pageTopY;
+        private final int stripeColor;
+        private final Runnable onPressAction;
+        private boolean selected;
+
+        BookmarkTabButton(int x, int pageTopY, int w, int stripeColor, Component label, Runnable onPressAction) {
+            super(x, pageTopY - 22, w, 23, label);
+            this.pageTopY = pageTopY;
+            this.stripeColor = stripeColor;
+            this.onPressAction = onPressAction;
+        }
+
+        void setSelected(boolean selected) {
+            this.selected = selected;
+            this.setY(selected ? pageTopY - 23 : pageTopY - 19);
+            this.setHeight(selected ? 24 : 19);
+        }
+
+        boolean isSelected() {
+            return selected;
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            if (onPressAction != null) onPressAction.run();
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            boolean hover = this.isHoveredOrFocused();
+
+            if (selected) {
+                g.fill(x + 1, y + 1, x + w - 1, y + h, PAPER_BG);
+                g.fill(x + 1, y, x + w - 1, y + 1, 0xFF78350F);
+                g.fill(x, y + 1, x + 1, y + h, 0xFF78350F);
+                g.fill(x + w - 1, y + 1, x + w, y + h, 0xFF78350F);
+                g.fill(x + 1, y + 1, x + w - 1, y + 4, stripeColor);
+            } else {
+                int bg = hover ? 0xFFEFE3C8 : PAGE_STACK;
+                g.fill(x + 1, y + 1, x + w - 1, y + h, bg);
+                g.fill(x + 1, y, x + w - 1, y + 1, 0xFFB89F78);
+                g.fill(x, y + 1, x + 1, y + h, 0xFFB89F78);
+                g.fill(x + w - 1, y + 1, x + w, y + h, 0xFFB89F78);
+            }
+
+            Font font = Minecraft.getInstance().font;
+            int textColor = selected ? INK : MUTED_INK;
+            int ty = selected ? (y + 9) : (y + 6);
+            g.text(font, this.getMessage(), x + (w - font.width(this.getMessage())) / 2, ty, textColor, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
+    }
+
+    private static final class PaperButton extends AbstractButton {
+        private final boolean primary;
+        private final Runnable onPressAction;
+
+        PaperButton(int x, int y, int w, int h, Component label, boolean primary, Runnable onPressAction) {
+            super(x, y, w, h, label);
+            this.primary = primary;
+            this.onPressAction = onPressAction;
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            if (onPressAction != null) onPressAction.run();
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            boolean hover = this.isHoveredOrFocused();
+            int bg = primary ? (hover ? 0xFFFBBF24 : 0xFFF59E0B) : (hover ? 0xFFE5D2AE : 0xFFEDE0C4);
+            int border = primary ? 0xFF92400E : 0xFFB89F78;
+            int textColor = primary ? INK : 0xFF4A3728;
+            HoneyUi.drawRoundedBox(g, x, y, w, h, bg, border);
+
+            Font font = Minecraft.getInstance().font;
+            g.text(font, this.getMessage(), x + (w - font.width(this.getMessage())) / 2, y + (h - 8) / 2, textColor, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
+    }
+}

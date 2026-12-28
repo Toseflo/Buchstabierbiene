@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "buchstabierbiene-gametest",
+	"version": "1.0.0",
+	"name": "Buchstabierbiene Screenshot Tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"de.tose.buchstabierbiene.gametest.BuchstabierbieneScreenshotTest"
+		]
+	},
+	"depends": {
+		"buchstabierbiene": "*"
+	}
+}

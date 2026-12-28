@@ -1,0 +1,82 @@
+package de.tose.buchstabierbiene.gametest;
+
+import de.tose.buchstabierbiene.BienenHeft;
+import de.tose.buchstabierbiene.BuchstabierbieneClient;
+import de.tose.buchstabierbiene.ModConfig;
+import de.tose.buchstabierbiene.ModConfigScreen;
+import de.tose.buchstabierbiene.ui.BienenHeftScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.gui.screens.ChatScreen;
+
+public final class BuchstabierbieneScreenshotTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        context.waitFor(mc -> BuchstabierbieneClient.engine().isReady(), 20 * 60);
+
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getServer().runCommand("gamemode creative @a");
+            world.getServer().runCommand("time set noon");
+            world.getServer().runCommand("weather clear");
+            context.waitFor(mc -> mc.player != null);
+            context.waitTicks(15);
+
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.getWindow().setWindowed(960, 540);
+            });
+            context.waitTicks(5);
+
+            // Seed sample practice words with realistic child-friendly Eselsbrücken & varying honeycomb progress
+            context.runOnClient(mc -> {
+                BienenHeft.recordImproved("bettwesche", "Bettwäsche", "Wie waschen!", true);
+                BienenHeft.recordImproved("fil", "viel", "Mit v und ie!", true);
+                BienenHeft.recordImproved("geshänk", "Geschenk", "Mit sch!", false);
+                BienenHeft.recordImproved("bwoner", "Bewohner", "Mit leisem h!", false);
+                // Give two entries 1 and 2 filled honeycomb cells so we can visually inspect filled + empty cells
+                for (var e : BienenHeft.getPracticeWords()) {
+                    if (e.word.equals("viel")) e.timesMastered = 2;
+                    else if (e.word.equals("Bettwäsche")) e.timesMastered = 1;
+                }
+            });
+
+            // 1. Chat with suggestions: unambiguous words show 1 clean suggestion, ambiguous "wi" shows 2!
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                mc.gui.setScreen(new ChatScreen("ich habe bettwesche bekomen und wi fil", false));
+            });
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("01_chat_suggestions").disableCounterPrefix());
+
+            // 2. Chat in "Selbst abtippen" mode
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = true;
+                mc.gui.setScreen(new ChatScreen("ich habe bettwesche bekomen", false));
+            });
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("02_chat_selftype").disableCounterPrefix());
+
+            // 3. Chat with gentle family-friendly hint
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                mc.gui.setScreen(new ChatScreen("ja das ist kake", false));
+            });
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("03_chat_friendly_hint").disableCounterPrefix());
+
+            // 4. Full custom illustrated "Mein Bienen-Heft" screen
+            context.runOnClient(mc -> mc.gui.setScreen(new BienenHeftScreen(null)));
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("04_bienen_heft").disableCounterPrefix());
+
+            // 5. Self-explanatory Honey Card Settings screen
+            context.runOnClient(mc -> mc.gui.setScreen(new ModConfigScreen(null)));
+            context.waitTicks(6);
+            context.takeScreenshot(TestScreenshotOptions.of("05_settings").disableCounterPrefix());
+
+            context.runOnClient(mc -> mc.gui.setScreen(null));
+        }
+    }
+}

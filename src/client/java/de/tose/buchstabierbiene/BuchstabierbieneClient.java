@@ -1,0 +1,64 @@
+package de.tose.buchstabierbiene;
+
+import de.tose.buchstabierbiene.core.SpellEngine;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Client entrypoint for Buchstabierbiene.
+ */
+public final class BuchstabierbieneClient implements ClientModInitializer {
+    public static final String MOD_ID = "buchstabierbiene";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private static final SpellEngine ENGINE = new SpellEngine();
+
+    public static SpellEngine engine() {
+        return ENGINE;
+    }
+
+    @Override
+    public void onInitializeClient() {
+        ModConfig.load();
+        BienenHeft.load();
+        ENGINE.setEnableEnglish(ModConfig.get().enableEnglish);
+
+        // Load dictionaries & phonetic index asynchronously so game startup stays instant
+        Thread loader = new Thread(() -> {
+            long t0 = System.currentTimeMillis();
+            try {
+                ENGINE.load(rel -> BuchstabierbieneClient.class.getResourceAsStream("/assets/" + MOD_ID + "/" + rel));
+                ENGINE.addDomainTerms(collectMinecraftRegistryTerms());
+                LOGGER.info("Buchstabierbiene bereit in {} ms.", System.currentTimeMillis() - t0);
+            } catch (Exception e) {
+                LOGGER.error("Fehler beim Laden der Buchstabierbiene-Wörterbücher", e);
+            }
+        }, "Buchstabierbiene-Loader");
+        loader.setDaemon(true);
+        loader.start();
+    }
+
+    private static List<String> collectMinecraftRegistryTerms() {
+        List<String> terms = new ArrayList<>();
+        addRegistryIds(BuiltInRegistries.ITEM.keySet(), terms);
+        addRegistryIds(BuiltInRegistries.BLOCK.keySet(), terms);
+        addRegistryIds(BuiltInRegistries.ENTITY_TYPE.keySet(), terms);
+        return terms;
+    }
+
+    private static void addRegistryIds(Iterable<Identifier> ids, List<String> out) {
+        for (Identifier id : ids) {
+            for (String part : id.getPath().split("_")) {
+                if (part.length() >= 3) {
+                    out.add(part);
+                }
+            }
+        }
+    }
+}
