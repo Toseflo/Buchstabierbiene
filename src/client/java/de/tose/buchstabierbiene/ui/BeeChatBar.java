@@ -395,6 +395,18 @@ public final class BeeChatBar {
 
     public boolean keyPressed(int keyCode, int modifiers) {
         if (!ModConfig.get().enabled || ModConfig.get().selfTypeMode) return false;
+        String text = input.getValue();
+        // Kid-friendly 1-key Tab shortcut: accepts #1 suggestion when typing normal chat (never interferes with /commands!)
+        if (keyCode == InputConstants.KEY_TAB && text != null && !text.startsWith("/")) {
+            SpellEngine.Issue active = pickActiveIssue();
+            if (active != null && !active.suggestions().isEmpty()) {
+                int cursor = input.getCursorPosition();
+                if (cursor >= active.start() && cursor <= active.end() + 1) {
+                    applySuggestion(active, active.suggestions().get(0));
+                    return true;
+                }
+            }
+        }
         boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
         if (ctrl && keyCode == InputConstants.KEY_PERIOD) {
             SpellEngine.Issue active = pickActiveIssue();
@@ -408,6 +420,7 @@ public final class BeeChatBar {
 
     public void onMessageSent(String message) {
         if (!ModConfig.get().enabled || message == null || message.startsWith("/")) return;
+        BuchstabierbieneClient.engine().observeSentMessage(message, getOnlinePlayerNames());
         List<String> mastered = BienenHeft.checkMasteredInSentMessage(message);
         if (!mastered.isEmpty()) {
             playGentleChime(1.35f);
@@ -555,6 +568,15 @@ public final class BeeChatBar {
         for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
             if (info.getProfile() != null && info.getProfile().name() != null) {
                 names.add(info.getProfile().name());
+            }
+            // Also extract server /nick display names from TabList (zero typo risk!)
+            if (info.getTabListDisplayName() != null) {
+                String tabText = info.getTabListDisplayName().getString();
+                for (TextTokenizer.Token tok : TextTokenizer.tokenize(tabText)) {
+                    if (tok.text().length() >= 3) {
+                        names.add(tok.text());
+                    }
+                }
             }
         }
         return names;

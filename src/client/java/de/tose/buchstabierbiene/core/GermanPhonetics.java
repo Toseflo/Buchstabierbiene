@@ -113,13 +113,13 @@ public final class GermanPhonetics {
         "libidinös", "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
         "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
-        "spas", "vögel", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "dirne"
+        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "dirne", "schissen"
     );
 
     /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */
     private static final Set<String> PREFER_CAPITALIZED_NOUNS = Set.of(
         "platz", "schule", "freund", "fackel", "diamanten", "diamant", "smaragd",
-        "wurm", "vogel", "garten", "bäcker", "rüstung", "zucker", "schatz", "blitz",
+        "wurm", "vogel", "vögel", "garten", "bäcker", "rüstung", "zucker", "schatz", "blitz",
         "katze", "hund", "kind", "wald", "berg", "tag", "geld", "haus", "häuser",
         "baum", "bäume", "maus", "mäuse", "portal", "monster", "zombie", "schwert", "kiste"
     );

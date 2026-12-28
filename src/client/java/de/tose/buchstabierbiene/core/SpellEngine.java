@@ -20,7 +20,14 @@ public final class SpellEngine {
     public record Suggestion(String word, List<WordDiff.Segment> diff, String tip) {}
     public record Issue(int start, int end, String typed, boolean joinedCompound, List<Suggestion> suggestions) {}
 
-    /** Greeting / direct-address cue words after which an unknown word is very likely a player nickname. */
+    /** Strong greeting cues for learning session nicknames on message send (excludes "du" so "du bisd" is never learned!). */
+    private static final Set<String> STRONG_GREETING_CUES = Set.of(
+        "hi", "hey", "heyy", "heyyy", "heey", "hallo", "hallu", "hiho", "heyho",
+        "moin", "moinsen", "moinsens", "wb", "wbbb", "bb", "bye", "tschüss", "cu",
+        "gn", "gn8", "danke", "thx"
+    );
+
+    /** Greeting / direct-address cue words for live suppression while typing. */
     private static final Set<String> GREETING_CUES = Set.of(
         "hi", "hey", "heyy", "heyyy", "heey", "hallo", "hallu", "hiho", "heyho",
         "moin", "moinsen", "moinsens", "wb", "wbbb", "bb", "bye", "tschüss", "cu",
@@ -45,6 +52,7 @@ public final class SpellEngine {
     private final GermanPhonetics phonetics = new GermanPhonetics();
     private final Set<String> allowlist = ConcurrentHashMap.newKeySet();
     private final Set<String> domainTerms = ConcurrentHashMap.newKeySet();
+    private final Set<String> sessionNicknames = Collections.synchronizedSet(new LinkedHashSet<>());
     private final Map<String, Boolean> correctCache = new ConcurrentHashMap<>();
     private final Map<String, List<Suggestion>> suggestionCache = new ConcurrentHashMap<>();
 
@@ -187,6 +195,74 @@ public final class SpellEngine {
         return issues;
     }
 
+    public void clearSessionNicknames() {
+        sessionNicknames.clear();
+    }
+
+    /**
+     * Safely learns a player nickname ONLY when a message is actually sent (never mid-typing!),
+     * right after a strong greeting without sentence-ending punctuation, and with frequency-coupled
+     * distance + phonetic veto so real German typos (like "hi frund") are NEVER learned.
+     */
+    public void observeSentMessage(String message, Collection<String> onlinePlayers) {
+        if (!ready || message == null || message.isBlank() || message.startsWith("/")) return;
+        List<TextTokenizer.Token> tokens = TextTokenizer.tokenize(message);
+        if (tokens.size() < 2) return;
+
+        Set<String> playerNames = onlinePlayers == null || onlinePlayers.isEmpty()
+            ? Set.of()
+            : TextTokenizer.expandPlayerNicknames(onlinePlayers);
+
+        for (int i = 1; i < tokens.size(); i++) {
+            TextTokenizer.Token prev = tokens.get(i - 1);
+            TextTokenizer.Token cur = tokens.get(i);
+            if (!STRONG_GREETING_CUES.contains(prev.text().toLowerCase(Locale.GERMAN))) continue;
+
+            // Only whitespace, comma, or colon allowed between greeting and name (no '.', '!', '?')
+            String between = message.substring(prev.end(), cur.start());
+            if (between.indexOf('.') >= 0 || between.indexOf('!') >= 0 || between.indexOf('?') >= 0) continue;
+
+            String word = cur.text();
+            String lower = word.toLowerCase(Locale.GERMAN);
+            if (lower.length() < 3 || lower.length() > 16) continue;
+            if (FORCE_FLAG.contains(lower) || !phonetics.overrideSuggestions(lower).isEmpty()) continue;
+            if (isAccepted(word, playerNames)) continue;
+            if (FamilyFriendlyFilter.check(word).isPresent()) continue;
+
+            List<Suggestion> sugs = suggest(word);
+            boolean safeNickname;
+            if (sugs.isEmpty()) {
+                safeNickname = true;
+            } else {
+                String bestWord = sugs.get(0).word();
+                String bestLow = bestWord.toLowerCase(Locale.GERMAN);
+                double dist = GermanPhonetics.weightedDistance(lower, bestLow);
+                int rank = phonetics.frequencyRank(bestWord);
+                boolean samePKey = GermanPhonetics.grundschulKey(lower).equals(GermanPhonetics.grundschulKey(bestLow));
+                if (samePKey && rank < 15_000) {
+                    safeNickname = false; // Phonetic veto (blocks "froind", "schats", etc.)
+                } else if (rank < 3_000) {
+                    safeNickname = dist > 1.05; // Blocks 1-char typos of common words ("frund", "leut", "shön")
+                } else {
+                    safeNickname = dist >= 0.95; // Allows real nicknames near rare words ("Archy"->"Arche", "Poli"->"Pole")
+                }
+            }
+
+            if (safeNickname) {
+                synchronized (sessionNicknames) {
+                    if (sessionNicknames.size() >= 64) {
+                        Iterator<String> it = sessionNicknames.iterator();
+                        if (it.hasNext()) {
+                            it.next();
+                            it.remove();
+                        }
+                    }
+                    sessionNicknames.add(lower);
+                }
+            }
+        }
+    }
+
     /**
      * Checks whether a single word is acceptable in casual German (+ optional English) Minecraft chat.
      * Uses loose capitalization (lowercase nouns are allowed).
@@ -195,7 +271,7 @@ public final class SpellEngine {
         if (word == null || word.length() < 2) return true;
         String lower = word.toLowerCase(Locale.GERMAN);
 
-        if (playerNames.contains(lower)) return true;
+        if (playerNames.contains(lower) || sessionNicknames.contains(lower)) return true;
         if (FORCE_FLAG.contains(lower)) return false;
         if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
 
@@ -262,10 +338,11 @@ public final class SpellEngine {
 
         List<String> hunspellSugs = new ArrayList<>();
         try {
-            hunspellSugs.addAll(deSuggester.suggestNoTimeout(lower, () -> {}));
-            if (hunspellSugs.size() < 4) {
+            hunspellSugs.addAll(deSuggester.suggestWithTimeout(lower, 45, () -> {}));
+            // Skip slow second capitalized Hunspell pass if our fast phonetic index already found >= 3 candidates
+            if (hunspellSugs.size() < 4 && candidatePool.size() < 3) {
                 String cap = capitalize(lower);
-                for (String s : deSuggester.suggestNoTimeout(cap, () -> {})) {
+                for (String s : deSuggester.suggestWithTimeout(cap, 30, () -> {})) {
                     if (!hunspellSugs.contains(s)) hunspellSugs.add(s);
                 }
             }
