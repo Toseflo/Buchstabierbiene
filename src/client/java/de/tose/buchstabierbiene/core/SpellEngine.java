@@ -25,6 +25,7 @@ public final class SpellEngine {
         "platziren", "vielire", "fil", "ni", "wi", "hir", "dan", "kan", "wan",
         "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen",
         "jetst", "mahe", "braure", "potal", "mackiren",
+        "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "stelen", "stak",
         "must", "felt", "said", "sits", "gets"
     );
 
@@ -73,15 +74,18 @@ public final class SpellEngine {
             }
         }
 
-        // 4. Load German word frequency list & build phonetic index (top 22k everyday German words, fast!)
+        // 4. Load German word frequency list & build phonetic index (top 50k everyday German words)
         try (InputStream is = resourceLoader.apply("frequency/de_word_frequency.txt")) {
             if (is != null) {
                 try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
                     String line;
                     int rank = 0;
-                    while ((line = br.readLine()) != null && rank < 22_000) {
-                        int tab = line.indexOf('\t');
-                        String raw = (tab > 0 ? line.substring(0, tab) : line).trim();
+                    while ((line = br.readLine()) != null && rank < 80_000) {
+                        line = line.trim();
+                        if (line.isEmpty() || line.startsWith("#")) continue;
+                        int sep = line.indexOf(' ');
+                        if (sep < 0) sep = line.indexOf('\t');
+                        String raw = (sep > 0 ? line.substring(0, sep) : line).trim();
                         if (raw.length() < 2) continue;
                         // Fast check: only validate words <= 18 chars
                         if (raw.length() <= 18) {
@@ -228,20 +232,18 @@ public final class SpellEngine {
             return direct;
         }
 
-        // 2. German phonetic suggestions (excels at "Schreiben nach Gehör")
-        List<String> phoneticSugs = phonetics.suggestPhonetic(lower, 6);
-        for (String cand : phoneticSugs) {
-            if (phonetics.isBlockedSuggestion(cand)) continue;
-            double d = GermanPhonetics.weightedDistance(lower, cand.toLowerCase(Locale.GERMAN));
-            double freq = Math.log10(phonetics.frequencyRank(cand) + 10.0) * 0.18;
-            ranked.merge(cand, d + freq, Math::min);
+        // 2. Gather deduplicated candidates from BOTH German phonetic index and Hunspell
+        LinkedHashSet<String> candidatePool = new LinkedHashSet<>();
+        for (String cand : phonetics.suggestPhonetic(lower, 8)) {
+            if (!phonetics.isBlockedSuggestion(cand)) {
+                candidatePool.add(cand);
+            }
         }
 
-        // 3. Hunspell suggestions (excels at split words, inflections, compounds)
         List<String> hunspellSugs = new ArrayList<>();
         try {
             hunspellSugs.addAll(deSuggester.suggestNoTimeout(lower, () -> {}));
-            if (hunspellSugs.size() < 3) {
+            if (hunspellSugs.size() < 4) {
                 String cap = capitalize(lower);
                 for (String s : deSuggester.suggestNoTimeout(cap, () -> {})) {
                     if (!hunspellSugs.contains(s)) hunspellSugs.add(s);
@@ -249,40 +251,66 @@ public final class SpellEngine {
             }
         } catch (Exception ignored) {}
 
-        for (int i = 0; i < Math.min(8, hunspellSugs.size()); i++) {
+        for (int i = 0; i < Math.min(10, hunspellSugs.size()); i++) {
             String cand = hunspellSugs.get(i);
             if (phonetics.isBlockedSuggestion(cand)) continue;
             if (cand.contains("-") && !lower.contains("-")) continue;
             String cLow = cand.toLowerCase(Locale.GERMAN);
             String pretty = phonetics.canonicalCasing(cLow).orElse(cand);
-            double d = GermanPhonetics.weightedDistance(lower, cLow);
-            double freq = Math.log10(phonetics.frequencyRank(pretty) + 10.0) * 0.22;
-            double bonus = (i == 0) ? -0.15 : 0.0;
-            ranked.merge(pretty, d + freq + bonus, Math::min);
+            candidatePool.add(pretty);
         }
 
-        // Deduplicate case-insensitively, keeping best-scored form
-        Map<String, Map.Entry<String, Double>> dedup = new LinkedHashMap<>();
-        ranked.entrySet().stream()
-            .sorted(Comparator.comparingDouble(Map.Entry::getValue))
-            .forEach(e -> {
-                if (!e.getKey().equalsIgnoreCase(word)) {
-                    dedup.putIfAbsent(e.getKey().toLowerCase(Locale.GERMAN), e);
-                }
-            });
+        // 3. Score EVERY candidate with one unified phonetic + frequency formula (no blind Hunspell #0 bias!)
+        String pKeyInput = GermanPhonetics.grundschulKey(lower);
+        String cKeyInput = GermanPhonetics.cologneCode(lower);
+        record ScoredCand(String word, String lower, double dist, double score, boolean samePKey) {}
+        Map<String, ScoredCand> dedup = new LinkedHashMap<>();
 
-        // Confidence-based pruning: show ONLY #1 when it is clearly the best everyday word;
-        // show #2 (or #3) ONLY when genuinely close in score AND a common everyday word kids know!
-        List<Map.Entry<String, Double>> sorted = new ArrayList<>(dedup.values());
+        for (String cand : candidatePool) {
+            if (cand.equalsIgnoreCase(word)) continue;
+            String cLow = cand.toLowerCase(Locale.GERMAN);
+            double dist = GermanPhonetics.weightedDistance(lower, cLow);
+            boolean samePKey = !pKeyInput.isEmpty() && pKeyInput.equals(GermanPhonetics.grundschulKey(cLow));
+            double phoneticBonus = samePKey ? -0.25
+                : (!cKeyInput.isEmpty() && cKeyInput.equals(GermanPhonetics.cologneCode(cLow)) ? -0.10 : 0.0);
+            int rank = phonetics.frequencyRank(cand);
+            double freqPen = (rank < 100_000) ? Math.log10(rank + 10.0) * 0.16 : 1.15;
+            double score = dist + phoneticBonus + freqPen;
+
+            ScoredCand sc = new ScoredCand(cand, cLow, dist, score, samePKey);
+            ScoredCand existing = dedup.get(cLow);
+            if (existing == null || score < existing.score) {
+                dedup.put(cLow, sc);
+            }
+        }
+
+        // 4. Smart confidence-based pruning (1 clear suggestion when unambiguous, 2-3 for genuine homophones/alternatives)
+        List<ScoredCand> sorted = dedup.values().stream()
+            .sorted(Comparator.comparingDouble(ScoredCand::score))
+            .toList();
+
         List<String> chosen = new ArrayList<>();
         if (!sorted.isEmpty()) {
-            double bestScore = sorted.get(0).getValue();
-            chosen.add(sorted.get(0).getKey());
+            ScoredCand best = sorted.get(0);
+            chosen.add(best.word);
             for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
-                String cand = sorted.get(i).getKey();
-                double score = sorted.get(i).getValue();
-                if (score - bestScore <= 0.35 && phonetics.frequencyRank(cand) < 4000) {
-                    chosen.add(cand);
+                ScoredCand sc = sorted.get(i);
+                int rank = phonetics.frequencyRank(sc.word);
+                int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
+                if (rank >= maxRank) continue;
+
+                double allowedGap;
+                if (best.samePKey && sc.samePKey) {
+                    allowedGap = 0.45; // Genuine Grundschul homophones (seid/seit, fällt/fehlt, war/wahr)
+                } else if (best.dist <= 0.25 && best.samePKey) {
+                    allowedGap = 0.25; // Very confident #1
+                } else if (best.dist > 0.60) {
+                    allowedGap = 0.45; // Uncertain heavy typo: offer helpful alternatives
+                } else {
+                    allowedGap = 0.42;
+                }
+                if (sc.score - best.score <= allowedGap) {
+                    chosen.add(sc.word);
                 }
             }
         }
@@ -364,11 +392,14 @@ public final class SpellEngine {
 
     private String resolveCanonicalGerman(String word) {
         if (deHunspell == null) return null;
-        // Preserve original frequency-list casing first (keeps nouns like "Regen", "Angst", "Platz", "Essen" capitalized!)
-        if (deHunspell.spell(word)) return word;
-        String cap = capitalize(word.toLowerCase(Locale.GERMAN));
-        if (deHunspell.spell(cap)) return cap;
         String lower = word.toLowerCase(Locale.GERMAN);
+        String cap = capitalize(lower);
+        // Prefer capitalized noun form for common everyday/Minecraft nouns whose lowercase form is a rare imperative!
+        if (GermanPhonetics.preferCapitalizedNoun(lower) && deHunspell.spell(cap)) {
+            return cap;
+        }
+        if (deHunspell.spell(word)) return word;
+        if (deHunspell.spell(cap)) return cap;
         if (deHunspell.spell(lower)) return lower;
         return null;
     }

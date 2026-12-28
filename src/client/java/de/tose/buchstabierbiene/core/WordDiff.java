@@ -127,11 +127,9 @@ public final class WordDiff {
             hints.add("Zusammen schreiben");
         } else if (t.contains(" ") && !s.contains(" ")) {
             return "Getrennt schreiben!";
-        } else if (KID_ESELSBRUECKEN.containsKey(t)) {
-            return capitalizeFirst(KID_ESELSBRUECKEN.get(t));
         }
 
-        // Compute true Levenshtein alignment so every rule checks REAL local edits, never unrelated letters!
+        // Compute true phonetic-aware Levenshtein alignment so every rule checks REAL local edits!
         List<EditOp> ops = align(s, t);
         boolean[] targetChanged = new boolean[t.length()];
         int insertions = 0;
@@ -150,7 +148,18 @@ public final class WordDiff {
             }
         }
 
+        // Context-aware Eselsbrücken: only fire when the matching error actually occurred!
+        if (!joinedCompound) {
+            String esel = matchContextEselsbruecke(s, t, ops, targetChanged, subs);
+            if (esel != null) {
+                return capitalizeFirst(esel);
+            }
+        }
+
         // 1. Plain, everyday child-friendly tips (zero grammar jargon!)
+        if (s.endsWith("ich") && t.endsWith("ig")) {
+            hints.add("mit -ig am Ende");
+        }
         if (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) {
             hints.add("mit äu statt eu");
         } else if (subs.contains("e->ä")) {
@@ -161,6 +170,12 @@ public final class WordDiff {
             hints.add("mit ö statt o");
         } else if (subs.contains("u->ü")) {
             hints.add("mit ü statt u");
+        } else if (subs.contains("ö->o")) {
+            hints.add("mit o statt ö");
+        } else if (subs.contains("ü->u")) {
+            hints.add("mit u statt ü");
+        } else if (subs.contains("ä->e")) {
+            hints.add("mit e statt ä");
         }
 
         if (subs.contains("f->v")) {
@@ -221,6 +236,11 @@ public final class WordDiff {
             hints.add("mit leisem h");
         }
 
+        // 3b. Missing vocalized 'r' after vowel (e.g. potal -> Portal, fabe -> Farbe, kutz -> kurz)
+        if (hints.isEmpty() && hasInsertedPostVocalicR(ops, t)) {
+            hints.add("mit r");
+        }
+
         // 4. Clean singular/plural fallback (leave empty rather than generic "Schau genau hin!")
         if (hints.isEmpty()) {
             if (deletions == 1 && insertions == 0 && subs.isEmpty()) {
@@ -244,17 +264,61 @@ public final class WordDiff {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
+    private static String matchContextEselsbruecke(String s, String t, List<EditOp> ops, boolean[] targetChanged, Set<String> subs) {
+        if (t.equals("gibt")) return subs.contains("p->b") ? "wie geben!" : null;
+        if (t.equals("viel") || t.equals("vielleicht")) {
+            return (subs.contains("f->v") && isInsertedOrChangedEAfterI(ops, t)) ? "mit v und ie!" : null;
+        }
+        if (t.equals("bevor")) return subs.contains("f->v") ? "mit v statt f!" : null;
+        if (t.equals("bettwäsche") || t.equals("wäsche")) return subs.contains("e->ä") ? "wie waschen!" : null;
+        if (t.equals("häuser") || t.equals("häusern")) return (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) ? "wie Haus!" : null;
+        if (t.equals("bäume")) return (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) ? "wie Baum!" : null;
+        if (t.equals("läuft")) return (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) ? "wie laufen!" : null;
+        if (t.equals("käufer")) return (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) ? "wie kaufen!" : null;
+        if (t.equals("träume")) return (hasChangedPattern(t, targetChanged, "äu") && s.contains("eu")) ? "wie Traum!" : null;
+        if (t.equals("bewohner") || t.equals("wohnen") || t.equals("kohle") || t.equals("fahren")) {
+            return hasTrueSilentH(ops, t) ? "mit leisem h!" : null;
+        }
+        return KID_ESELSBRUECKEN.get(t);
+    }
+
+    private static boolean hasInsertedPostVocalicR(List<EditOp> ops, String t) {
+        for (EditOp op : ops) {
+            if (op.type == 'I' && op.to == 'r' && op.targetPos > 0 && isVowel(t.charAt(op.targetPos - 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPhoneticPair(char a, char b) {
+        return (a == 'e' && b == 'ä') || (a == 'ä' && b == 'e')
+            || (a == 'a' && b == 'ä') || (a == 'ä' && b == 'a')
+            || (a == 'o' && b == 'ö') || (a == 'ö' && b == 'o')
+            || (a == 'u' && b == 'ü') || (a == 'ü' && b == 'u')
+            || (a == 'f' && b == 'v') || (a == 'v' && b == 'f')
+            || (a == 'p' && b == 'b') || (a == 'b' && b == 'p')
+            || (a == 't' && b == 'd') || (a == 'd' && b == 't')
+            || (a == 'k' && b == 'g') || (a == 'g' && b == 'k')
+            || (a == 's' && b == 'ß') || (a == 'ß' && b == 's')
+            || (a == 's' && b == 'z') || (a == 'z' && b == 's');
+    }
+
     private static List<EditOp> align(String s, String t) {
         int m = s.length();
         int n = t.length();
+        // Cost scale: Match=0, Phonetic-Sub=2, Ins/Del=3, Unrelated-Sub=4
+        // Ensures "geferlich->gefährlich" aligns e->ä + I(h) and "zusamenn->zusammen" aligns I(m) + D(n)!
         int[][] dp = new int[m + 1][n + 1];
-        for (int i = 0; i <= m; i++) dp[i][0] = i;
-        for (int j = 0; j <= n; j++) dp[0][j] = j;
+        for (int i = 1; i <= m; i++) dp[i][0] = i * 3;
+        for (int j = 1; j <= n; j++) dp[0][j] = j * 3;
 
         for (int i = 1; i <= m; i++) {
+            char ca = s.charAt(i - 1);
             for (int j = 1; j <= n; j++) {
-                int cost = (s.charAt(i - 1) == t.charAt(j - 1)) ? 0 : 1;
-                dp[i][j] = Math.min(dp[i - 1][j - 1] + cost, Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1));
+                char cb = t.charAt(j - 1);
+                int subCost = (ca == cb) ? 0 : (isPhoneticPair(ca, cb) ? 2 : 4);
+                dp[i][j] = Math.min(dp[i - 1][j - 1] + subCost, Math.min(dp[i - 1][j] + 3, dp[i][j - 1] + 3));
             }
         }
 
@@ -265,11 +329,22 @@ public final class WordDiff {
                 ops.add(new EditOp('M', s.charAt(i - 1), t.charAt(j - 1), j - 1));
                 i--;
                 j--;
-            } else if (i > 0 && j > 0 && dp[i][j] == dp[i - 1][j - 1] + 1) {
-                ops.add(new EditOp('S', s.charAt(i - 1), t.charAt(j - 1), j - 1));
-                i--;
-                j--;
-            } else if (j > 0 && dp[i][j] == dp[i][j - 1] + 1) {
+            } else if (i > 0 && j > 0) {
+                int subCost = isPhoneticPair(s.charAt(i - 1), t.charAt(j - 1)) ? 2 : 4;
+                if (dp[i][j] == dp[i - 1][j - 1] + subCost) {
+                    ops.add(new EditOp('S', s.charAt(i - 1), t.charAt(j - 1), j - 1));
+                    i--;
+                    j--;
+                    continue;
+                }
+                if (dp[i][j] == dp[i][j - 1] + 3) {
+                    ops.add(new EditOp('I', '\0', t.charAt(j - 1), j - 1));
+                    j--;
+                } else {
+                    ops.add(new EditOp('D', s.charAt(i - 1), '\0', -1));
+                    i--;
+                }
+            } else if (j > 0) {
                 ops.add(new EditOp('I', '\0', t.charAt(j - 1), j - 1));
                 j--;
             } else {

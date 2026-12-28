@@ -79,6 +79,15 @@ public final class GermanPhonetics {
         Map.entry("bisin", List.of("bisschen")),
         Map.entry("uterwks", List.of("unterwegs")),
         Map.entry("insoldi", List.of("Entschuldigung")),
+        Map.entry("file", List.of("viele")),
+        Map.entry("hunt", List.of("Hund")),
+        Map.entry("walt", List.of("Wald")),
+        Map.entry("berk", List.of("Berg")),
+        Map.entry("stelen", List.of("stehlen", "stellen")),
+        Map.entry("stak", List.of("stark", "Stack")),
+        Map.entry("smarakt", List.of("Smaragd")),
+        Map.entry("ekelich", List.of("ekelig")),
+        Map.entry("keien", List.of("keine")),
         Map.entry("neder", List.of("Nether")),
         Map.entry("redsdon", List.of("Redstone")),
         Map.entry("pilligar", List.of("Pillager")),
@@ -97,14 +106,28 @@ public final class GermanPhonetics {
         Map.entry("gets", List.of("geht's", "geht"))
     );
 
-    /** Words that should never be suggested to children under 9. */
+    /** Words that should never be suggested to children under 9 (vulgar/obscure/surnames). */
     private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
         "libidinös", "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
         "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
-        "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen", "spas"
+        "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
+        "spas", "vögel", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich"
     );
 
+    /** Common everyday/Minecraft nouns whose lowercase forms happen to be rare verb imperatives in Hunspell. */
+    private static final Set<String> PREFER_CAPITALIZED_NOUNS = Set.of(
+        "platz", "schule", "freund", "fackel", "diamanten", "diamant", "smaragd",
+        "wurm", "vogel", "garten", "bäcker", "rüstung", "zucker", "schatz", "blitz",
+        "katze", "hund", "kind", "wald", "berg", "tag", "geld", "haus", "häuser",
+        "baum", "bäume", "maus", "mäuse", "portal", "monster", "zombie", "schwert", "kiste"
+    );
+
+    public static boolean preferCapitalizedNoun(String lower) {
+        return PREFER_CAPITALIZED_NOUNS.contains(lower);
+    }
+
     private final Map<String, List<FreqWord>> phoneticBuckets = new HashMap<>();
+    private final Map<String, List<FreqWord>> phoneticDeleteBuckets = new HashMap<>();
     private final Map<String, List<FreqWord>> cologneBuckets = new HashMap<>();
     private final Map<String, FreqWord> byLower = new HashMap<>();
     private final List<FreqWord> allWords = new ArrayList<>();
@@ -122,6 +145,13 @@ public final class GermanPhonetics {
         String pKey = grundschulKey(lower);
         if (!pKey.isEmpty()) {
             phoneticBuckets.computeIfAbsent(pKey, k -> new ArrayList<>()).add(fw);
+            // SymSpell 1-char deletion index for top 15k words: finds missing letters in input (e.g. bwoner -> Bewohner, potal -> Portal) in O(1)!
+            if (rank < 15_000 && pKey.length() >= 4) {
+                for (int i = 0; i < pKey.length(); i++) {
+                    String del = pKey.substring(0, i) + pKey.substring(i + 1);
+                    phoneticDeleteBuckets.computeIfAbsent(del, k -> new ArrayList<>()).add(fw);
+                }
+            }
         }
         String cKey = cologneCode(lower);
         if (!cKey.isEmpty()) {
@@ -162,11 +192,14 @@ public final class GermanPhonetics {
         String cKey = cologneCode(lower);
         addBucketCandidates(lower, cologneBuckets.get(cKey), 0.25, scored);
 
-        // 3. Single-char edit neighbors of the phonetic key (for missing/extra consonant like bwoner -> Bewohner, mackiren -> markieren)
+        // 3. Single-char edit neighbors of the phonetic key:
+        //    - phoneticDeleteBuckets.get(pKey) finds words where input is MISSING a letter (bwoner -> Bewohner, potal -> Portal, kutz -> kurz)
+        //    - phoneticBuckets.get(del(pKey)) finds words where input has an EXTRA letter (ioch -> ich)
         if (pKey.length() >= 3 && scored.size() < limit * 2) {
+            addBucketCandidates(lower, phoneticDeleteBuckets.get(pKey), 0.45, scored);
             for (int i = 0; i < pKey.length(); i++) {
                 String del = pKey.substring(0, i) + pKey.substring(i + 1);
-                addBucketCandidates(lower, phoneticBuckets.get(del), 0.55, scored);
+                addBucketCandidates(lower, phoneticBuckets.get(del), 0.50, scored);
             }
         }
 
@@ -215,9 +248,13 @@ public final class GermanPhonetics {
      */
     public static String grundschulKey(String word) {
         String s = word.toLowerCase(Locale.GERMAN);
+        // Unify German "-ig" / "-ich" endings (e.g. heslig/hässlich, fertich/fertig, richtich/richtig)
+        s = s.replaceAll("ig(?=$|e$|en$|er$|es$|em$|st$|t$)", "iX");
         s = s.replace("sch", "X")
              .replace("ch", "X")
              .replace("sh", "X")
+             .replace("th", "t")
+             .replace("dt", "t")
              .replace("ck", "k")
              .replace("tz", "s")
              .replace("ts", "s")
@@ -235,8 +272,8 @@ public final class GermanPhonetics {
         char prev = 0;
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            // Drop silent h after vowel
-            if (c == 'h' && i > 0 && isVowel(s.charAt(i - 1))) {
+            // Drop silent h after vowel or diphthong (O, A)
+            if (c == 'h' && i > 0 && isVowelOrDiphthong(s.charAt(i - 1))) {
                 continue;
             }
             char mapped = switch (c) {
@@ -310,8 +347,8 @@ public final class GermanPhonetics {
     }
 
     /**
-     * Weighted Damerau-Levenshtein distance where German phonetic substitutions
-     * (f/v, e/ä, b/p, d/t, s/z, k/g, doubled letters, silent h, ie/i) have very low cost.
+     * Weighted Damerau-Levenshtein distance with German Grundschul multigraph transitions
+     * (ss/ß, eu/äu, ai/ei, ck/k, tz/z, ie/i, Vh/V, sch/sh, -ig/-ich, ch/h, vocalized r).
      */
     public static double weightedDistance(String a, String b) {
         int m = a.length();
@@ -325,21 +362,100 @@ public final class GermanPhonetics {
             for (int j = 1; j <= n; j++) {
                 char cb = b.charAt(j - 1);
                 double subCost = (ca == cb) ? 0.0 : substitutionCost(ca, cb);
-                double delCost = (i > 1 && ca == a.charAt(i - 2)) || (ca == 'h' && i > 1 && isVowel(a.charAt(i - 2))) ? 0.35 : 1.0;
-                double insCost = (j > 1 && cb == b.charAt(j - 2)) || (cb == 'h' && j > 1 && isVowel(b.charAt(j - 2))) || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i') ? 0.35 : 1.0;
+                double delCost = (i > 1 && ca == a.charAt(i - 2)) ? 0.20
+                    : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
+                        || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.35 : 1.0;
+                double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
+                    : ((cb == 'h' && j > 1 && isVowel(b.charAt(j - 2)))
+                        || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.35 : 1.0;
 
                 double best = Math.min(
                     dp[i - 1][j - 1] + subCost,
                     Math.min(dp[i - 1][j] + delCost, dp[i][j - 1] + insCost)
                 );
+
                 // Adjacent transposition (e.g. "keien" -> "keine")
                 if (i > 1 && j > 1 && ca == b.charAt(j - 2) && a.charAt(i - 2) == cb) {
                     best = Math.min(best, dp[i - 2][j - 2] + 0.5);
                 }
+
+                // 2-to-1 multigraph (a[i-2..i] <-> b[j-1])
+                if (i >= 2) {
+                    double c21 = multigraph2to1(a.charAt(i - 2), ca, cb, i > 2 ? a.charAt(i - 3) : 0);
+                    if (c21 < 9.0) best = Math.min(best, dp[i - 2][j - 1] + c21);
+                }
+                // 1-to-2 multigraph (a[i-1] <-> b[j-2..j])
+                if (j >= 2) {
+                    double c12 = multigraph2to1(b.charAt(j - 2), cb, ca, j > 2 ? b.charAt(j - 3) : 0);
+                    if (c12 < 9.0) best = Math.min(best, dp[i - 1][j - 2] + c12);
+                }
+                // 2-to-2 multigraph (a[i-2..i] <-> b[j-2..j])
+                if (i >= 2 && j >= 2) {
+                    double c22 = multigraph2to2(a.charAt(i - 2), ca, b.charAt(j - 2), cb);
+                    if (c22 < 9.0) best = Math.min(best, dp[i - 2][j - 2] + c22);
+                }
+                // 3-to-2 / 2-to-3 multigraph (sch <-> sh/ch, scht <-> st, schp <-> sp, chs <-> x)
+                if (i >= 3 && j >= 2) {
+                    double c32 = multigraph3to2(a.charAt(i - 3), a.charAt(i - 2), ca, b.charAt(j - 2), cb);
+                    if (c32 < 9.0) best = Math.min(best, dp[i - 3][j - 2] + c32);
+                }
+                if (i >= 2 && j >= 3) {
+                    double c23 = multigraph3to2(b.charAt(j - 3), b.charAt(j - 2), cb, a.charAt(i - 2), ca);
+                    if (c23 < 9.0) best = Math.min(best, dp[i - 2][j - 3] + c23);
+                }
+                // 3-to-1 / 1-to-3: chs <-> x
+                if (i >= 3 && a.charAt(i - 3) == 'c' && a.charAt(i - 2) == 'h' && ca == 's' && cb == 'x') {
+                    best = Math.min(best, dp[i - 3][j - 1] + 0.30);
+                }
+                if (j >= 3 && b.charAt(j - 3) == 'c' && b.charAt(j - 2) == 'h' && cb == 's' && ca == 'x') {
+                    best = Math.min(best, dp[i - 1][j - 3] + 0.30);
+                }
+
                 dp[i][j] = best;
             }
         }
         return dp[m][n];
+    }
+
+    private static double multigraph2to1(char p1, char p2, char single, char beforeP1) {
+        if (p1 == 's' && p2 == 's' && single == 'ß') return 0.15;
+        if (p1 == 'c' && p2 == 'k' && single == 'k') return 0.20;
+        if (p1 == 't' && p2 == 'z' && single == 'z') return 0.20;
+        if (p1 == 'i' && p2 == 'e' && single == 'i') return 0.20;
+        if (isVowel(p1) && p2 == 'h' && single == p1) return 0.20;
+        if (p1 == 't' && p2 == 's' && single == 'z') return 0.25;
+        if (p1 == 'd' && p2 == 's' && single == 'z') return 0.25;
+        if (p1 == 'p' && p2 == 'f' && single == 'f') return 0.25;
+        if (p1 == 'p' && p2 == 'h' && single == 'f') return 0.25;
+        if (p1 == 't' && p2 == 'h' && single == 't') return 0.25;
+        if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
+        if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
+        if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
+        if ((p1 == 'k' || p1 == 'g') && p2 == 's' && single == 'x') return 0.30;
+        if (isVowel(p1) && p2 == 'r' && single == p1) return 0.45;
+        return 10.0;
+    }
+
+    private static double multigraph2to2(char a1, char a2, char b1, char b2) {
+        if ((a1 == 'e' && a2 == 'u' && b1 == 'ä' && b2 == 'u') || (a1 == 'ä' && a2 == 'u' && b1 == 'e' && b2 == 'u')) return 0.15;
+        if ((a1 == 'a' && a2 == 'i' && b1 == 'e' && b2 == 'i') || (a1 == 'e' && a2 == 'i' && b1 == 'a' && b2 == 'i')) return 0.15;
+        if (((a1 == 'e' || a1 == 'ä') && a2 == 'u' && b1 == 'o' && b2 == 'i') || (a1 == 'o' && a2 == 'i' && (b1 == 'e' || b1 == 'ä') && b2 == 'u')) return 0.25;
+        if ((a1 == 't' && a2 == 's' && b1 == 't' && b2 == 'z') || (a1 == 't' && a2 == 'z' && b1 == 't' && b2 == 's')) return 0.25;
+        if ((a1 == 's' && a2 == 'h' && b1 == 'c' && b2 == 'h') || (a1 == 'c' && a2 == 'h' && b1 == 's' && b2 == 'h')) return 0.25;
+        if ((a1 == 'q' && a2 == 'u' && b1 == 'k' && (b2 == 'w' || b2 == 'f')) || (b1 == 'q' && b2 == 'u' && a1 == 'k' && (a2 == 'w' || a2 == 'f'))) return 0.25;
+        return 10.0;
+    }
+
+    private static double multigraph3to2(char t1, char t2, char t3, char d1, char d2) {
+        if (t1 == 's' && t2 == 'c' && t3 == 'h') {
+            if (d1 == 's' && d2 == 'h') return 0.20;
+            if (d1 == 'c' && d2 == 'h') return 0.30;
+        }
+        return 10.0;
+    }
+
+    private static boolean isVowelOrDiphthong(char c) {
+        return isVowel(c) || c == 'O' || c == 'A';
     }
 
     private static double substitutionCost(char a, char b) {

@@ -145,9 +145,12 @@ public final class TextTokenizer {
     private static boolean hasLongRun(String word) {
         int run = 1;
         for (int i = 1; i < word.length(); i++) {
-            if (Character.toLowerCase(word.charAt(i)) == Character.toLowerCase(word.charAt(i - 1))) {
+            char cur = Character.toLowerCase(word.charAt(i));
+            if (cur == Character.toLowerCase(word.charAt(i - 1))) {
                 run++;
-                if (run >= 3) return true;
+                boolean isVowel = "aeiouäöü".indexOf(cur) >= 0;
+                // Vowels stretched 3+ times ("sooo", "jaaa") are chat emphasis; consonants only at 4+ so "immmer"/"schwimmm" are still caught!
+                if ((isVowel && run >= 3) || (!isVowel && run >= 4)) return true;
             } else {
                 run = 1;
             }

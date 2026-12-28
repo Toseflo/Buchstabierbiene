@@ -14,7 +14,7 @@
 
 <img src="docs/screenshots/01_chat_suggestions.png" alt="Buchstabierbiene im Minecraft-Chat" width="680"/>
 
-*Direkt über jedem Fehlerwort — geänderte Buchstaben leuchten gelb auf, schräge Pfeile (`↙` / `↘`) zeigen genau auf das passende Wort.*
+*Direkt über dem getippten Wort — schwierige Buchstaben leuchten gelb auf, schräge Pfeile (`↙` / `↘`) zeigen genau auf das passende Wort.*
 
 </div>
 
@@ -39,10 +39,10 @@
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). |
 | ✏️ **„Schreiben nach Gehör“** | Speziell für Kinder bis ca. 9 Jahre entwickelt: erkennt typische Grundschul-Lautfehler (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und meckert nicht über normale Kleinschreibung oder Minecraft-Begriffe. |
-| 📒 **Eigenes Bienen-Heft** | Persönliche Stolperwörter landen im liebevoll gestalteten Schulheft — dort steht immer nur die **richtige** Schreibweise mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
-| 🍯 **Honigwaben statt Noten** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt. |
-| ⌨️ **Selbst abtippen (optional)** | Auf Wunsch ersetzt ein Klick das Wort nicht automatisch, sondern zeigt es als ruhige Vorlage zum Selbst-Abschreiben. |
-| 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran, es freundlicher zu sagen — ohne Schimpfen, ohne das böse Wort zu wiederholen und ohne den Chat zu blockieren. |
+| 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und einfacher Eselsbrücke (*„Wie Haus!“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf** und das freiwillige *„Schau – Merk – Tipp!“*-Üben. |
+| 🍯 **Honigwaben & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. |
+| ⌨️ **Selbst abtippen (optional)** | Auf Wunsch wird das Wort beim Klick nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. |
+| 🤝 **Freundlicher Umgangston** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger, ohne das Schimpfwort zu wiederholen und ohne den Chat zu blockieren. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
 ---
