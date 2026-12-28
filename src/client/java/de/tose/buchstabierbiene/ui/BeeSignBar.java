@@ -63,8 +63,10 @@ public final class BeeSignBar {
         Font font = Minecraft.getInstance().font;
         int barY = Math.min(screenHeight - 54, screenHeight / 4 + 114);
 
-        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
-        if (cfg.familyFriendlyHint && warning.isPresent()) {
+        Optional<FamilyFriendlyFilter.Warning> warning = cfg.familyFriendlyHint
+            ? tracker.visibleWarning(text, text.length(), now)
+            : Optional.empty();
+        if (warning.isPresent()) {
             String msg = warning.get().message();
             int bw = font.width(msg) + 34;
             int bx = (screenWidth - bw) / 2;

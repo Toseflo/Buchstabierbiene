@@ -42,6 +42,22 @@ public final class AsyncSpellTracker {
     }
 
     /**
+     * Returns the friendly-language warning only once the word is finished (space/punctuation)
+     * or after the 1.5s typing pause, so harmless words never trigger a premature flash mid-word.
+     */
+    public Optional<FamilyFriendlyFilter.Warning> visibleWarning(String text, int cursorPos, long now) {
+        Optional<FamilyFriendlyFilter.Warning> opt = currentWarning;
+        if (opt.isEmpty()) return opt;
+        FamilyFriendlyFilter.Warning w = opt.get();
+        if (w.end() > text.length()) return Optional.empty();
+        if (w.end() < text.length() && Character.isLetter(text.charAt(w.end()))) return Optional.empty();
+        if (now - lastEditMs < TYPING_PAUSE_MS && cursorPos >= w.start() && cursorPos <= w.end()) {
+            return Optional.empty();
+        }
+        return opt;
+    }
+
+    /**
      * Schedules an asynchronous 35ms-debounced spellcheck for newText.
      * Pass resetPause=true when switching lines so already-written words show immediately.
      */

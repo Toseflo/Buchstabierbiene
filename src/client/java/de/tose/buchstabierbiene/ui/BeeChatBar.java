@@ -119,8 +119,11 @@ public final class BeeChatBar {
         }
 
         // 1. Draw friendly wavy underlines beneath misspelled words
-        if (cfg.showUnderline && (!tracker.currentIssues().isEmpty() || (cfg.familyFriendlyHint && tracker.currentWarning().isPresent()))) {
-            drawUnderlines(graphics, text, active);
+        Optional<FamilyFriendlyFilter.Warning> visibleWarn = cfg.familyFriendlyHint
+            ? tracker.visibleWarning(text, input.getCursorPosition(), now)
+            : Optional.empty();
+        if (cfg.showUnderline && (!tracker.currentIssues().isEmpty() || visibleWarn.isPresent())) {
+            drawUnderlines(graphics, text, active, visibleWarn);
         }
 
         int barH = 22;
@@ -159,7 +162,7 @@ public final class BeeChatBar {
 
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right:
         // single unified speech bubble "[ Alles GROSS — Feststelltaste noch an?  [Ausschalten?] ]▸ 🐝"
-        if (cfg.familyFriendlyHint && tracker.currentWarning().isEmpty() && isAccidentalCapsLock(text)) {
+        if (cfg.familyFriendlyHint && visibleWarn.isEmpty() && isAccidentalCapsLock(text)) {
             String btnLabel = "Ausschalten?";
             int bw = font.width(btnLabel) + 10;
             String msg = "Alles GROSS — Feststelltaste noch an?";
@@ -201,12 +204,11 @@ public final class BeeChatBar {
         // 5. Speech bubble right next to the bee (as if the bee is saying it!):
         // Friendly-language reminder takes priority over praise, while keeping spelling columns visible on the left!
         int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
-        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
-        boolean hasFriendlyWarn = cfg.familyFriendlyHint && warning.isPresent();
+        boolean hasFriendlyWarn = visibleWarn.isPresent();
         if (hasFriendlyWarn || celebrating) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int freeSpace = bubbleRight - colsRightEdge - 8;
-            String bubbleMsg = hasFriendlyWarn ? warning.get().message() : praiseText;
+            String bubbleMsg = hasFriendlyWarn ? visibleWarn.get().message() : praiseText;
             int bBg = hasFriendlyWarn ? WARN_BG : PRAISE_BG;
             int bBorder = hasFriendlyWarn ? WARN_BORDER : PRAISE_BORDER;
             int bText = hasFriendlyWarn ? WARN_TEXT : 0xFFBBF7D0;
@@ -683,7 +685,7 @@ public final class BeeChatBar {
         return best;
     }
 
-    private void drawUnderlines(GuiGraphicsExtractor graphics, String text, SpellEngine.Issue active) {
+    private void drawUnderlines(GuiGraphicsExtractor graphics, String text, SpellEngine.Issue active, Optional<FamilyFriendlyFilter.Warning> warning) {
         EditBoxAccessor acc = (EditBoxAccessor) input;
         Font font = acc.buchstabierbiene$font();
         int displayPos = acc.buchstabierbiene$displayPos();
@@ -696,8 +698,7 @@ public final class BeeChatBar {
         long now = System.currentTimeMillis();
 
         // Clearly highlight any unfriendly word directly inside the chat input (soft coral highlight + bold wavy underline)
-        Optional<FamilyFriendlyFilter.Warning> warning = tracker.currentWarning();
-        if (ModConfig.get().familyFriendlyHint && warning.isPresent()) {
+        if (warning.isPresent()) {
             FamilyFriendlyFilter.Warning warn = warning.get();
             if (warn.end() > displayPos) {
                 int visStart = Math.max(0, warn.start() - displayPos);
