@@ -421,7 +421,7 @@ public final class BienenHeftScreen extends Screen {
         "Kleine Biene", "Honigsammler", "Wort-Bienchen", "Honig-Profi",
         "Super-Biene", "Waben-Meister", "Schreib-Champion", "Goldene Biene"
     };
-    private static final int[] ALL_RANK_GOALS = {0, 5, 15, 30, 60, 100, 160, 250};
+    private static final int[] ALL_RANK_GOALS = {0, 10, 30, 75, 150, 300, 600, 1000};
 
     private void renderRanksPage(GuiGraphicsExtractor g, int topY, int areaH, int bees) {
         int left = marginX + 8;
@@ -805,37 +805,28 @@ public final class BienenHeftScreen extends Screen {
         }
     }
 
+    private static int getRankIndex(int bees) {
+        int idx = 0;
+        for (int i = 0; i < ALL_RANK_GOALS.length; i++) {
+            if (bees >= ALL_RANK_GOALS[i]) idx = i;
+        }
+        return idx;
+    }
+
     private static String getBeeRank(int bees) {
-        if (bees >= 250) return "Goldene Biene";
-        if (bees >= 160) return "Schreib-Champion";
-        if (bees >= 100) return "Waben-Meister";
-        if (bees >= 60) return "Super-Biene";
-        if (bees >= 30) return "Honig-Profi";
-        if (bees >= 15) return "Wort-Bienchen";
-        if (bees >= 5) return "Honigsammler";
-        return "Kleine Biene";
+        return ALL_RANK_NAMES[getRankIndex(bees)];
     }
 
     private static int[] getRankBounds(int bees) {
-        if (bees >= 250) return new int[]{250, 250};
-        if (bees >= 160) return new int[]{160, 250};
-        if (bees >= 100) return new int[]{100, 160};
-        if (bees >= 60) return new int[]{60, 100};
-        if (bees >= 30) return new int[]{30, 60};
-        if (bees >= 15) return new int[]{15, 30};
-        if (bees >= 5) return new int[]{5, 15};
-        return new int[]{0, 5};
+        int idx = getRankIndex(bees);
+        int min = ALL_RANK_GOALS[idx];
+        int max = (idx + 1 < ALL_RANK_GOALS.length) ? ALL_RANK_GOALS[idx + 1] : min;
+        return new int[]{min, max};
     }
 
     private static String getNextRankName(int bees) {
-        if (bees >= 250) return null;
-        if (bees >= 160) return "Goldene Biene";
-        if (bees >= 100) return "Schreib-Champion";
-        if (bees >= 60) return "Waben-Meister";
-        if (bees >= 30) return "Super-Biene";
-        if (bees >= 15) return "Honig-Profi";
-        if (bees >= 5) return "Wort-Bienchen";
-        return "Honigsammler";
+        int idx = getRankIndex(bees);
+        return (idx + 1 < ALL_RANK_NAMES.length) ? ALL_RANK_NAMES[idx + 1] : null;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package de.tose.buchstabierbiene;
 
+import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.ui.BeeSprite;
 import de.tose.buchstabierbiene.ui.BienenHeftScreen;
 import de.tose.buchstabierbiene.ui.HoneyUi;
@@ -9,11 +10,12 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Self-explanatory, warm honey-themed settings screen for Buchstabierbiene:
- * Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270).
+ * 3-button strictness selector + balanced 2x5 grid (zero scrolling even at 480x270).
  */
 public final class ModConfigScreen extends Screen {
     private final Screen parent;
-    private int leftX, colW, gapX, fullW, topY;
+    private int leftX, colW, gapX, fullW, topY, strictY, strictBtnH, strictDescY;
+    private HoneyUi.HoneyButton relaxedBtn, normalBtn, strictBtn;
 
     public ModConfigScreen(Screen parent) {
         super(Component.literal("Buchstabierbiene — Einstellungen"));
@@ -28,27 +30,42 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
-        boolean roomy = this.height >= 295;
-        int strictH = roomy ? 22 : 20;
+        boolean roomy = this.height >= 310;
+        strictBtnH = roomy ? 19 : 17;
+        int strictBlockH = strictBtnH + 13;
         int cardH = roomy ? 34 : 29;
-        int stepY = roomy ? 38 : 32;
-        int totalH = 34 + strictH + 6 + stepY * 5 + 6 + 22;
+        int stepY = roomy ? 38 : 31;
+        int totalH = 34 + strictBlockH + 4 + stepY * 5 + 4 + 22;
         topY = Math.max(4, (this.height - totalH) / 2);
 
-        // Prominent full-width strictness selector bar right below header
-        int strictY = topY + 34;
-        this.addRenderableWidget(new HoneyUi.HoneyButton(
-            leftX, strictY, fullW, strictH,
-            strictnessLabel(cfg.safeStrictness()),
-            HoneyUi.ButtonStyle.SECONDARY,
-            () -> {
-                cfg.strictness = cfg.safeStrictness().next();
-                BuchstabierbieneClient.engine().setStrictness(cfg.strictness);
-                this.rebuildWidgets();
-            }
+        // 3 side-by-side strictness buttons (Locker | Normal | Streng) + live description line
+        strictY = topY + 35;
+        strictDescY = strictY + strictBtnH + 3;
+        int segGap = 6;
+        int segW = (fullW - segGap * 2) / 3;
+        int lastSegW = fullW - segW * 2 - segGap * 2;
+        SpellEngine.Strictness active = cfg.safeStrictness();
+
+        relaxedBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX, strictY, segW, strictBtnH,
+            Component.literal("Strenge: Locker"),
+            active == SpellEngine.Strictness.RELAXED ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> selectStrictness(SpellEngine.Strictness.RELAXED)
+        ));
+        normalBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX + segW + segGap, strictY, segW, strictBtnH,
+            Component.literal("Strenge: Normal"),
+            active == SpellEngine.Strictness.NORMAL ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> selectStrictness(SpellEngine.Strictness.NORMAL)
+        ));
+        strictBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX + (segW + segGap) * 2, strictY, lastSegW, strictBtnH,
+            Component.literal("Strenge: Streng"),
+            active == SpellEngine.Strictness.STRICT ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> selectStrictness(SpellEngine.Strictness.STRICT)
         ));
 
-        int startY = strictY + strictH + 6;
+        int startY = strictY + strictBlockH + 4;
 
         // Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270!)
         // Left column: Lernen & Sprache
@@ -126,11 +143,18 @@ public final class ModConfigScreen extends Screen {
         ));
     }
 
-    private static Component strictnessLabel(de.tose.buchstabierbiene.core.SpellEngine.Strictness mode) {
+    private void selectStrictness(SpellEngine.Strictness mode) {
+        ModConfig cfg = ModConfig.get();
+        cfg.strictness = mode;
+        BuchstabierbieneClient.engine().setStrictness(mode);
+        this.rebuildWidgets();
+    }
+
+    private static String strictnessDescription(SpellEngine.Strictness mode) {
         return switch (mode) {
-            case RELAXED -> Component.literal("Strenge: Locker  —  erlaubt auch Umgangssprache (is, nich, net)");
-            case NORMAL -> Component.literal("Strenge: Normal  —  ausgewogen für Kinder im Chat (Standard)");
-            case STRICT -> Component.literal("Strenge: Streng  —  Schul-Übungsmodus (sauberes Hochdeutsch)");
+            case RELAXED -> "Locker: entspannt für den Chat — erlaubt auch Umgangssprache (is, nich, net)";
+            case NORMAL -> "Normal: ausgewogen für Kinder im Chat (Standard)";
+            case STRICT -> "Streng: Schul-Übungsmodus — prüft auch Umgangssprache & sauberes Hochdeutsch";
         };
     }
 
@@ -147,6 +171,15 @@ public final class ModConfigScreen extends Screen {
         graphics.text(this.font, "Buchstabierbiene — Einstellungen", leftX + 34, topY + 2, HoneyUi.TEXT_GOLD, true);
         graphics.text(this.font, "Klicke auf eine Karte, um sie an- oder auszuschalten.", leftX + 34, topY + 15, HoneyUi.TEXT_SUBTITLE, false);
         graphics.fill(leftX, topY + 32, leftX + fullW, topY + 33, 0x44F59E0B);
+
+        // Live description for hovered (or currently active) strictness mode
+        SpellEngine.Strictness preview = ModConfig.get().safeStrictness();
+        if (relaxedBtn != null && relaxedBtn.isHovered()) preview = SpellEngine.Strictness.RELAXED;
+        else if (normalBtn != null && normalBtn.isHovered()) preview = SpellEngine.Strictness.NORMAL;
+        else if (strictBtn != null && strictBtn.isHovered()) preview = SpellEngine.Strictness.STRICT;
+        String desc = this.font.plainSubstrByWidth(strictnessDescription(preview), fullW);
+        int dx = leftX + (fullW - this.font.width(desc)) / 2;
+        graphics.text(this.font, desc, dx, strictDescY, HoneyUi.TEXT_SUBTITLE, false);
     }
 
     @Override
