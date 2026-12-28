@@ -24,11 +24,11 @@ public final class BeeSprite {
      */
     public static void drawBee(GuiGraphicsExtractor g, int x, int y, int scale, boolean celebrating) {
         long now = System.currentTimeMillis();
-        // Gentle hover bobbing (or happy bounce when celebrating)
+        // Calm, slow hover bobbing (or cheerful gentle bounce when celebrating)
         int bob = celebrating
-            ? -(int) Math.round(Math.abs(Math.sin(now / 110.0)) * 3.0 * scale)
-            : (int) Math.round(Math.sin(now / 360.0) * 1.2);
-        boolean wingsUp = ((now / (celebrating ? 90 : 170)) % 2) == 0;
+            ? -(int) Math.round(Math.abs(Math.sin(now / 180.0)) * 2.5 * scale)
+            : (int) Math.round(Math.sin(now / 850.0) * 1.0);
+        boolean wingsUp = ((now / (celebrating ? 160 : 380)) % 2) == 0;
 
         int bx = x;
         int by = y + bob;

@@ -122,6 +122,23 @@
 ---
 
 <details>
+<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (1.000 Testsätze)</strong></summary>
+
+<br/>
+
+Getestet an **1.000 deutschen Grundschul- & Minecraft-Sätzen** *(700 Sätze mit typischen Kinder-Lautfehlern über 7 Fehlerkategorien + 300 fehlerfreie Minecraft-Chat-Sätze inkl. Begrüßungen, Spitznamen und Spielbegriffen)*:
+
+| Mod | Fehler erkannt | **Top-1 Treffer** | **Top-3 Treffer** | Fehlalarme *(300 saubere Sätze)* |
+| :--- | :---: | :---: | :---: | :---: |
+| **🐝 Buchstabierbiene** | **99,4 %** | **98,9 %** | **99,4 %** | **3,3 %** *(10 Sätze)* |
+| Chat Spellcheck *(2.0.1)* | 97,1 % | 45,1 % | 57,7 % | 53,3 % *(160 Sätze)* |
+| Spell Checker *(Mrbysco 16.0)* | 98,9 % | 60,0 % | 72,0 % | 76,7 % *(230 Sätze)* |
+
+*Der größte Unterschied entsteht bei typischen Grundschul-Lautfehlern (`ie/i`, `f/v`, `eu/äu`, `ss/ß`, `ck/tz`, `-ig/-ich`, `sch/sh`) sowie bei Minecraft-Wörtern und Spitznamen, die normale Wörterbücher fälschlich rot markieren.*
+
+</details>
+
+<details>
 <summary><strong>🛠️ Für Fortgeschrittene & Entwickler</strong></summary>
 
 <br/>
