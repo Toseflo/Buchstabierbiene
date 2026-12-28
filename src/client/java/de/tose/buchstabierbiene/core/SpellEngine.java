@@ -53,7 +53,7 @@ public final class SpellEngine {
         "se", "su", "di", "ig", "wil", "drit", "nd",
         "ain", "aine", "ish", "auh", "aur", "sain", "nain", "gipt", "disen",
         "jetst", "mahe", "braure", "potal", "mackiren",
-        "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "stelen", "stak",
+        "gross", "grosses", "weiss", "meuse", "file", "hunt", "walt", "berk", "hols", "stelen", "stak",
         "must", "felt", "said", "sits", "gets", "get", "bet", "sat", "sin", "nit"
     );
 

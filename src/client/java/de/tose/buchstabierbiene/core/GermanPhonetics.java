@@ -117,6 +117,7 @@ public final class GermanPhonetics {
         Map.entry("hunt", List.of("Hund")),
         Map.entry("walt", List.of("Wald")),
         Map.entry("berk", List.of("Berg")),
+        Map.entry("hols", List.of("Holz")),
         Map.entry("stelen", List.of("stehlen", "stellen")),
         Map.entry("stak", List.of("stark", "Stack")),
         Map.entry("smarakt", List.of("Smaragd")),
