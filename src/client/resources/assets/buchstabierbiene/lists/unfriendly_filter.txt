@@ -1,78 +1,76 @@
 # ==============================================================================
-# unfriendly_filter.txt — Sanfter Freundlichkeits-Filter (0 Fehlalarme auf 70k Logs)
+# unfriendly_filter.txt — Zweistufiger Freundlichkeits-Filter (0 Fehlalarme)
 # ==============================================================================
-# Löst einen ruhigen, kindgerechten Hinweis der Biene aus ("Psst — sag es lieber
-# freundlich!"), ohne den Chat zu blockieren und ohne das Wort zu wiederholen.
-# Alle Einträge werden nach ß -> ss Normalisierung an Wortgrenzen geprüft
-# (keine Scunthorpe-Fehlalarme bei "Kaktus", "Kakao", "wahrscheinlich", "dick").
+# Löst einen ruhigen, kindgerechten Hinweis der Biene aus, ohne den Chat zu
+# blockieren und ohne das Wort zu wiederholen.
+#
+# Algorithmische Normalisierung in FamilyFriendlyFilter.java (keine Varianten-
+# Duplikate nötig!):
+# - Umlaute & ß (ä<->ae, ö<->oe, ü<->ue, ß<->ss), Buchstabendehnungen (3+ -> 1/2)
+# - Zahlen-Leetspeak in Wörtern (f4ck, sh1t, arschl0ch, f0tze, w1xer, h0re ...)
+# - Grundschul-Lautskelett mit Wörterbuch-Veto (scheise/schaise, fiken/figgen,
+#   fodze, arschloc/ashloch, hurenzon/hurrensohn, misgeburt/missgeburd,
+#   schlambe, folidiot, wixer/wixxer, kanacke, kake, schit ...)
+# - Strikte Unicode-Wortgrenzen (0 Fehlalarme bei Kaktus, Kakao, Maulwurf, dick)
 # ==============================================================================
 
-[exact]
-arsch
-arschloch
-arschloecher
-arschlöcher
-arschgeige
-arschgesicht
-arschkrampe
+# ------------------------------------------------------------------------------
+# STUFE 1: Direkte Beleidigungen, Abwertungen & Belästigung
+# (Aktiv in "Alle" UND in "Nur Beleidigungen")
+# ------------------------------------------------------------------------------
+
+[insult_exact]
 bastard
 bastarde
 drecksack
+drecksäcke
 drecksau
-dreckssau
 dreckschwein
-fotze
-fotzen
+dreckskerl
+drecksstück
+dreckspack
 hure
 huren
-hurensohn
-hurensöhne
-hurensoehne
-missgeburt
-missgeburten
+huso
+husos
 miststück
-miststueck
+miststücke
+mistkerl
+mistkerle
 nutte
 nutten
 pisser
-pisse
-pissen
+pissern
+pisskopf
 schlampe
 schlampen
+spacko
+spackos
+spacken
+mongo
+mongos
 spast
 spasti
 spastis
 spasten
-vollidiot
-vollidioten
-wixer
-wixxer
+kotzbrocken
+hackfresse
+opferkind
+hässlon
 nazi
 nazis
-hitler
-kack
-kacke
-kacken
-kake
-kak
-wtf
-stfu
+neonazi
+neonazis
+hdf
+hdm
 kys
-fck
-fuk
-fkn
-shit
-shits
-shitty
-bullshit
-schit
+stfu
+btch
 bitch
 bitches
 bitchy
 cunt
 cunts
-asshole
-assholes
 dumbass
 jackass
 whore
@@ -80,27 +78,83 @@ whores
 slut
 sluts
 wanker
-motherfucker
-motherfuckers
 mofo
+nigger
+niggers
+nigga
+niggas
+niggaz
+retard
+retards
+retarded
 
-[prefixes]
+[insult_prefixes]
+arschloch\p{L}*
+arschlöch\p{L}*
+arsch(?:geige|gesicht|krampe)\p{L}*
+fotz\p{L}*
+hurensohn\p{L}*
+hurensöhn\p{L}*
+missgeburt\p{L}*
+vollidiot\p{L}*
+schwuchtel\p{L}*
+kanak\p{L}*
+wichs\p{L}*
+hitler\p{L}*
+motherfuck\p{L}*
+asshole\p{L}*
+dickhead\p{L}*
+faggot\p{L}*
+
+[insult_phrases]
+halt(?:\s+mal)?\s+(?:deine|die)\s+(?:fresse|schnauze)
+halt(?:'?s|\s+mal)?(?:\s+dein|\s+das)?\s+maul
+(?:auf|in)\s+die\s+fresse
+(?:fresse|maul)\s+halten
+verpiss\s+dich
+fick(?:t)?\s+(?:dich|euch)
+fuck\s+(?:you|off|u)
+leck\s+mich(?:\s+am\s+arsch)?
+du\s+(?:bist\s+(?:(?:so\s+)?ein(?:e)?\s+)?)?(?:opfer|opfa|idiot|depp|trottel|blödmann|dummkopf|penner|vollidiot|hurensohn|huso|arschloch|spast|spasti|spacko|mongo|schwuchtel|wichser|schlampe|hure|nutte|fotze|missgeburt|bastard)
+ihr\s+(?:seid\s+(?:alles\s+)?)?(?:opfer|idioten|deppen|trottel|vollidioten|hurensöhne|husos|arschlöcher|spasten|spastis|spackos|mongos|schwuchteln|wichser|schlampen|huren|nutten|fotzen|missgeburten|bastarde)
+(?:bist\s+du|du\s+bist)\s+(?:so\s+)?(?:geistig\s+)?behindert
+(?:niemand|keiner)\s+mag\s+dich
+deine\s+(?:mudda|mudder)
+(?:bring\s+dich\s+um|töte\s+dich|häng\s+dich\s+auf|geh\s+sterben|lösch\s+dich|kill\s+yourself)
+
+# ------------------------------------------------------------------------------
+# STUFE 2: Allgemeine Kraftausdrücke & Flüche ohne persönlichen Angriff
+# (Aktiv in "Alle" [Standard für Grundschulkinder], frei in "Nur Beleidigungen")
+# ------------------------------------------------------------------------------
+
+[swear_exact]
+arsch
+möse
+titten
+pisse
+pissen
+kack
+kacke
+kacken
+wtf
+gtfo
+ffs
+fck
+fuk
+fkn
+fckn
+fcking
+fkng
+shit
+shits
+shitty
+
+[swear_prefixes]
 scheiss\p{L}*
 beschissen\p{L}*
-fick\p{L}*
+fick(?:e|en|st|t|te|ten|er|ern|ers|erei)?
 gefickt\p{L}*
 verfickt\p{L}*
-wichs\p{L}*
-wixx\p{L}*
-hurensohn\p{L}*
 kack(?:noob|spiel|kopf|bratze|lappen|haufen)\p{L}*
 fuck\p{L}*
-
-[phrases]
-halt(?:\s+mal)?\s+(?:deine|die)\s+(?:fresse|schnauze)
-(?:auf|in)\s+die\s+fresse
-fresse\s+halten
-verpiss\s+dich
-leck\s+mich(?:\s+am\s+arsch)?
-du\s+(?:bist\s+(?:ein\s+)?)?(?:opfer|idiot|depp|trottel|blödmann|bloedmann|dummkopf|penner|hurensohn|arschloch|spast|spasti|missgeburt|bastard)
-(?:bring\s+dich\s+um|töte\s+dich|toete\s+dich)
+bullshit\p{L}*

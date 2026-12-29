@@ -1,5 +1,6 @@
 package de.tose.buchstabierbiene;
 
+import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.ui.BeeSprite;
 import de.tose.buchstabierbiene.ui.BienenHeftScreen;
@@ -96,9 +97,32 @@ public final class ModConfigScreen extends Screen {
             });
 
         // Right column: Server, Freundlichkeit & Aussehen
-        addCard(rightX, startY, colW, cardH,
-            "Freundliche Sprache", "Netter Hinweis bei Schimpfwörtern",
-            () -> cfg.familyFriendlyHint, v -> cfg.familyFriendlyHint = v);
+        this.addRenderableWidget(new HoneyUi.CycleCardWidget(
+            rightX, startY, colW, cardH,
+            "Freundliche Sprache",
+            () -> switch (cfg.safeFamilyFriendlyMode()) {
+                case ALL -> new HoneyUi.CycleCardWidget.PillStyle(
+                    "ALLE", "Beleidigungen & Flüche (z. B. fuck, kacke)",
+                    HoneyUi.PILL_ON_BG, HoneyUi.PILL_ON_BORDER, HoneyUi.PILL_ON_TEXT, true
+                );
+                case INSULTS_ONLY -> new HoneyUi.CycleCardWidget.PillStyle(
+                    "DIREKT", "Nur Beleidigungen (Flüche wie fuck erlaubt)",
+                    HoneyUi.PRIMARY_BG, HoneyUi.BORDER_HONEY, HoneyUi.TEXT_GOLD, true
+                );
+                case OFF -> new HoneyUi.CycleCardWidget.PillStyle(
+                    "AUS", "Keine Hinweise zur Wortwahl im Chat",
+                    HoneyUi.PILL_OFF_BG, HoneyUi.PILL_OFF_BORDER, HoneyUi.PILL_OFF_TEXT, false
+                );
+            },
+            () -> {
+                FamilyFriendlyFilter.FilterMode next = switch (cfg.safeFamilyFriendlyMode()) {
+                    case ALL -> FamilyFriendlyFilter.FilterMode.INSULTS_ONLY;
+                    case INSULTS_ONLY -> FamilyFriendlyFilter.FilterMode.OFF;
+                    case OFF -> FamilyFriendlyFilter.FilterMode.ALL;
+                };
+                cfg.setFamilyFriendlyMode(next);
+            }
+        ));
 
         addCard(rightX, startY + stepY, colW, cardH,
             "Server-Begriffe lernen", "Erkennt Welten- & Servernamen selbst",

@@ -79,5 +79,5 @@
   <text x="434" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">Getrennt getippt? → „fer schlafen“ = Zusammen!</text>
 
   <rect x="580" y="205" width="270" height="24" rx="5" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
-  <text x="715" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">Name nach „Hi …“ / Einzelwort? → Ruhig bleiben</text>
+  <text x="715" y="221" text-anchor="middle" font-size="9.8" font-weight="700" fill="#78350F">Name nach „Hi …“ / nur 1–2 Wörter? → Lascher prüfen</text>
 </svg>

@@ -2,23 +2,37 @@
 
 Technische Referenz für Entwickler: **welche Sprach- und Phonetik-Regeln an welcher Stelle im Code greifen**, welche Schwellenwerte gelten und wie Fehlkorrekturen (*False Positives*) verhindert werden.
 
-*(Für einen schnellen 2-Minuten-Überblick siehe **[WIE_DIE_BIENE_DENKT.md](WIE_DIE_BIENE_DENKT.md)**.)*
+*(Für einen kompakten Überblick ohne Code-Details siehe **[WIE_DIE_BIENE_DENKT.md](WIE_DIE_BIENE_DENKT.md)**.)*
 
-> **Empirische Basis & Benchmarks:** Sämtliche unten dokumentierten Regeln, Lautgewichte und Frequenzschwellen wurden nicht theoretisch geschätzt, sondern an einem Korpus von **70.628 echten deutschen Minecraft-Chatnachrichten (3 Monate)** entwickelt und gegen 4 unabhängige Test-Suiten verifiziert: **2.445 ungesehene Blind-Wörter** über 10 Fehlerkategorien (**95,8 % Top-1 / 98,2 % Top-3**, Doppelfehler **86,4 %**, 0 Overrides), **223 Minecraft- & Chat-Begriffe** (**100,0 %** akzeptiert), **100 Phantasie-/Weltennamen** (**83,0 %** Ruhequote ohne Rate-Popup) sowie **0 Fehlalarme** des Freundlichkeits-Filters auf allen 70.628 Nachrichten.
+> **Empirische Basis & Benchmarks:** Sämtliche unten dokumentierten Regeln, Lautgewichte und Frequenzschwellen wurden an einem Korpus von **70.628 echten deutschen Minecraft-Chatnachrichten (3 Monate)** entwickelt und gegen 4 unabhängige Test-Suiten verifiziert:
+> 1. **2.445 ungesehene Blind-Wörter** über 10 Fehlerkategorien (**95,8 % Top-1 / 98,2 % Top-3**, Doppelfehler **86,8 %**, 0 feste Direkt-Korrekturen — reproduzierbar per `Random(42)` aus den Top 15.000 deutschen Alltagswörtern mit `4–14` Buchstaben gezogen, je bis zu 250 Mutationen pro Kategorie unter Ausschluss zufällig gültiger Wörter),
+> 2. **579 Minecraft- & Chat-Begriffe** (421 Blöcke/Items/Mobs aus 1.0–26.4 + 158 Chat-Wörter: **100,0 %** akzeptiert, zusätzlich gegen die offiziellen `de_de.json` bis `26.4.1` „Deep Freeze“ abgeglichen),
+> 3. **300 Phantasie-, RPG- & Server-Weltennamen** (**84,3 %** Ruhequote ohne Rate-Popup),
+> 4. **0 Fehlalarme** des Freundlichkeits-Filters auf allen 70.628 Server-Nachrichten.
 
 ---
 
-## 1. Zentrale Wortlisten (`assets/buchstabierbiene/lists/`)
+## 1. Wörterbücher, Worthäufigkeiten & zentrale Wortlisten
 
-Alle sprachlichen Algorithmen liegen frei von hardcodierten Wortwänden in `src/client/java/de/tose/buchstabierbiene/core/`. Sämtliche kuratierten Listen werden beim Start über `WordLists.java` geladen:
+Alle sprachlichen Algorithmen liegen frei von hardcodierten Wortwänden in `src/client/java/de/tose/buchstabierbiene/core/` und laufen zu 100 % lokal über Apache Lucene Hunspell (`SpellEngine.load`). Vollständige Lizenz- und Urheberangaben stehen in **[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)**.
+
+### Gebündelte Basis-Wörterbücher & Frequenzdaten (`assets/buchstabierbiene/`)
+
+| Ressource | Umfang | Herkunft & Lizenz | Rolle in `SpellEngine` |
+| :--- | :---: | :--- | :--- |
+| `dictionaries/de_DE.dic` + `.aff` | ~258.000 Stämme | **igerman98** (Björn Jacke) mit der **`de_DE_frami`**-Erweiterung (Franz Michael Baumann), **GPLv2/v3** | Primäre deutsche Morphologie-, Flexions- und Komposita-Prüfung (`deHunspell`, `deSuggester`). |
+| `frequency/de_word_frequency.txt` | Top 80.000 Wörter | Abgeleitet aus **SymSpell `de-100k.txt`** (Wolf Garbe, **MIT**), kombiniert Häufigkeitszählungen aus **Google Books Ngrams** (**CC BY 3.0**) mit deutschen Hunspell-Wortlisten (`round(10 * log10(count))`) | Speist den O(1)-Phonetik- & SymSpell-1-Delete-Index (`2..18` Zeichen), das Frequenz-Scoring (`freqPen`) und die 3.-Person-Verbprobe. |
+| `dictionaries/en_US.dic` + `.aff` | ~48.000 Stämme | **SCOWL / Aspell Wordlists** (`wordlist.aspell.net`, Kevin Atkinson, Version `2026.02.25`), BSD/MIT-ähnlich | Akzeptiert englisches Gaming-Vokabular (`>= 5` Zeichen) sowie mehrteilige englische Sätze (`enHunspell`). |
+
+### Kuratierte, modulare Spezial-Listen (`assets/buchstabierbiene/lists/`, geladen über `WordLists.java`)
 
 | Datei unter `lists/` | Einträge | Zweck & Abgrenzung zu allgemeinen Regeln |
 | :--- | :---: | :--- |
-| `allowlist.txt` | 590 | Chat-Grüße, Jugend-/Gaming-Wörter (`gg`, `afk`, `cringe`), erlaubte kurze 3–4-Buchstaben-Englischwörter (`nice`, `mace`, `raid`) sowie Minecraft-Begriffe. **Besonderheit:** Großgeschriebene Nomen `>= 5` Buchstaben (`Nether`, `Redstone`, `Parkour`, `Axolotl`, `Obsidian` …) landen zusätzlich in `suggestableAllowlistTerms` (Rang `14.000` im Phonetik-Index + Erstglied für Hybrid-Komposita). |
-| `kids_overrides.txt` | 39 | Minimaler Kern echter Spezialfälle: 1) ultrakurze 2–3-Buchstaben- & Dialektformen (`is → ist`, `nd → nicht, und`, `fil → viel`), bei denen sonst hochfrequente Nachbarn (`will`, `See`, `Zeit`) gewinnen würden, 2) extreme Wortverzerrungen mit Edit-Distanz `> 2` (`insoldi → Entschuldigung`, `gesänk → Geschenk`), 3) kurze englische/veraltete *False Friends* (`halo → Hallo`, `file → viele`, `felt → fehlt, fällt`, `said → seid, seit`). |
-| `colloquial_modes.txt` | 72 | Steuert die 3 Strenge-Stufen (`[relaxed_only]`: 12, `[strict_disallowed]`: 43), erzwingt Markierung trotz `de_DE.dic`-Treffer (`[force_flag]`: 13, z. B. `halo`, `file`, `stelen`, `hols`) und löst die **4 echten Nomen/Verb-Homographen** auf, bei denen auch das Verb hochfrequent ist (`[prefer_capitalized]`: `freund`, `diamanten`, `bescheid`, `wolle`). |
-| `blocked_suggestions.txt` | 61 | Jugendschutz-Sperrliste für Vorschläge (Alkohol-/Drogen-/Erwachsenenbegriffe + obskures Hunspell-Rauschen). |
-| `unfriendly_filter.txt` | 92 | Wortgrenzen-geschützte Muster (`[exact]`, `[prefixes]`, `[phrases]`) für `FamilyFriendlyFilter.java` (inkl. 1- und 2-Zeichen-Kollaps bei Dehnungen wie `scheisssse`) — 0 Fehlalarme bei *Kakao*, *Kaktus* oder *wahrscheinlich*. |
+| `allowlist_chat.txt`<br/>`allowlist_minecraft.txt`<br/>`allowlist_kids_world.txt`<br/>`allowlist_english_short.txt` | **982** gesamt<br/>*(327 / 513 / 50 / 92)* | Modular nach Themen aufgeteilt: Chat-Grüße & Kürzel (`gg`, `wc`, `tv`, `öm`, `cringe`, `hundi`), Minecraft **1.0–26.4 („Deep Freeze“)** (`Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Eiskristall`, `Bedwars`), Kinder-Lebenswelt (`Roblox`, `Capybara`, `Toniebox`) sowie erlaubte kurze 3–4-Buchstaben-Englischwörter (`nice`, `mace`, `raid`). **Besonderheit:** großgeschriebene Nomen `>= 5` Buchstaben landen zusätzlich in `suggestableAllowlistTerms` (Rang `14.000` im Phonetik-Index + Erstglied für Hybrid-Komposita). |
+| `kids_overrides.txt` | 50 | **Feste Direkt-Korrekturen** (`falsch = richtig`) für echte Spezialfälle: 1) ultrakurze 2–4-Buchstaben- & Dialektformen (`is → ist`, `nd → nicht, und`, `jetz → jetzt`), 2) extreme Wortverzerrungen (`insoldi / tschuldigung → Entschuldigung`), 3) kurze englische/homophone *False Friends* (`kuken → gucken, Küken`, `halo → Hallo`, `hols → Holz, hol's`). |
+| `colloquial_modes.txt` | 151 | Steuert die 3 Strenge-Stufen (`[relaxed_only]`: 19, `[strict_disallowed]`: 73), erzwingt Markierung trotz `de_DE.dic`/`en_US.dic`-Treffer (`[force_flag]`: 42, z. B. `gros`, `spas`, `heist`, `wehrend`, `genomen`, `muter`, `walt`, `gelt`) und bevorzugt Großschreibung bei **17 hochfrequenten Nomen/Verb-Homographen** (`[prefer_capitalized]`, inkl. `Vögeln`-Jugendschutz, `Zeit`, `Angst`, `Wand`, `Schaufel`). |
+| `blocked_suggestions.txt` | 487 | Dreistufige Jugendschutz- & Rausch-Sperrliste für Vorschläge (`[contains]`: 28 komposita-sichere Langstämme, `[prefixes]`: 183 Wortanfänge, `[exact]`: 276 Einzelwörter inkl. Nachnamen wie `Schmidt`/`Brandt`, die sonst `Schmied`/`Brand` verdrängen; sperrt >1.500 Wortformen und wird ebenfalls in `isCompoundPartValid` & `tryJoinCompound` geprüft). |
+| `unfriendly_filter.txt` | 125 | Zweistufige Grundmuster-Liste für `FamilyFriendlyFilter.java`: **Stufe 1 (`[insult_*]`)** direkte Beleidigungen, Abwertungen, Belästigung & gezielte Angriffe (`fuck you`, `fick dich`); **Stufe 2 (`[swear_*]`)** allgemeine Kraftausdrücke (`fuck`, `wtf`, `scheiße`, `kacke`). Umlaute (`ä↔ae`), Dehnungen (`scheisssse`), Zahlen-Leetspeak (`f4ck`, `arschl0ch`) und Grundschul-Lautskelette (`scheise`, `fiken`, `fodze`, `hurenzon`, `wixer`, `folidiot`) werden **algorithmisch im Code** mit Wörterbuch-Veto (`benignWordVeto`) normalisiert — 0 Fehlalarme bei `Fiktion`, `Viktor`, `Nuten`, `Schied`, `Kakao`, `Kaktus`, `Maulwurf` oder `nazional`. |
 
 ---
 
@@ -41,7 +55,7 @@ Alle sprachlichen Algorithmen liegen frei von hardcodierten Wortwänden in `src/
 
 ---
 
-## 3. Stufe 2: Akzeptanz-Kaskade & Grammatikregeln (`SpellEngine.java`)
+## 3. Stufe 2: Akzeptanz-Kaskade, Teilwort-Prüfung & Kurz-Nachrichten (`SpellEngine.java`)
 
 Reihenfolge in `isAccepted(word, playerNames)`:
 1. **Dynamischer Spieler-Check (außerhalb von `correctCache`):** Online-Spielernamen + abgeleitete Rufnamen (`AlexCraft99 → alex`), Genitiv-`-s` (`Milas`, `Alexs`), `NicknameMemory` sowie gedehnte Spielernamen (`Aleeex`).
@@ -51,16 +65,26 @@ Reihenfolge in `isAccepted(word, playerNames)`:
    - `Streng`: lehnt `[strict_disallowed]` (`hab`, `gibts`, `gehts`, `kannste`, `naja`, `achso`, `nix`, `nen` …) aktiv ab.
    - `[force_flag]` (`halo`, `file`, `stelen`, `stak`, `hols`, `kom`, `wiso`, `fer`, `get`, `bet`, `sat`, `sin`) wird immer markiert.
    - `Locker` & `Normal`: akzeptieren `[strict_disallowed]`, `allowlist` und `domainTerms` (Minecraft-Registry-IDs).
-4. **Wörterbuch- & Morphologie-Prüfung (`isCorrectInDictionaries`, gecacht in `correctCache`):**
-   - **Exakter `de_DE.dic`-Treffer** (Original, kleingeschrieben oder großgeschrieben).
+4. **Wörterbuch- & Teilwort-Prüfung (`isCorrectInDictionaries`, gecacht in `correctCache`):**
+   - **Exakter `de_DE.dic`-Treffer** (Original, kleingeschrieben oder großgeschrieben, inkl. regulärer Hunspell-Komposita).
    - **Allgemeine `ss`↔`ß`-Weiche (`hasGermanEszettCounterpart`):** Ergibt bei einem nicht in `de_DE.dic` gültigen Wort die Ersetzung `ss → ß` ein gültiges deutsches Wort (`groß`, `großes`, `weiß`, `Straße`), liefert die Methode sofort `return swissGerman;`. Dadurch verdecken im Standarddeutsch weder `-s`-Klitika (`weiss`) noch Englisch (`gross`) ein fehlendes `ß`; im Schweizer-Deutsch-Modus werden alle `ss`-Formen akzeptiert (und Vorschläge in `suggest()` ebenfalls auf `ss` konvertiert).
    - **Apostroph-Kontraktionen:** `geht's`, `hab's`, `wie's`, `mach's`, Schweizer `heisst's` (über `spellDe`).
-   - **Kurzpräfixe (nicht in `Streng`):** `raus-`, `rein-`, `runter-`, `rauf-`, `rüber-`, `rum-` → `heraus-`/`herein-`.
-   - **Produktive `mit-` + Simplex-Verben:** `mitsuchen`, `mitgraben`, `mitsammeln`, `mitfarmen`.
-   - **Allgemeine Hybrid-Komposita (`7..24` Zeichen):** Akzeptiert `Netherportal`, `Enderdrache`, `Diaschwert`, `Diarüstung`, `Creeperfarm`, `Redstoneblock`, sobald das Erstglied in `isHybridCompoundHead` steht und das Zweitglied (`>= 4` Zeichen) in `de_DE.dic` einen Großbuchstaben-Nomenstamm (`hasUppercaseNounRoot`) besitzt.
+   - **Teilwort-Zerlegung langer Komposita & Verb-Verbindungen:** Lange zusammengesetzte Wörter werden bereits beim Prüfen in Einzelteile zerlegt:
+     - *Hybrid-Komposita (`isValidHybridCompound`, `7..24` Zeichen):* Testet jede Trennstelle `k` (`3 .. len - 4`) auf `[Minecraft-/Gaming-Erstglied] + [deutsches Nomen >= 4 Zeichen]`. Gültig, sobald `isHybridCompoundHead(left)` zutrifft (`suggestableAllowlistTerms` wie `Nether`, `Creeper`, `Redstone`, Kurz-Stämme `SHORT_MC_COMPOUND_HEADS` wie `dia`, `dias`, `pvp`, `tnt`, `mob`, `plot`, `spawn`, `farm` … oder `domainTerms >= 4` Zeichen; geschützt gegen `[force_flag]` und `kids_overrides`) und `capitalize(right)` in `de_DE.dic` gültig ist sowie einen Großbuchstaben-Nomenstamm (`hasUppercaseNounRoot`) besitzt (`Nether` + `Portal` → `Netherportal`, `Dia` + `Schwert` → `Diaschwert`, `Creeper` + `Farm` → `Creeperfarm`).
+     - *Produktive `mit-` + Simplex-Verben (`>= 7` Zeichen):* `mit-` + `isProductiveSimplexVerb` (oder Verb aus `allowlist`), z. B. `mitsuchen`, `mitgraben`, `mitsammeln`, `mitfarmen`.
+     - *Umgangssprachliche Kurzpräfixe (nicht in `Streng`, `>= 6` Zeichen):* `raus-`, `rein-`, `runter-`, `rauf-`, `rüber-`, `rum-` → `heraus-`/`herein-…` (`rausgenommen`).
    - **1.-Person-/Imperativ-Verb ohne `-e` (nicht in `Streng`):** `freu`, `bekomm`, `vergess` + `ess`, `geb`, `les`, `seh`.
    - **Verb-Klitika:** `-s` (`machs`, `verstehs` — `Locker` & `Normal`, mit Override-Guard) sowie `-ste` (`willste`, `brauchste` — nur `Locker`).
    - **Englisch-Schutz (`en_US.dic`):** Ohne Kontext nur ab **`>= 5` Buchstaben** (oder mit Apostroph `I'm`, `don't`). Kurze 2–4-Buchstaben-Englischwörter (`dine`, `bite`, `ale`, `jab`) sind außerhalb von `allowlist.txt` nur erlaubt, wenn `isEnglishWordInEnglishContext` einen echten englischen Phrasen-/Satzkontext nachweist (`"Sea of Thieves"`, `"want to dine"`, `"that is so gross"`).
+5. **Satzebene & laschere Filterung bei kurzen 1–2-Wort-Nachrichten (`checkMessage` & `isHighConfidenceShortMsgTypo`):**
+   - Vor dem Einzelwort-Vorschlag prüft `checkMessage` nacheinander: 2-Wort-Zusammenziehung (`tryJoinCompound`: `fer schlafen → verschlafen`, unter Schutz echter englischer Satzkontexte), kontextabhängige Verb-Klitika (`isContextualVerbClitic`: *„ich hols kurz“* / *„hols mir“* = *hole es* frei in *Locker/Normal*, während *„gib mir hols“* auf `Holz` zeigt), `FamilyFriendlyFilter`-Vorrang, Englisch-Satzkontext (`isEnglishWordInEnglishContext`) und Gruß-Spitznamen (`isLikelyAddressedNickname`: `Hi Mila`).
+   - **Lascherer Filter für 1–2 Wörter (`tokens.size() <= 2`):** Kurze Nachrichten mit nur 1 oder 2 Token sind im Spiel oft kurze Rufe, Insider oder Kosenamen (*„Yeet“*, *„Stüß“*, *„Beeber“*). Bei `tokens.size() <= 2` meldet `checkMessage` ein unbekanntes Wort nur dann, wenn `isHighConfidenceShortMsgTypo(typed, sugs)` einen sehr eindeutigen Alltags-Tippfehler bestätigt:
+     1. `[force_flag]` oder Eintrag in `kids_overrides.txt`,
+     2. Getrennt-Schreibungs-Vorschlag (`sugs.get(0).word().contains(" ")`),
+     3. identischer `grundschulKey` mit `rank < 8.000` (oder `dist <= 0,40` bei `rank < 40.000`),
+     4. `dist <= 0,85` bei `rank < 5.000` oder bei langen Wörtern (`length >= 8`),
+     5. ab `length >= 5` ein einzelner fehlender/vertauschter Buchstabe (`weightedDistance <= 1,0`) auf ein Top-3.000-Alltagswort (z. B. `10 Stunen` → `Stunden`).
+   - Ab **3 Token** (`tokens.size() >= 3`) greift die volle Satzprüfung.
 
 ---
 
@@ -74,28 +98,51 @@ Da `de_word_frequency.txt` komplett kleingeschrieben ist und hunderte Nomen (`ho
 
 ---
 
-## 5. Stufe 4: Phonetik, Splitter, Komposita & Scoring (`suggest`)
+## 5. Stufe 4: Phonetik, Splitter, Teilwort-Reparatur & Scoring (`suggest`)
 
 <p align="center">
   <img src="screenshots/flowchart_vorschlaege.svg" alt="Vorschlags-Engine" width="840"/>
 </p>
 
 1. **Grundschul-Phonetik (`GermanPhonetics.java`):**
-   - `grundschulKey`: faltet `-ig`(+Flexion)`→iX`, Endung `-er→-a`, `sch/ch/sh→X`, `th/dt→t`, `ck→k`, `tz/ts/ß/z→s`, `pf/ph/v/w→f`, `qu→kf`, `äu/eu→O`, `ei/ai→A`, `ie/y→i`, `ou→u`, `ä→e`, `ö→o`, `ü→u`, `b→p`, `d→t`, `g/c→k`, entfernt stummes `h` nach Vokal/Diphthong und kollabiert Doppelbuchstaben.
+   - `grundschulKey`: faltet Anlaut-`schp/scht→sp/st` (auch nach Präfixen wie `verschtehen→verstehen`), `-ig`(+Flexion)`→iX`, Endung `-er→-a`, `sch/ch/sh→X`, `th/dt→t`, `ck→k`, `tz/ts/ß/z→s`, `pf/ph/v/w→f`, `qu→kf`, `äu/eu→O`, `ei/ai→A`, `ie/y→i`, `ou→u`, `ä→e`, `ö→o`, `ü→u`, `b→p`, `d→t`, `g/c→k`, entfernt stummes `h` nach Vokal/Diphthong und kollabiert Doppelbuchstaben.
    - Symmetrische Nachbarn für fehlendes `h` nach `c` (`sacen → Sachen`) und fehlendes `c` vor postvokalischem `h` (`mahe → mache`, `noh → noch`).
    - 4 Suchstufen: 1) exakter `grundschulKey`-Bucket (Top 80k + MC-Nomen), 2) `cologneCode`-Bucket, 3) 1-Delete-SymSpell-Index (Top 30k, `potal → Portal`), 4) Top-16k-Scan mit 1-Zyklus-Buchstabenanker für QWERTZ-Verklicker auf Nomen (`frnster → Fenster` in `< 0,5 ms`).
 2. **Grammatischer Getrennt-Splitter (`trySplitMergedWords`):**
    - Trennt 2- und 3-Wort-Phrasen (`garnicht → gar nicht`, `ausversehen → aus Versehen`, `zumglück → zum Glück`, `aufjedenfall → auf jeden Fall`, `bescheidsagen → Bescheid sagen`).
    - **4 Schutzregeln:** 1) niemals Nomen+Nomen (*Deppenleerzeichen*-Schutz: `Kohleblock`), 2) niemals trennbares Präfix + Simplex-Verb (`mitsuchen`, `mitsammeln`, `hinbauen`), 3) vor Nomen nur Präposition/Determinierer oder flektiertes Adjektiv auf `-e/-en/-er/-es/-em` (blockiert `rotwolle`), 4) zwingende Großschreibung nach `zum/zur/im/beim/vom/fürs/ans/ins/ums` sowie bei untrennbaren Nominalisierungen (`aus Versehen`).
-3. **Kompositum-Reparatur (`trySplitCompoundCorrection`):**
-   - Korrigiert die fehlerhafte Hälfte von `8..24` Zeichen langen Komposita über den O(1)-Phonetik-Index (`allowLinearScan = false`, inkl. Fugen-`-s/-n` und `isHybridCompoundHead`: `diamantspizhacke → Diamantspitzhacke`, `netherpotal → Netherportal`).
+3. **Teilwort-Reparatur langer Komposita (`trySplitCompoundCorrection`, `7..24` Zeichen):**
+   - Ist in einem zusammengesetzten Wort nur ein Teil vertippt, scheitern klassische Ganzwort-Suchen oft. Sobald kein starker Direkt-Treffer vorliegt (`!hasStrongFastMatch`), zerlegt `trySplitCompoundCorrection` das Wort an jeder Trennstelle `k` (`3 .. len - 3`) in `left` und `right`.
+   - `isCompoundPartValid(part)` prüft (mit `!phonetics.isBlockedSuggestion(part)`-Jugendschutz), ob eine Hälfte bereits ein gültiges deutsches Wort (`deHunspell.spell` klein/groß), ein `isHybridCompoundHead` oder ab 5 Zeichen ein deutscher Stamm mit Fugen-`-s`/`-n` (`geburts` → `Geburt`, `fichten` → `Fichte`) ist.
+   - Ist genau eine Hälfte gültig, wird gezielt **nur die fehlerhafte Hälfte** über den O(1)-Phonetik-Index (`phonetics.suggestPhonetic(part, 6, allowLinearScan = false)`, `weightedDistance <= 1,35`, inkl. Fugen-`-s`-Reparatur auf dem Erstglied wie `geburz` + `tag` → `Geburtstag`) korrigiert und gegen `deHunspell.spell` bzw. `hasUppercaseNounRoot` validiert:
+     - `Diamant` ✓ + `spizhacke` → `Diamantspitzhacke`
+     - `Nether` ✓ + `potal` → `Netherportal`
+     - `geburz` + `tag` ✓ → `Geburtstag`
+     - `fus` + `ball` ✓ → `Fußball`
 4. **Fast-Path, Scoring & Abstention:**
    - Liegt bereits ein Split-, Kompositum- oder starker Phonetik-Treffer (`samePKey && dist <= 0.90` bzw. `dist <= 0.80` bei `Rang < 25.000`) vor, wird Hunspells FST-Fallback übersprungen.
    - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **83 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
 
 ---
 
-## 6. Stufe 5: Dynamisches Lernen & Visuelles Bienen-Heft
+## 6. Stufe 5: Dynamisches Tipp-Timing & sanfte Chat-Helfer (`AsyncSpellTracker.java` & `BeeChatBar.java`)
+
+- **Asynchrone Prüfung & adaptive Tipp-Pause (`AsyncSpellTracker.java`):**
+  - Chat (`BeeChatBar`) und Schilder (`BeeSignBar`) teilen sich einen Daemon-Thread mit `DEBOUNCE_MS = 35 ms` (0 ms Render-Thread-Lag).
+  - Bei jedem Einzelzeichen-Tastendruck im Bereich `40..1.500 ms` aktualisiert `onTextChanged` den gleitenden Durchschnitt des Tipptempos (`avgKeystrokeMs = avgKeystrokeMs * 0.8 + dt * 0.2`, Startwert `450 ms`).
+  - `currentTypingPauseMs() = Math.min(1_000L, Math.round(avgKeystrokeMs * 1.5))` wartet beim aktuell getippten Wort unter dem Cursor das **1,5-Fache der eigenen Tippgeschwindigkeit** ab — nach oben gedeckelt auf **`MAX_TYPING_PAUSE_MS = 1.000 ms`** und ohne künstliches Unterlimit. Sowohl Rechtschreib-Popups/Unterstreichungen (`isActivelyTyping`) als auch der Freundlichkeits-Hinweis (`visibleWarning`) erscheinen erst nach einem Leer-/Satzzeichen oder nach Ablauf dieser individuellen Tipp-Pause.
+- **Caps-Lock-Helfer mit natürlicher Groß-/Kleinschreibung (`BeeChatBar.isAccidentalCapsLock` & `SpellEngine.restoreNaturalCasing`):**
+  - Greift ab `>= 8` Buchstaben im Nachrichtentext, wenn `>= 75 %` davon großgeschrieben sind (`familyFriendlyHint` aktiv).
+  - Zeigt neben der bebilderten Tastatur-Erklärkarte (`[Ausschalten?]` → `CapsLockHelpScreen`) direkt den 1-Klick-Knopf **`[Klein machen]`** samt Live-**Hover-Vorschau** (`drawActionPreviewTooltip`).
+  - `restoreNaturalCasing` stellt intelligente Groß-/Kleinschreibung her: Satzanfänge (nach `. ! ? :`), exakte Online-Spielernamen & gelernte Nicknames (inkl. Genitiv-`-s`), Gaming-Akronyme (`TNT`, `PVP`, `PVE`, `AFK`, `FPS`, `NPC`, `SMP`, `VIP`, `MLG`), `[prefer_capitalized]`, kanonische Nomen & Komposita aus `de_DE.dic`, Hybrid-Komposita (`Netherportal`) sowie denominale Nomen-Homographen (`Holz`, `Fackel`).
+- **Zeichenflut- & Doppel-Nachrichten-Helfer (`isCharacterFlood`, `shortenCharacterFlood`, `isDuplicateRecentSend`):**
+  - Greift ab **`>= 6` identischen Nicht-Leerzeichen am Stück** (`??????????`, `aaaaaaaaaaaaahhhhhhhhhhh`), bei **mehrfach gedehnten Wörtern** (ab `>= 4` überzähligen Wiederholungszeichen in Läufen `run >= 3`, sodass auch `hhhhhaaaaaaallllllooooooo` erkannt wird) sowie bei wiederholten Buchstabenpaaren und zeigt eine ruhige Bienen-Sprechblase mit **`[Kürzen]`**-Knopf + Live-**Hover-Vorschau** (kurze Gefühls-Dehnungen wie `soooo` oder `neiiin` bleiben unberührt).
+  - **`[Kürzen]` mit Wörterbuch-Entdehnung:** Führt überdehnte Wörter per Wörterbuch-Abgleich direkt auf das echte Wort zurück (`hhhhhaaaaaaallllllooooooo` → `hallo`, `biiiiitttteeee!!!!!` → `bitte!!`) und kürzt reine Laut-/Satzzeichenfluten natürlich ein (`aaaaaaaaaaaaahhhhhhhhhhh` → `aaah`, `??????????` → `??`).
+  - Wird dieselbe Nachricht (`>= 8` Zeichen) innerhalb von `15 s` erneut getippt, erscheint ein ruhiger Doppel-Sende-Hinweis.
+
+---
+
+## 7. Stufe 6: Dynamisches Lernen & Visuelles Bienen-Heft
 
 - **`NicknameMemory.java` & `ServerVocabMemory.java`:** Lernen Spitznamen (ab 2 Gruß-Beobachtungen persistent, geschützt durch Phonetik-/Frequenz-Veto gegen `hi frund`) und Server-Begriffe (Tier 1 aus Scoreboard/Befehlen, Tier 2 ab 2 Sendern mit `>= 92 %` Genauigkeit & Großschreibung, rein im RAM).
 - **`WordDiff.java` & `BienenHeftScreen.java` (Visuelles Wortbild ohne Regel-Jargon):**

@@ -199,4 +199,64 @@ public final class HoneyUi {
             this.defaultButtonNarrationText(output);
         }
     }
+
+    /**
+     * Multi-state cycle card matching ToggleCardWidget's warm honey aesthetic:
+     * displays a dynamic badge pill (e.g. ALLE / DIREKT / AUS) and live 1-line explanation.
+     */
+    public static final class CycleCardWidget extends AbstractButton {
+        public record PillStyle(String label, String subtitle, int bg, int border, int textColor, boolean activeBorder) {}
+
+        private final String title;
+        private final java.util.function.Supplier<PillStyle> stateSupplier;
+        private final Runnable onCycle;
+
+        public CycleCardWidget(int x, int y, int w, int h, String title,
+                               java.util.function.Supplier<PillStyle> stateSupplier, Runnable onCycle) {
+            super(x, y, w, h, Component.literal(title));
+            this.title = title;
+            this.stateSupplier = stateSupplier;
+            this.onCycle = onCycle;
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            if (onCycle != null) onCycle.run();
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            PillStyle st = stateSupplier.get();
+            boolean hover = this.isHoveredOrFocused();
+
+            int bg = hover ? CARD_HOVER : CARD_BG;
+            int border = hover ? BORDER_HONEY : (st.activeBorder() ? BORDER_ON_CARD : BORDER_SUBTLE);
+            drawRoundedBox(g, x, y, w, h, bg, border);
+
+            Font font = Minecraft.getInstance().font;
+            boolean compact = h <= 31;
+            int titleY = compact ? y + 4 : y + 6;
+            int pillY = compact ? y + 3 : y + 5;
+            int subY = compact ? y + 16 : y + 20;
+
+            int pillW = Math.max(30, font.width(st.label()) + 10);
+            int pillH = compact ? 12 : 13;
+            int pillX = x + w - 8 - pillW;
+
+            String fitTitle = font.plainSubstrByWidth(title, Math.max(20, w - pillW - 20));
+            g.text(font, fitTitle, x + 8, titleY, TEXT_TITLE, false);
+
+            drawRoundedBox(g, pillX, pillY, pillW, pillH, st.bg(), st.border());
+            g.centeredText(font, st.label(), pillX + pillW / 2, pillY + (compact ? 2 : 3), st.textColor());
+
+            String fitSub = font.plainSubstrByWidth(st.subtitle(), Math.max(20, w - 16));
+            g.text(font, fitSub, x + 8, subY, TEXT_SUBTITLE, false);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
+    }
 }

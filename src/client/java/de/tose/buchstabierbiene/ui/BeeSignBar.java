@@ -87,7 +87,7 @@ public final class BeeSignBar {
             int cursor = (i == activeLine) ? text.length() : -1;
 
             // Coral highlight + wavy underline on unfriendly words
-            Optional<FamilyFriendlyFilter.Warning> warn = cfg.familyFriendlyHint
+            Optional<FamilyFriendlyFilter.Warning> warn = cfg.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF
                 ? trackers[i].visibleWarning(text, cursor, now)
                 : Optional.empty();
             if (warn.isPresent()) {
@@ -143,7 +143,7 @@ public final class BeeSignBar {
         }
 
         // 1. Check friendly-language warnings across all lines (active line first)
-        if (cfg.familyFriendlyHint) {
+        if (cfg.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF) {
             for (int idx : order) {
                 String text = messages[idx] == null ? "" : messages[idx];
                 int cursor = (idx == activeLine) ? text.length() : -1;

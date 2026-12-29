@@ -2,6 +2,7 @@ package de.tose.buchstabierbiene;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -38,11 +39,23 @@ public final class ModConfig {
     public boolean showUnderline = true;
     /** Spelling strictness mode: RELAXED (casual chat), NORMAL (balanced for kids), STRICT (school standard German). */
     public SpellEngine.Strictness strictness = SpellEngine.Strictness.NORMAL;
-    /** Gently remind the child when a non-family-friendly word or insult is typed. */
+    /** Gently remind the child when a non-family-friendly word or insult is typed (legacy boolean synced with familyFriendlyMode). */
     public boolean familyFriendlyHint = true;
+    /** Two-tier family-friendly filter mode: ALL (insults & expletives), INSULTS_ONLY (direct insults only), OFF. */
+    public FamilyFriendlyFilter.FilterMode familyFriendlyMode = FamilyFriendlyFilter.FilterMode.ALL;
 
     public SpellEngine.Strictness safeStrictness() {
         return strictness != null ? strictness : SpellEngine.Strictness.NORMAL;
+    }
+
+    public FamilyFriendlyFilter.FilterMode safeFamilyFriendlyMode() {
+        if (familyFriendlyMode != null) return familyFriendlyMode;
+        return familyFriendlyHint ? FamilyFriendlyFilter.FilterMode.ALL : FamilyFriendlyFilter.FilterMode.OFF;
+    }
+
+    public void setFamilyFriendlyMode(FamilyFriendlyFilter.FilterMode mode) {
+        this.familyFriendlyMode = (mode != null) ? mode : FamilyFriendlyFilter.FilterMode.ALL;
+        this.familyFriendlyHint = (this.familyFriendlyMode != FamilyFriendlyFilter.FilterMode.OFF);
     }
 
     public static ModConfig get() {
@@ -55,6 +68,13 @@ public final class ModConfig {
                 String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
                 ModConfig loaded = GSON.fromJson(json, ModConfig.class);
                 if (loaded != null) {
+                    if (!json.contains("\"familyFriendlyMode\"")) {
+                        loaded.familyFriendlyMode = loaded.familyFriendlyHint
+                            ? FamilyFriendlyFilter.FilterMode.ALL
+                            : FamilyFriendlyFilter.FilterMode.OFF;
+                    } else {
+                        loaded.familyFriendlyHint = (loaded.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF);
+                    }
                     instance = loaded;
                 }
             } catch (Exception e) {

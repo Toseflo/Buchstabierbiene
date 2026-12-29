@@ -43,7 +43,7 @@
 | 🍯 **Honigwaben, Fehlerfrei-Serie & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. Auch wer schon fehlerfrei schreibt, bekommt nach **5 fehlerfreien Nachrichten** ab und zu die tanzende Biene als Lob eingeblendet! |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
 | 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard, Befehlen und dem Chat anderer Spieler) automatisch beim Spielen — komplett lokal auf dem PC. |
-| 🤝 **Freundlicher Umgangston & Caps-Lock-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger und ohne den Chat zu blockieren. Ist aus Versehen die Feststelltaste (*Caps Lock*) an, weist die Biene freundlich darauf hin und öffnet über **`Ausschalten?`** eine kleine Tastatur-Skizze, wie man sie wieder ausschaltet. |
+| 🤝 **Freundlicher Umgangston, Caps- & Spam-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger und ohne den Chat zu blockieren. Ist aus Versehen die Feststelltaste (*Caps Lock*) an, hilft **`Klein machen`** mit automatischer Groß-/Kleinschreibung (inkl. Hover-Vorschau) oder **`Ausschalten?`** mit einer kleinen Tastatur-Skizze. Bei langen Zeichenfluten (`hhhhhaaaaaaallllllooooooo`) bietet **`Kürzen`** direkt das saubere Wort an. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
 ---
@@ -140,13 +140,13 @@
 
 <br/>
 
-Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(Lautfehler `ie/i`, `f/v`, `ä/äu`, `ß/ss`, `ck/tz`, Dehnungs-`h`, Auslaut/`-ig`, `sch/ch`, QWERTZ-Verklicker, Buchstabendreher & Doppelfehler)* sowie **223 echten Minecraft-Begriffen & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
+Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(reproduzierbar aus den Top 15.000 Alltagswörtern gezogen, ohne feste Direkt-Korrekturen)* sowie **579 echten Minecraft-Begriffen (1.0–26.4) & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
 
-| Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(akzeptiert)* |
+| Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(579 akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **95,8 %** | **98,2 %** | **86,4 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
-| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 36,8 % *(MC: 43,3 %, Chat: 18,6 %)* |
-| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 83,0 % *(MC: 86,0 %, Chat: 74,6 %)* |
+| **🐝 Buchstabierbiene** | **95,8 %** | **98,2 %** | **86,8 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
+| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 22,3 % *(MC: 28,5 %, Chat: 5,7 %)* |
+| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 63,2 % *(MC: 72,2 %, Chat: 39,2 %)* |
 
 <br/>
 
@@ -157,7 +157,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
 </p>
 
-*Buchstabierbiene führt in allen 10 Fehlerkategorien (bei den 7 deutschen Grundschul-Lautkategorien zwischen **97,4 % und 99,6 % Top-1**), schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**83 %** bleiben bei 100 erfundenen Weltennamen komplett ohne Popup) — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
+*Buchstabierbiene führt in allen 10 Fehlerkategorien (bei den 7 deutschen Grundschul-Lautkategorien zwischen **97,4 % und 99,6 % Top-1**), schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**84,3 %** bleiben bei **300** erfundenen Welten-, RPG- & Städtenamen komplett ohne Popup) — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
 
 </details>
 
@@ -179,6 +179,6 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
 - **Lokale Dateien & zentrale Wortlisten:** Alle Spielerdaten liegen im Ordner `config/buchstabierbiene/` (`config.json`, `heft.json`, `namen.json` und optional `woerter.txt` für eigene Wörter, 1 pro Zeile). Alle kuratierten Wortlisten der Mod liegen übersichtlich an einem Ort unter `src/client/resources/assets/buchstabierbiene/lists/` (`allowlist.txt`, `kids_overrides.txt`, `colloquial_modes.txt`, `blocked_suggestions.txt`, `unfriendly_filter.txt`). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
 - **Linguistik- & Regel-Dokumentation:** Einen schnellen, anschaulichen Überblick mit kompakten SVG-Flowcharts bietet **[docs/WIE_DIE_BIENE_DENKT.md](docs/WIE_DIE_BIENE_DENKT.md)**; alle technischen Schwellenwerte und Algorithmen im Detail stehen in **[docs/SPRACHREGELN.md](docs/SPRACHREGELN.md)**.
-- **Lizenzen:** Mod-Code unter **MIT-Lizenz**; gebündelte Hunspell-Wörterbücher (`de_DE`, `en_US`) gemäß ihren Open-Source-Lizenzen (siehe `src/client/resources/assets/buchstabierbiene/dictionaries/`).
+- **Lizenzen & Quellen:** Mod-Code unter **MIT-Lizenz**; alle Quellen und Open-Source-Lizenzen der gebündelten Wörterbücher & Worthäufigkeitsdaten (`igerman98 / frami`, `SymSpell / Google Books Ngrams`, `SCOWL`, `Apache Lucene`) stehen in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
 
 </details>

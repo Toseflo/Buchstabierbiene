@@ -1,17 +1,17 @@
 # ==============================================================================
 # kids_overrides.txt — Minimaler Kern echter Spezial- & Ausnahmewörter
 # ==============================================================================
-# Fast alle Kinder-Tippfehler (Lautschreibung, Dehnungs-h, Doppelkonsonanten,
-# Umlaute, Auslautverhärtung, Komposita, Zusammenziehungen wie "garnicht" ->
-# "gar nicht" und Minecraft-Begriffe) löst Buchstabierbiene komplett allgemein
-# über Regeln!
+# Fast alle Kinder-Tippfehler (Lautschreibung inkl. schp-/scht-, Dehnungs-h,
+# Doppelkonsonanten, Umlaute, Auslautverhärtung, Komposita inkl. Fugen-s,
+# Zusammenziehungen wie "garnicht" -> "gar nicht" und Minecraft-Begriffe) löst
+# Buchstabierbiene komplett allgemein über Regeln!
 #
 # Hier stehen NUR noch:
-# 1) Ultrakurze (2-3 Buchstaben) & dialektale Kurzformen, bei denen 1-2 falsche
+# 1) Ultrakurze (2-4 Buchstaben) & dialektale Kurzformen, bei denen 1-2 falsche
 #    Buchstaben sonst zu viel Wörterbuch-Rauschen erzeugen würden
 # 2) Extreme Grundschul-Wortverzerrungen (Abstand > 2 Buchstaben)
-# 3) Kurze englische "False Friends", die im deutschen Chat fast immer deutsche
-#    Kinder-Tippfehler sind
+# 3) Kurze englische/homophone "False Friends", die im deutschen Chat fast immer
+#    deutsche Kinder-Tippfehler sind (z. B. kuken -> gucken statt nur Küken)
 #
 # Format: falsch = Vorschlag 1, Vorschlag 2
 # ==============================================================================
@@ -19,9 +19,13 @@
 # 1. Ultrakurze Alltags- & Dialektformen (2-4 Buchstaben)
 nd = nicht, und
 ned = nicht
+net = nicht, nett
 nit = nicht, mit
 nich = nicht
 nigs = nichts
+niks = nichts
+jetz = jetzt
+seks = sechs
 is = ist
 bi = bin, bei
 kei = kein, keine
@@ -38,21 +42,28 @@ dine = deine
 aur = auch, auf, aus
 pilligar = Pillager
 
-# 2. Extreme Grundschul-Lautschreibungen (Edit-Distanz > 2)
+# 2. Extreme Grundschul-Lautschreibungen (Edit-Distanz > 2 / Sonderkürzungen)
 insoldi = Entschuldigung
+tschuldigung = Entschuldigung
+schuldigung = Entschuldigung
 uterwks = unterwegs
 bisin = bisschen
+bisien = bisschen
+bissien = bisschen
+bisjen = bisschen
 gesänk = Geschenk
 schüs = tschüss
+schüss = tschüss
 braure = brauche
 brare = brauche
 vielire = verliere
 tuhen = tun
 
-# 3. Häufige englische/veraltete False Friends im deutschen Kinder-Chat
+# 3. Häufige englische/homophone False Friends im deutschen Kinder-Chat
+kuken = gucken, Küken
 halo = Hallo
 file = viele
-hols = Holz
+hols = Holz, hol's
 stelen = stehlen, stellen
 stak = stark, Stack
 must = musst

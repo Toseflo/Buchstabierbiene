@@ -77,9 +77,7 @@ public final class AsyncSpellTracker {
         }
         this.lastText = text;
         this.lastEditMs = resetPause ? 0L : now;
-        this.currentWarning = ModConfig.get().familyFriendlyHint
-            ? FamilyFriendlyFilter.check(text)
-            : Optional.empty();
+        this.currentWarning = FamilyFriendlyFilter.check(text, ModConfig.get().safeFamilyFriendlyMode());
 
         if (pendingCheck != null) {
             pendingCheck.cancel(false);
@@ -108,9 +106,7 @@ public final class AsyncSpellTracker {
         }
         this.lastText = text;
         this.lastEditMs = 0L;
-        this.currentWarning = ModConfig.get().familyFriendlyHint
-            ? FamilyFriendlyFilter.check(text)
-            : Optional.empty();
+        this.currentWarning = FamilyFriendlyFilter.check(text, ModConfig.get().safeFamilyFriendlyMode());
         this.currentIssues = text.isBlank()
             ? List.of()
             : engine.checkMessage(text, ServerContextScanner.getOnlinePlayerNames());

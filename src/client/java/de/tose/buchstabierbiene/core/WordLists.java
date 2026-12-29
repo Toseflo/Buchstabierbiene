@@ -17,6 +17,8 @@ public final class WordLists {
     public final List<String> suggestableAllowlistTerms;
     public final Map<String, List<String>> kidsOverrides;
     public final Set<String> blockedSuggestions;
+    public final List<String> blockedSuggestionPrefixes;
+    public final List<String> blockedSuggestionContains;
     public final Set<String> relaxedOnlyColloquial;
     public final Set<String> strictDisallowedColloquial;
     public final Set<String> forceFlag;
@@ -27,6 +29,8 @@ public final class WordLists {
         List<String> suggestableAllowlistTerms,
         Map<String, List<String>> kidsOverrides,
         Set<String> blockedSuggestions,
+        List<String> blockedSuggestionPrefixes,
+        List<String> blockedSuggestionContains,
         Set<String> relaxedOnlyColloquial,
         Set<String> strictDisallowedColloquial,
         Set<String> forceFlag,
@@ -36,21 +40,56 @@ public final class WordLists {
         this.suggestableAllowlistTerms = Collections.unmodifiableList(suggestableAllowlistTerms);
         this.kidsOverrides = Collections.unmodifiableMap(kidsOverrides);
         this.blockedSuggestions = Collections.unmodifiableSet(blockedSuggestions);
+        this.blockedSuggestionPrefixes = Collections.unmodifiableList(blockedSuggestionPrefixes);
+        this.blockedSuggestionContains = Collections.unmodifiableList(blockedSuggestionContains);
         this.relaxedOnlyColloquial = Collections.unmodifiableSet(relaxedOnlyColloquial);
         this.strictDisallowedColloquial = Collections.unmodifiableSet(strictDisallowedColloquial);
         this.forceFlag = Collections.unmodifiableSet(forceFlag);
         this.preferCapitalized = Collections.unmodifiableSet(preferCapitalized);
     }
 
+    public static final List<String> MODULAR_ALLOWLIST_FILES = List.of(
+        "lists/allowlist_chat.txt",
+        "lists/allowlist_minecraft.txt",
+        "lists/allowlist_kids_world.txt",
+        "lists/allowlist_english_short.txt"
+    );
+
     public static WordLists load(Function<String, InputStream> resourceLoader) {
         List<String> suggestable = new ArrayList<>();
-        Set<String> allow = loadAllowlist(resourceLoader, "lists/allowlist.txt", suggestable);
+        Set<String> allow = new LinkedHashSet<>();
+        for (String path : MODULAR_ALLOWLIST_FILES) {
+            allow.addAll(loadAllowlist(resourceLoader, path, suggestable));
+        }
+        // Also merge monolithic lists/allowlist.txt (or legacy allowlist.txt) if present
         if (allow.isEmpty()) {
-            // Legacy fallback path for older test harnesses
-            allow = loadAllowlist(resourceLoader, "allowlist.txt", suggestable);
+            allow.addAll(loadAllowlist(resourceLoader, "lists/allowlist.txt", suggestable));
+        }
+        if (allow.isEmpty()) {
+            allow.addAll(loadAllowlist(resourceLoader, "allowlist.txt", suggestable));
         }
         Map<String, List<String>> overrides = loadOverrides(resourceLoader, "lists/kids_overrides.txt");
-        Set<String> blocked = loadPlainSet(resourceLoader, "lists/blocked_suggestions.txt");
+        Map<String, List<String>> blockedSections = loadSectionedLines(resourceLoader, "lists/blocked_suggestions.txt");
+        Set<String> blocked = new LinkedHashSet<>();
+        for (String sec : List.of("default", "exact")) {
+            for (String w : blockedSections.getOrDefault(sec, List.of())) {
+                blocked.add(w.toLowerCase(Locale.GERMAN));
+            }
+        }
+        List<String> blockedPrefixes = new ArrayList<>();
+        for (String p : blockedSections.getOrDefault("prefixes", List.of())) {
+            String low = p.toLowerCase(Locale.GERMAN);
+            if (low.length() >= 3) {
+                blockedPrefixes.add(low);
+            }
+        }
+        List<String> blockedContains = new ArrayList<>();
+        for (String c : blockedSections.getOrDefault("contains", List.of())) {
+            String low = c.toLowerCase(Locale.GERMAN);
+            if (low.length() >= 5) {
+                blockedContains.add(low);
+            }
+        }
 
         Map<String, Set<String>> modes = loadSectionedSets(resourceLoader, "lists/colloquial_modes.txt");
         return new WordLists(
@@ -58,6 +97,8 @@ public final class WordLists {
             suggestable,
             overrides,
             blocked,
+            blockedPrefixes,
+            blockedContains,
             modes.getOrDefault("relaxed_only", Set.of()),
             modes.getOrDefault("strict_disallowed", Set.of()),
             modes.getOrDefault("force_flag", Set.of()),

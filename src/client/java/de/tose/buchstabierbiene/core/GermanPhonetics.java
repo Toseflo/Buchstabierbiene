@@ -20,16 +20,24 @@ public final class GermanPhonetics {
 
     private Map<String, List<String>> kidsOverrides = Map.of();
     private Set<String> blockedSuggestions = Set.of();
+    private List<String> blockedSuggestionPrefixes = List.of();
+    private List<String> blockedSuggestionContains = List.of();
+
+    private static final String[] SCHP_PREFIXES = {
+        "ver", "ent", "auf", "aus", "ein", "mit", "vor", "ge", "be", "er", "an", "zu"
+    };
 
     public void configureLists(WordLists lists) {
         this.kidsOverrides = lists != null ? lists.kidsOverrides : Map.of();
         this.blockedSuggestions = lists != null ? lists.blockedSuggestions : Set.of();
+        this.blockedSuggestionPrefixes = lists != null ? lists.blockedSuggestionPrefixes : List.of();
+        this.blockedSuggestionContains = lists != null ? lists.blockedSuggestionContains : List.of();
     }
 
     public void addWord(String word, int rank) {
         if (word == null || word.length() < 2) return;
         String lower = word.toLowerCase(Locale.GERMAN);
-        if (blockedSuggestions.contains(lower) || FamilyFriendlyFilter.check(lower).isPresent()) return;
+        if (isBlockedSuggestion(lower)) return;
         if (byLower.containsKey(lower)) return;
 
         FreqWord fw = new FreqWord(word, lower, rank);
@@ -56,7 +64,24 @@ public final class GermanPhonetics {
     public boolean isBlockedSuggestion(String word) {
         if (word == null || word.isBlank()) return true;
         String lower = word.toLowerCase(Locale.GERMAN);
-        return blockedSuggestions.contains(lower) || FamilyFriendlyFilter.check(word).isPresent();
+        if (lower.indexOf(' ') >= 0) {
+            for (String part : lower.split("\\s+")) {
+                if (!part.isEmpty() && isBlockedToken(part)) return true;
+            }
+            return FamilyFriendlyFilter.check(word).isPresent();
+        }
+        return isBlockedToken(lower) || FamilyFriendlyFilter.check(word).isPresent();
+    }
+
+    private boolean isBlockedToken(String lower) {
+        if (blockedSuggestions.contains(lower)) return true;
+        for (String pref : blockedSuggestionPrefixes) {
+            if (lower.startsWith(pref)) return true;
+        }
+        for (String sub : blockedSuggestionContains) {
+            if (lower.contains(sub)) return true;
+        }
+        return false;
     }
 
     public int frequencyRank(String word) {
@@ -180,7 +205,7 @@ public final class GermanPhonetics {
      * sound confusions into canonical sound classes.
      */
     public static String grundschulKey(String word) {
-        String s = word.toLowerCase(Locale.GERMAN);
+        String s = normalizeInitialSchpScht(word.toLowerCase(Locale.GERMAN));
         // Unify German "-ig" / "-ich" endings (e.g. heslig/hässlich, fertich/fertig, richtich/richtig)
         s = s.replaceAll("ig(?=$|e$|en$|er$|es$|em$|st$|t$)", "iX");
         // Unify German vocalized "-er" ending with "-a" (e.g. hunga/Hunger, wassa/Wasser, imma/immer, bessa/besser)
@@ -340,12 +365,20 @@ public final class GermanPhonetics {
                     double c23 = multigraph3to2(b.charAt(j - 3), b.charAt(j - 2), cb, a.charAt(i - 2), ca);
                     if (c23 < 9.0) best = Math.min(best, dp[i - 2][j - 3] + c23);
                 }
-                // 3-to-1 / 1-to-3: chs <-> x
+                // 3-to-1 / 1-to-3: chs <-> x, and syllable-initial schp/scht <-> sp/st ("schpielen" -> "spielen", "schtehen" -> "stehen")
                 if (i >= 3 && a.charAt(i - 3) == 'c' && a.charAt(i - 2) == 'h' && ca == 's' && cb == 'x') {
                     best = Math.min(best, dp[i - 3][j - 1] + 0.30);
                 }
                 if (j >= 3 && b.charAt(j - 3) == 'c' && b.charAt(j - 2) == 'h' && cb == 's' && ca == 'x') {
                     best = Math.min(best, dp[i - 1][j - 3] + 0.30);
+                }
+                if (i >= 3 && a.charAt(i - 3) == 's' && a.charAt(i - 2) == 'c' && ca == 'h' && cb == 's'
+                        && i < m && (a.charAt(i) == 'p' || a.charAt(i) == 't') && isOnsetSchPosition(a, i - 3)) {
+                    best = Math.min(best, dp[i - 3][j - 1] + 0.20);
+                }
+                if (j >= 3 && b.charAt(j - 3) == 's' && b.charAt(j - 2) == 'c' && cb == 'h' && ca == 's'
+                        && j < n && (b.charAt(j) == 'p' || b.charAt(j) == 't') && isOnsetSchPosition(b, j - 3)) {
+                    best = Math.min(best, dp[i - 1][j - 3] + 0.20);
                 }
 
                 dp[i][j] = best;
@@ -393,6 +426,34 @@ public final class GermanPhonetics {
             if (d1 == 'c' && d2 == 'h') return 0.30;
         }
         return 10.0;
+    }
+
+    private static String normalizeInitialSchpScht(String lower) {
+        if (lower.length() < 4) return lower;
+        if (lower.startsWith("schp") || lower.startsWith("scht")) {
+            return "s" + lower.substring(3);
+        }
+        for (String pfx : SCHP_PREFIXES) {
+            int pLen = pfx.length();
+            if (lower.length() >= pLen + 4 && lower.startsWith(pfx)
+                    && lower.startsWith("sch", pLen)) {
+                char after = lower.charAt(pLen + 3);
+                if (after == 'p' || after == 't') {
+                    return lower.substring(0, pLen) + "s" + lower.substring(pLen + 3);
+                }
+            }
+        }
+        return lower;
+    }
+
+    private static boolean isOnsetSchPosition(String s, int schIdx) {
+        if (schIdx == 0) return true;
+        for (String pfx : SCHP_PREFIXES) {
+            if (schIdx == pfx.length() && s.regionMatches(true, 0, pfx, 0, schIdx)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isVowelOrDiphthong(char c) {
