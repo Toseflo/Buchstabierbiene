@@ -362,10 +362,9 @@ public final class BeeChatBar {
             int anchorX = (x1 + x2) / 2;
 
             List<SpellEngine.Suggestion> sugs = issue.suggestions();
-            String rawTip = sugs.get(0).tip();
             String tag = null;
             if (issue.joinedCompound()) tag = "Zusammen!";
-            else if ("Getrennt schreiben".equals(rawTip) || "Getrennt schreiben!".equals(rawTip)) tag = "Getrennt!";
+            else if (sugs.get(0).word().contains(" ") && !issue.typed().contains(" ")) tag = "Getrennt!";
             else if (selfTypeMode) tag = "Abschreiben";
 
             int maxTextW = tag != null ? font.width(tag) : 0;
@@ -628,7 +627,7 @@ public final class BeeChatBar {
                     if (matched) {
                         assistedWordsInCurrentMessage.add(sugLow);
                         boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
-                        BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), sug.tip(), true);
+                        BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
                         showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: \"" + sug.word() + "\"");
                         playGentleChime(1.15f);
                         lastActiveIssue = null;
@@ -659,7 +658,7 @@ public final class BeeChatBar {
         lastActiveIssue = null;
         assistedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
-        BienenHeft.recordImproved(issue.typed(), replacement, suggestion.tip(), false);
+        BienenHeft.recordImproved(issue.typed(), replacement, false);
         showPraise((alreadyInHeft ? "Verbessert: \"" : "Ins Heft: \"") + replacement + "\"");
         playGentleChime(1.1f);
 

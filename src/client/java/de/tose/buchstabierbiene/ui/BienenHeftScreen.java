@@ -195,7 +195,7 @@ public final class BienenHeftScreen extends Screen {
             int cardTopY = pageY + 43 + 22;
             int cardRightX = pageX + pageW - 12;
             practicePeekBtn = this.addRenderableWidget(new PaperButton(
-                cardRightX - 72, cardTopY + 10, 62, 20,
+                cardRightX - 72, cardTopY + 8, 62, 20,
                 Component.literal("Spicken"), false,
                 () -> {
                     this.lastPracticeAttempt = null;
@@ -537,7 +537,7 @@ public final class BienenHeftScreen extends Screen {
 
         // Target word card: visible in Phase 1 (Schau & Merk), covered once the child clicks into the input box!
         int cardY = topY + 22;
-        int cardH = 40;
+        int cardH = 36;
         if (practiceInput != null && (practiceInput.isFocused() || !practiceInput.getValue().isEmpty()) && !practicing.isMastered()) {
             practiceTypingStarted = true;
         }
@@ -555,8 +555,9 @@ public final class BienenHeftScreen extends Screen {
         HoneyUi.drawRoundedBox(g, left, cardY, right - left, cardH, showWord ? 0xFFFFFBF0 : 0xFFFEF3C7, 0xFFD97706);
 
         if (showWord) {
-            int tx = left + 10;
-            int ty = cardY + 8;
+            g.fill(left + 10, cardY + 25, right - 10, cardY + 26, RULE_LINE);
+            int tx = left + 12;
+            int ty = cardY + 13;
             String diffSource = (peeking && lastPracticeAttempt != null && !lastPracticeAttempt.isEmpty())
                 ? lastPracticeAttempt
                 : practicing.lastTypo;
@@ -574,25 +575,10 @@ public final class BienenHeftScreen extends Screen {
             } else {
                 g.text(this.font, practicing.word, tx, ty, INK, false);
             }
-            if (practicing.tip != null && !practicing.tip.isEmpty()) {
-                String tipLabel = "› " + this.font.plainSubstrByWidth(practicing.tip, (right - left) - 28);
-                int tipW = this.font.width(tipLabel) + 8;
-                g.fill(left + 10, cardY + 22, left + 10 + tipW, cardY + 32, 0xFFEAF4EC);
-                g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
-            }
         } else {
             int availW = (right - left) - 86;
             String hiddenMsg = "Verdeckt — tippe aus dem Kopf!";
-            String scaffoldingTip = resolveCoveredScaffoldingTip(practicing);
-            if (scaffoldingTip != null) {
-                g.text(this.font, this.font.plainSubstrByWidth(hiddenMsg, availW), left + 10, cardY + 8, 0xFF92400E, false);
-                String tipLabel = "› " + this.font.plainSubstrByWidth(scaffoldingTip, availW - 8);
-                int tipW = this.font.width(tipLabel) + 8;
-                g.fill(left + 10, cardY + 22, left + 10 + tipW, cardY + 32, 0xFFEAF4EC);
-                g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
-            } else {
-                g.text(this.font, this.font.plainSubstrByWidth(hiddenMsg, availW), left + 10, cardY + 16, 0xFF92400E, false);
-            }
+            g.text(this.font, this.font.plainSubstrByWidth(hiddenMsg, availW), left + 12, cardY + 14, 0xFF92400E, false);
         }
 
         // Live feedback / countdown line below the input box
@@ -609,42 +595,6 @@ public final class BienenHeftScreen extends Screen {
         } else {
             g.text(this.font, "Tippe das Wort ein und drücke Enter!", left, fbY, MUTED_INK, false);
         }
-    }
-
-    /**
-     * Returns a non-spoiler FRESCH strategy reminder to keep visible while the target word is covered:
-     * - "Verlängere: Hunde" (which contains "Hund") transforms into "Strategie: Wort verlängern"
-     * - "kommt von Haus" (for "Häuser") or "mit stummem h" stays visible directly as scaffolding!
-     */
-    private static String resolveCoveredScaffoldingTip(BienenHeft.WordEntry entry) {
-        if (entry == null || entry.tip == null || entry.tip.isBlank()) return null;
-        String tip = entry.tip.trim();
-        if (tip.startsWith("Verlängere:")) {
-            return "Strategie: Wort verlängern";
-        }
-        String tipLow = tip.toLowerCase(Locale.GERMAN);
-        String wordLow = entry.word == null ? "" : entry.word.toLowerCase(Locale.GERMAN);
-        if (!wordLow.isEmpty()) {
-            String tipFold = foldUmlauts(tipLow);
-            String wordFold = foldUmlauts(wordLow);
-            boolean directSpoiler = tipLow.contains(wordLow) || tipFold.contains(wordFold);
-            if (!directSpoiler && tipLow.startsWith("kommt von ") && wordFold.length() >= 4) {
-                String baseFold = foldUmlauts(tipLow.substring("kommt von ".length()).trim());
-                int minPref = Math.max(4, wordFold.length() - 1);
-                if (baseFold.length() >= minPref && wordFold.length() >= minPref
-                        && baseFold.regionMatches(0, wordFold, 0, minPref)) {
-                    directSpoiler = true;
-                }
-            }
-            if (directSpoiler) {
-                return tip.startsWith("kommt von ") ? "Strategie: Wortstamm ableiten" : null;
-            }
-        }
-        return tip;
-    }
-
-    private static String foldUmlauts(String s) {
-        return s.replace("ä", "a").replace("ö", "o").replace("ü", "u");
     }
 
     /**
@@ -696,7 +646,7 @@ public final class BienenHeftScreen extends Screen {
             return;
         }
 
-        int rowH = 30;
+        int rowH = 26;
         int visibleRows = Math.max(1, listH / rowH);
         int maxScroll = Math.max(0, entries.size() - visibleRows);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -710,31 +660,31 @@ public final class BienenHeftScreen extends Screen {
             int rowRight = pageX + pageW - rightPad;
             boolean rowHover = !showMastered && mouseX >= rowLeft && mouseX <= rowRight - 16 && mouseY >= y && mouseY < y + rowH - 1;
             if (rowHover) {
-                g.fill(rowLeft, y, rowRight, y + rowH - 1, ROW_HOVER_BG);
+                g.fill(rowLeft, y + 1, rowRight, y + rowH - 2, ROW_HOVER_BG);
             }
 
-            // Soft blue school-notebook line right beneath the word
-            g.fill(pageX + 8, y + 13, rowRight, y + 14, RULE_LINE);
-            g.fill(pageX + 8, y + rowH - 1, rowRight, y + rowH, ROW_SEP);
+            // Single clean blue school-notebook line right beneath the word & badge
+            g.fill(pageX + 8, y + 22, rowRight, y + 23, RULE_LINE);
 
-            // Correct word ONLY, sitting cleanly on the line with yellow highlighter
+            // Correct word ONLY, resting naturally on the blue line with yellow highlighter
             int tx = marginX + 6;
+            int textY = y + 9;
             if (!showMastered && e.lastTypo != null && !e.lastTypo.isEmpty()) {
                 for (WordDiff.Segment seg : heftCaseAwareDiff(e.lastTypo, e.word)) {
                     int sw = this.font.width(seg.text());
                     if (seg.changed()) {
-                        g.fill(tx - 1, y + 2, tx + sw + 1, y + 12, MARKER_BG);
-                        g.text(this.font, seg.text(), tx, y + 3, MARKER_INK, false);
+                        g.fill(tx - 1, textY - 1, tx + sw + 1, textY + 9, MARKER_BG);
+                        g.text(this.font, seg.text(), tx, textY, MARKER_INK, false);
                     } else {
-                        g.text(this.font, seg.text(), tx, y + 3, INK, false);
+                        g.text(this.font, seg.text(), tx, textY, INK, false);
                     }
                     tx += sw;
                 }
             } else {
-                g.text(this.font, e.word, tx, y + 3, INK, false);
+                g.text(this.font, e.word, tx, textY, INK, false);
             }
 
-            // Right side: Übungswörter = 2-click safe dismiss (× -> "Weg?"); Kann ich schon = friendly "↻" retry button
+            // Right side: Übungswörter = 2-click safe dismiss (× -> "Weg?"); Kann ich schon = friendly "Nochmal" retry button
             int rightEdge = rowRight - 4;
             if (!showMastered) {
                 boolean confirmDel = e.word.equalsIgnoreCase(pendingDeleteWord);
@@ -742,7 +692,7 @@ public final class BienenHeftScreen extends Screen {
                     String delLbl = "Weg?";
                     int dw = this.font.width(delLbl) + 8;
                     int dx = rightEdge - dw;
-                    int dy = y + 6;
+                    int dy = y + 4;
                     boolean dHover = mouseX >= dx && mouseX <= dx + dw && mouseY >= dy && mouseY <= dy + 16;
                     HoneyUi.drawRoundedBox(g, dx, dy, dw, 16, dHover ? 0xFFFECACA : 0xFFFEE2E2, 0xFFDC2626);
                     g.text(this.font, delLbl, dx + 4, dy + 4, 0xFF991B1B, false);
@@ -751,7 +701,7 @@ public final class BienenHeftScreen extends Screen {
                     rightEdge = dx - 6;
                 } else {
                     int dx = rightEdge - 10;
-                    int dy = y + 10;
+                    int dy = y + 8;
                     boolean xHover = mouseX >= dx - 2 && mouseX <= dx + 10 && mouseY >= dy - 2 && mouseY <= dy + 10;
                     g.text(this.font, "×", dx + 1, dy, xHover ? 0xFFB91C1C : 0xFFA89984, false);
                     dismissRects.add(new HitRect(dx - 2, dy - 2, 12, 12, e));
@@ -762,7 +712,7 @@ public final class BienenHeftScreen extends Screen {
                 String retryLbl = "Nochmal";
                 int rw = this.font.width(retryLbl) + 10;
                 int rx = rightEdge - rw;
-                int ry = y + 5;
+                int ry = y + 3;
                 int rh = 18;
                 boolean rHover = mouseX >= rx && mouseX <= rx + rw && mouseY >= ry && mouseY <= ry + rh;
                 HoneyUi.drawRoundedBox(g, rx, ry, rw, rh,
@@ -789,7 +739,7 @@ public final class BienenHeftScreen extends Screen {
             int gapLblCells = 6;
             int badgeW = badgePadX + aw + gapLblCells + cellsTotalW + badgePadX;
             int badgeX = rightEdge - badgeW;
-            int badgeY = y + 5;
+            int badgeY = y + 3;
             int badgeH = 18;
             if (cooldownSec > 0 && mouseX >= badgeX && mouseX <= badgeX + badgeW && mouseY >= badgeY && mouseY <= badgeY + badgeH) {
                 hoveredCooldownTip = "Denk-Pause (" + BienenHeft.formatCooldown(cooldownSec) + ") — so bleibt das Wort wirklich im Kopf!";
@@ -818,18 +768,12 @@ public final class BienenHeftScreen extends Screen {
                     : filledCount + " von 3 Honigwaben voll — noch " + remaining + "× richtig schreiben!";
             }
 
-            int tipMaxRight = badgeX - 6;
-
-            if (e.tip != null && !e.tip.isEmpty()) {
-                int tipX = marginX + 12;
-                int maxTipW = Math.max(40, tipMaxRight - tipX - 10);
-                String tipLabel = "› " + this.font.plainSubstrByWidth(e.tip, maxTipW);
-                int tipPillW = this.font.width(tipLabel) + 8;
-                g.fill(tipX - 3, y + 16, tipX - 3 + tipPillW, y + 26, 0xFFEAF4EC);
-                g.text(this.font, tipLabel, tipX, y + 17, 0xFF2E6F40, false);
-            }
-
             y += rowH;
+        }
+
+        // Fill remaining blank notebook lines below so the page feels like a real school notebook
+        for (int ly = y + 22; ly < listY + listH - 2; ly += rowH) {
+            g.fill(pageX + 8, ly, pageX + pageW - rightPad, ly + 1, RULE_LINE);
         }
 
         if (maxScroll > 0) {

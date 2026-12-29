@@ -38,7 +38,6 @@ public final class BienenHeft {
     public static final class WordEntry {
         public String word;
         public String lastTypo;
-        public String tip;
         public int timesHelped;
         public int timesMastered;
         public long lastSeenMs;
@@ -46,10 +45,9 @@ public final class BienenHeft {
 
         public WordEntry() {}
 
-        public WordEntry(String word, String lastTypo, String tip) {
+        public WordEntry(String word, String lastTypo) {
             this.word = word;
             this.lastTypo = lastTypo;
-            this.tip = tip;
             this.timesHelped = 1;
             this.timesMastered = 0;
             this.lastSeenMs = System.currentTimeMillis();
@@ -99,17 +97,16 @@ public final class BienenHeft {
      * Never awards Bienchen or honeycombs directly so deliberately mistyping & fixing cannot be gamed —
      * honeycombs are only earned by writing the word from memory (in a sent chat message or in "Schau - Merk - Tipp!").
      */
-    public static synchronized boolean recordImproved(String typed, String correctWord, String tip, boolean selfTyped) {
+    public static synchronized boolean recordImproved(String typed, String correctWord, boolean selfTyped) {
         if (correctWord == null || correctWord.isBlank()) return false;
         long now = System.currentTimeMillis();
         String key = correctWord.toLowerCase(Locale.GERMAN);
         WordEntry entry = data.entries.get(key);
         if (entry == null) {
-            entry = new WordEntry(correctWord, typed, tip);
+            entry = new WordEntry(correctWord, typed);
             data.entries.put(key, entry);
         } else {
             entry.lastTypo = typed;
-            if (tip != null && !tip.isBlank()) entry.tip = tip;
             entry.timesHelped++;
             entry.lastSeenMs = now;
             if (!selfTyped && entry.isMastered()) {

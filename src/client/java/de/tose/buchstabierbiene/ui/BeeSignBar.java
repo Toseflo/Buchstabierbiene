@@ -236,7 +236,7 @@ public final class BeeSignBar {
                 int end = Math.max(start, Math.min(chip.issue.end(), currentLine.length()));
                 String updated = currentLine.substring(0, start) + chip.suggestion.word() + currentLine.substring(end);
                 lineSetter.accept(idx, updated);
-                BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), chip.suggestion.tip(), false);
+                BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), false);
                 if (cfg.playSounds && Minecraft.getInstance().getSoundManager() != null) {
                     Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)

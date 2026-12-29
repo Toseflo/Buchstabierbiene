@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" width="880" height="250" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <rect width="880" height="250" rx="12" fill="#FFFDF8" stroke="#EAD8B5" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="20" y="27" font-size="14" font-weight="800" fill="#5C2D0C">1. Wann greift die Biene ein? — 5-stufiger Vorfilter</text>
+  <line x1="20" y1="36" x2="860" y2="36" stroke="#EFE0C0" stroke-width="1.5"/>
+
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2E6F40"/>
+    </marker>
+  </defs>
+
+  <!-- Row 1: 5 pipeline stages -->
+  <!-- Stage 1 -->
+  <rect x="20" y="48" width="150" height="66" rx="8" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="95" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4A2508">1 · Chat-Vorfilter</text>
+  <text x="95" y="84" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Befehle, URLs, Zahlen,</text>
+  <text x="95" y="99" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Kürzel &amp; Lacher raus</text>
+
+  <line x1="170" y1="81" x2="188" y2="81" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 2 -->
+  <rect x="192" y="48" width="154" height="66" rx="8" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="269" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4A2508">2 · Namen &amp; Server</text>
+  <text x="269" y="84" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Online-Spieler, Spitz-</text>
+  <text x="269" y="99" text-anchor="middle" font-size="10.2" fill="#6B5B4B">namen &amp; Server-Wörter</text>
+
+  <line x1="346" y1="81" x2="364" y2="81" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 3 -->
+  <rect x="368" y="48" width="154" height="66" rx="8" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="445" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4A2508">3 · Strenge &amp; Listen</text>
+  <text x="445" y="84" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Locker / Normal / Streng</text>
+  <text x="445" y="99" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Chat- &amp; MC-Begriffe</text>
+
+  <line x1="522" y1="81" x2="540" y2="81" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 4 -->
+  <rect x="544" y="48" width="158" height="66" rx="8" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="623" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4A2508">4 · Deutsch-Wörterbuch</text>
+  <text x="623" y="84" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Standard-Deutsch · ss↔ß</text>
+  <text x="623" y="99" text-anchor="middle" font-size="10.2" fill="#6B5B4B">Kurzformen (geht&apos;s) · Mix</text>
+
+  <line x1="702" y1="81" x2="720" y2="81" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- Stage 5 -->
+  <rect x="724" y="48" width="136" height="66" rx="8" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="792" y="68" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4A2508">5 · Englisch-Check</text>
+  <text x="792" y="84" text-anchor="middle" font-size="10.2" fill="#6B5B4B">ab 5 Buchstaben oder</text>
+  <text x="792" y="99" text-anchor="middle" font-size="10.2" fill="#6B5B4B">echter englischer Satz</text>
+
+  <!-- Green early-exit arrows from ALL 5 stages onto the green valid bar -->
+  <line x1="95" y1="114" x2="95" y2="132" stroke="#2E6F40" stroke-width="1.4" marker-end="url(#arrGreen)"/>
+  <line x1="269" y1="114" x2="269" y2="132" stroke="#2E6F40" stroke-width="1.4" marker-end="url(#arrGreen)"/>
+  <line x1="445" y1="114" x2="445" y2="132" stroke="#2E6F40" stroke-width="1.4" marker-end="url(#arrGreen)"/>
+  <line x1="623" y1="114" x2="623" y2="132" stroke="#2E6F40" stroke-width="1.4" marker-end="url(#arrGreen)"/>
+  <line x1="754" y1="114" x2="754" y2="132" stroke="#2E6F40" stroke-width="1.4" marker-end="url(#arrGreen)"/>
+
+  <rect x="20" y="136" width="756" height="28" rx="7" fill="#EDF7EE" stroke="#86C596" stroke-width="1.4"/>
+  <text x="398" y="154" text-anchor="middle" font-size="11.5" font-weight="700" fill="#165229">✓ In einer der 5 Stufen erkannt → Wort ist gültig (keine Unterstreichung)</text>
+
+  <!-- Unknown exit arrow from Stage 5 right down into the bottom "Noch unbekannt" container -->
+  <path d="M 824 114 L 824 178" fill="none" stroke="#B45309" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="784" y="136" width="76" height="28" rx="6" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
+  <text x="822" y="154" text-anchor="middle" font-size="10.5" font-weight="800" fill="#92400E">✗ Unbekannt</text>
+
+  <!-- Row 3: Connected container for unknown words -->
+  <rect x="20" y="182" width="840" height="54" rx="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.4"/>
+  <text x="32" y="198" font-size="10.5" font-weight="800" fill="#92400E">Falls nach Stufe 5 unbekannt → erst 3 Sonderfälle prüfen, sonst weiter zu Diagramm 2 (Vorschlag suchen):</text>
+
+  <rect x="30" y="205" width="258" height="24" rx="5" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.1"/>
+  <text x="159" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9A3412">Unfreundlich? → Ruhige Erinnerung</text>
+
+  <rect x="298" y="205" width="272" height="24" rx="5" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
+  <text x="434" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">Getrennt getippt? → „fer schlafen“ = Zusammen!</text>
+
+  <rect x="580" y="205" width="270" height="24" rx="5" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
+  <text x="715" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#78350F">Name nach „Hi …“ / Einzelwort? → Ruhig bleiben</text>
+</svg>

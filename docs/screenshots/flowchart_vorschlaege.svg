@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 226" width="880" height="226" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <rect width="880" height="226" rx="12" fill="#FFFDF8" stroke="#EAD8B5" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="20" y="27" font-size="14" font-weight="800" fill="#5C2D0C">2. Wie findet die Biene den richtigen Vorschlag? (in unter 5 ms pro Wort)</text>
+  <line x1="20" y1="36" x2="860" y2="36" stroke="#EFE0C0" stroke-width="1.5"/>
+
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309"/>
+    </marker>
+  </defs>
+
+  <!-- Input box -->
+  <rect x="20" y="96" width="128" height="62" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.6"/>
+  <text x="84" y="118" text-anchor="middle" font-size="12" font-weight="800" fill="#78350F">Tippfehler</text>
+  <text x="84" y="135" text-anchor="middle" font-size="10.5" fill="#92400E">heuser · garnicht</text>
+  <text x="84" y="149" text-anchor="middle" font-size="10.5" fill="#92400E">netherpotal · fil</text>
+
+  <!-- Fan-out lines -->
+  <path d="M 148 112 L 176 66" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 148 122 L 176 110" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 148 132 L 176 154" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 148 142 L 176 198" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+  <!-- 4 Candidate Generators (zero insider jargon!) -->
+  <rect x="180" y="48" width="248" height="36" rx="7" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.3"/>
+  <text x="304" y="64" text-anchor="middle" font-size="11" font-weight="800" fill="#4A2508">39 Mini-Ausnahmen</text>
+  <text x="304" y="78" text-anchor="middle" font-size="10" fill="#6B5B4B">is → ist · fil → viel · halo → Hallo</text>
+
+  <rect x="180" y="92" width="248" height="36" rx="7" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.3"/>
+  <text x="304" y="108" text-anchor="middle" font-size="11" font-weight="800" fill="#4A2508">Hör-Schreibung &amp; Tippfehler</text>
+  <text x="304" y="122" text-anchor="middle" font-size="10" fill="#6B5B4B">Gleicher Klang · Nachbartasten · Dreher</text>
+
+  <rect x="180" y="136" width="248" height="36" rx="7" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.3"/>
+  <text x="304" y="152" text-anchor="middle" font-size="11" font-weight="800" fill="#4A2508">Getrennt-Schreibung (Grammatik)</text>
+  <text x="304" y="166" text-anchor="middle" font-size="10" fill="#6B5B4B">garnicht → gar nicht · auf jeden Fall</text>
+
+  <rect x="180" y="180" width="248" height="36" rx="7" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.3"/>
+  <text x="304" y="196" text-anchor="middle" font-size="11" font-weight="800" fill="#4A2508">Lange Wörter &amp; Minecraft-Mix</text>
+  <text x="304" y="210" text-anchor="middle" font-size="10" fill="#6B5B4B">Diamantspitzhacke · Netherportal</text>
+
+  <!-- Fan-in lines -->
+  <path d="M 428 66 L 460 112" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 428 110 L 460 122" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 428 154 L 460 132" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <path d="M 428 198 L 460 142" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+  <!-- Evaluation & Confidence Filter -->
+  <rect x="464" y="72" width="202" height="110" rx="9" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.6"/>
+  <text x="565" y="95" text-anchor="middle" font-size="12" font-weight="800" fill="#78350F">Bewertung &amp; Filter</text>
+  <text x="565" y="113" text-anchor="middle" font-size="10.5" fill="#6B5B4B">• Wie ähnlich klingt das Wort?</text>
+  <text x="565" y="128" text-anchor="middle" font-size="10.5" fill="#6B5B4B">• Passt der Tipp-Abstand?</text>
+  <text x="565" y="143" text-anchor="middle" font-size="10.5" fill="#6B5B4B">• Wie häufig ist es im Alltag?</text>
+  <line x1="480" y1="153" x2="650" y2="153" stroke="#FDE68A" stroke-width="1.2"/>
+  <text x="565" y="170" text-anchor="middle" font-size="10.5" font-weight="800" fill="#92400E">Zu unsicher? → Kein Popup!</text>
+
+  <line x1="666" y1="127" x2="692" y2="127" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+  <!-- Final Output -->
+  <rect x="696" y="72" width="164" height="110" rx="9" fill="#EDF7EE" stroke="#86C596" stroke-width="1.5"/>
+  <text x="778" y="94" text-anchor="middle" font-size="12" font-weight="800" fill="#165229">1–3 Vorschläge</text>
+  <rect x="725" y="104" width="106" height="24" rx="5" fill="#FAF3E0" stroke="#D97706" stroke-width="1.2"/>
+  <rect x="757" y="108" width="19" height="15" rx="2" fill="#FEF08A"/>
+  <text x="778" y="120" text-anchor="middle" font-size="12" font-weight="800" fill="#2C2218"><tspan fill="#9A3412">Hä</tspan>user</text>
+  <text x="778" y="146" text-anchor="middle" font-size="10.3" fill="#2E6F40">Gelber Textmarker auf</text>
+  <text x="778" y="160" text-anchor="middle" font-size="10.3" fill="#2E6F40">kniffligen Buchstaben</text>
+  <text x="778" y="174" text-anchor="middle" font-size="9.3" fill="#6B5B4B">(Chat, Schilder &amp; Bienen-Heft)</text>
+</svg>

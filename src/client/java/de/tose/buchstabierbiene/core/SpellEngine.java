@@ -17,7 +17,7 @@ import java.util.function.Function;
  * phonetics, 2-word compound joining ("fer schlafen" -> "verschlafen"), and kid-friendly tips.
  */
 public final class SpellEngine {
-    public record Suggestion(String word, List<WordDiff.Segment> diff, String tip) {}
+    public record Suggestion(String word, List<WordDiff.Segment> diff) {}
     public record Issue(int start, int end, String typed, boolean joinedCompound, List<Suggestion> suggestions) {}
 
     /** Three-level strictness setting for parents & players. */
@@ -75,35 +75,6 @@ public final class SpellEngine {
     private volatile Strictness strictness = Strictness.NORMAL;
 
     private final GermanPhonetics phonetics = new GermanPhonetics();
-    private final WordDiff.WordLookup wordLookup = new WordDiff.WordLookup() {
-        @Override
-        public boolean exists(String word) {
-            return deHunspell != null && word != null && deHunspell.spell(word);
-        }
-
-        @Override
-        public Optional<String> canonical(String lower) {
-            if (lower == null || lower.isEmpty()) return Optional.empty();
-            Optional<String> c = phonetics.canonicalCasing(lower);
-            if (c.isPresent()) return c;
-            return Optional.ofNullable(resolveCanonicalGerman(lower));
-        }
-
-        @Override
-        public int frequencyRank(String word) {
-            return word == null ? 100_000 : phonetics.frequencyRank(word);
-        }
-
-        @Override
-        public List<String> roots(String word) {
-            if (deHunspell == null || word == null || word.isEmpty()) return List.of();
-            try {
-                return deHunspell.getRoots(word);
-            } catch (Exception e) {
-                return List.of();
-            }
-        }
-    };
     private final NicknameMemory nicknameMemory = new NicknameMemory();
     private final ServerVocabMemory serverVocabMemory = new ServerVocabMemory();
     private final Set<String> allowlist = ConcurrentHashMap.newKeySet();
@@ -315,8 +286,7 @@ public final class SpellEngine {
                         String typedPair = text.substring(tok.start(), next.end());
                         Suggestion sug = new Suggestion(
                             corr,
-                            WordDiff.diff(typedPair, corr),
-                            WordDiff.explainTip(typedPair, corr, true, wordLookup)
+                            WordDiff.diff(typedPair, corr)
                         );
                         issues.add(new Issue(tok.start(), next.end(), typedPair, true, List.of(sug)));
                         i += 2;
@@ -466,7 +436,7 @@ public final class SpellEngine {
                 .filter(w -> !w.equalsIgnoreCase(lower))
                 .distinct()
                 .limit(3)
-                .map(w -> new Suggestion(w, WordDiff.diff(lower, w), WordDiff.explainTip(lower, w, false, wordLookup)))
+                .map(w -> new Suggestion(w, WordDiff.diff(lower, w)))
                 .toList();
             if (suggestionCache.size() < 10_000) {
                 suggestionCache.put(lower, direct);
@@ -601,7 +571,7 @@ public final class SpellEngine {
             .map(w -> swissGerman ? w.replace("ß", "ss") : w)
             .filter(w -> !w.equalsIgnoreCase(lower))
             .distinct()
-            .map(w -> new Suggestion(w, WordDiff.diff(lower, w), WordDiff.explainTip(lower, w, false, wordLookup)))
+            .map(w -> new Suggestion(w, WordDiff.diff(lower, w)))
             .toList();
 
         if (suggestionCache.size() < 10_000) {
@@ -625,7 +595,7 @@ public final class SpellEngine {
             String cased = (!w.isEmpty() && Character.isLowerCase(w.charAt(0)))
                 ? Character.toUpperCase(w.charAt(0)) + w.substring(1)
                 : w;
-            out.add(new Suggestion(cased, WordDiff.diff(typed, cased), s.tip()));
+            out.add(new Suggestion(cased, WordDiff.diff(typed, cased)));
         }
         return out;
     }

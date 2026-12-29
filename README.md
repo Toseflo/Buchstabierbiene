@@ -39,7 +39,7 @@
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). Übernahme per Klick — oder für Geübtere direkt mit **`Tab`** (und `Strg + .`). |
 | ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
-| 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben, mit gelbem Textmarker und ruhigen Grundschul-Strategietipps nach der FRESCH-Methode (*„kommt von Haus“*, *„Verlängere: Hunde“*, *„mit stummem h“*). Im Heft gibt es außerdem einen **`?`-Hilfeknopf**, das freiwillige *„Schau – Merk – Tipp!“*-Üben und einen **`Nochmal`**-Knopf für gemeisterte Wörter. **Tipp für Eltern:** Lassen Sie sich ab und zu das Bienen-Heft zeigen — Kinder sind stolz auf ihre Honigwaben und Ränge, und gemeinsames Mitfreuen motiviert weit mehr als Kontrolle! |
+| 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben auf ruhigem Linienpapier, wobei schwierige Buchstaben mit gelbem Textmarker hervorgehoben werden. Im Heft gibt es außerdem einen **`?`-Hilfeknopf**, das freiwillige *„Schau – Merk – Tipp!“*-Üben und einen **`Nochmal`**-Knopf für gemeisterte Wörter. **Tipp für Eltern:** Lassen Sie sich ab und zu das Bienen-Heft zeigen — Kinder sind stolz auf ihre Honigwaben und Ränge, und gemeinsames Mitfreuen motiviert weit mehr als Kontrolle! |
 | 🍯 **Honigwaben, Fehlerfrei-Serie & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. Auch wer schon fehlerfrei schreibt, bekommt nach **5 fehlerfreien Nachrichten** ab und zu die tanzende Biene als Lob eingeblendet! |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
 | 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard, Befehlen und dem Chat anderer Spieler) automatisch beim Spielen — komplett lokal auf dem PC. |
@@ -51,7 +51,7 @@
 ## 🖼️ Einblicke aus dem Spiel
 
 ### 📒 Mein Bienen-Heft
-*Persönliche Übungswörter auf liniertem Papier, gelber Textmarker auf schwierigen Buchstaben, ruhige FRESCH-Strategietipps, `3 volle Waben = Kann ich!` und ein `?`-Hilfeknopf oben rechts:*
+*Persönliche Übungswörter auf ruhigem liniertem Schulheft-Papier, gelber Textmarker auf schwierigen Buchstaben, `3 volle Waben = Kann ich!` und ein `?`-Hilfeknopf oben rechts:*
 
 <p align="center">
   <img src="docs/screenshots/04_bienen_heft.png" alt="Mein Bienen-Heft" width="600"/>
@@ -178,6 +178,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   ```
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
 - **Lokale Dateien & zentrale Wortlisten:** Alle Spielerdaten liegen im Ordner `config/buchstabierbiene/` (`config.json`, `heft.json`, `namen.json` und optional `woerter.txt` für eigene Wörter, 1 pro Zeile). Alle kuratierten Wortlisten der Mod liegen übersichtlich an einem Ort unter `src/client/resources/assets/buchstabierbiene/lists/` (`allowlist.txt`, `kids_overrides.txt`, `colloquial_modes.txt`, `blocked_suggestions.txt`, `unfriendly_filter.txt`). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
+- **Linguistik- & Regel-Dokumentation:** Einen schnellen, anschaulichen Überblick mit kompakten SVG-Flowcharts bietet **[docs/WIE_DIE_BIENE_DENKT.md](docs/WIE_DIE_BIENE_DENKT.md)**; alle technischen Schwellenwerte und Algorithmen im Detail stehen in **[docs/SPRACHREGELN.md](docs/SPRACHREGELN.md)**.
 - **Lizenzen:** Mod-Code unter **MIT-Lizenz**; gebündelte Hunspell-Wörterbücher (`de_DE`, `en_US`) gemäß ihren Open-Source-Lizenzen (siehe `src/client/resources/assets/buchstabierbiene/dictionaries/`).
 
 </details>

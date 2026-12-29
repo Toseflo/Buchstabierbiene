@@ -39,12 +39,12 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             });
             context.waitTicks(5);
 
-            // Seed sample practice words with realistic FRESCH strategy tips & varying honeycomb progress
+            // Seed sample practice words with yellow highlighter & varying honeycomb progress
             context.runOnClient(mc -> {
-                BienenHeft.recordImproved("heuser", "Häuser", "kommt von Haus", true);
-                BienenHeft.recordImproved("fil", "viel", "Merkwort mit v · langes i = ie", true);
-                BienenHeft.recordImproved("hunt", "Hund", "Verlängere: Hunde", false);
-                BienenHeft.recordImproved("bwoner", "Bewohner", "mit stummem h", false);
+                BienenHeft.recordImproved("heuser", "Häuser", true);
+                BienenHeft.recordImproved("fil", "viel", true);
+                BienenHeft.recordImproved("hunt", "Hund", false);
+                BienenHeft.recordImproved("bwoner", "Bewohner", false);
                 // Give two entries 1 and 2 filled honeycomb cells so we can visually inspect filled + empty cells
                 for (var e : BienenHeft.getPracticeWords()) {
                     if (e.word.equals("viel")) e.timesMastered = 2;
