@@ -3,10 +3,15 @@
 	"id": "${mod_id}",
 	"version": "${version}",
 	"name": "Buchstabierbiene",
-	"description": "Kinderfreundliche Schreib- und Lernhilfe für den Minecraft-Chat mit Grundschul-Phonetik, Merk-Tipps und Bienen-Heft.",
+	"description": "Kinderfreundliche Schreib- und Lernhilfe für den Minecraft-Chat mit Grundschul-Phonetik, Schild-Hilfe und Bienen-Heft.",
 	"authors": [
 		"Tose"
 	],
+	"contact": {
+		"homepage": "https://github.com/Cube-Nation/Buchstabierbiene",
+		"sources": "https://github.com/Cube-Nation/Buchstabierbiene",
+		"issues": "https://github.com/Cube-Nation/Buchstabierbiene/issues"
+	},
 	"license": "MIT",
 	"icon": "assets/${mod_id}/icon.png",
 	"environment": "client",
