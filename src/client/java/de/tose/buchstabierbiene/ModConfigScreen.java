@@ -102,11 +102,11 @@ public final class ModConfigScreen extends Screen {
             "Freundliche Sprache",
             () -> switch (cfg.safeFamilyFriendlyMode()) {
                 case ALL -> new HoneyUi.CycleCardWidget.PillStyle(
-                    "ALLE", "Beleidigungen & Flüche (z. B. fuck, kacke)",
+                    "STRENG", "Hinweis bei Beleidigungen & Flüchen",
                     HoneyUi.PILL_ON_BG, HoneyUi.PILL_ON_BORDER, HoneyUi.PILL_ON_TEXT, true
                 );
                 case INSULTS_ONLY -> new HoneyUi.CycleCardWidget.PillStyle(
-                    "DIREKT", "Nur Beleidigungen (Flüche wie fuck erlaubt)",
+                    "LOCKER", "Nur Beleidigungen (Flüche bleiben frei)",
                     HoneyUi.PRIMARY_BG, HoneyUi.BORDER_HONEY, HoneyUi.TEXT_GOLD, true
                 );
                 case OFF -> new HoneyUi.CycleCardWidget.PillStyle(
