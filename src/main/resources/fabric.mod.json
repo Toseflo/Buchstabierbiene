@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${version}",
 	"name": "Buchstabierbiene",
-	"description": "Kinderfreundliche Schreib- und Lernhilfe für den Minecraft-Chat mit Grundschul-Phonetik, Schild-Hilfe und Bienen-Heft.",
+	"description": "Kinderfreundliche Schreib- und Lernhilfe für den Minecraft-Chat mit Grundschul-Phonetik, Schild-/Buch-/Amboss-Hilfe und Bienen-Heft.",
 	"authors": [
 		"Tose"
 	],
@@ -31,7 +31,7 @@
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": ">=26.3 <27.0",
+		"minecraft": "~26.3",
 		"java": ">=25"
 	},
 	"suggests": {

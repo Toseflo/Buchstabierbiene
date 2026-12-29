@@ -20,7 +20,9 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Util;
 
+import java.nio.file.Path;
 import java.util.*;
 
 /**
@@ -82,6 +84,10 @@ public final class BienenHeftScreen extends Screen {
     private BookmarkTabButton masteredTab;
     private PaperButton practiceCheckBtn;
     private PaperButton practicePeekBtn;
+    private PaperButton exportBtn;
+    private String exportStatusMsg = null;
+    private boolean exportStatusError = false;
+    private long exportStatusUntilMs = 0L;
     private boolean practiceTypingStarted = false;
     private final List<HitRect> dismissRects = new ArrayList<>();
     private final List<HitRect> rowRects = new ArrayList<>();
@@ -150,6 +156,7 @@ public final class BienenHeftScreen extends Screen {
 
         if (showHelp || showRanks) {
             practiceInput = null;
+            exportBtn = null;
             this.addRenderableWidget(new PaperButton(
                 marginX + 4, footerY, 108, 20,
                 Component.literal("Einstellungen"), false,
@@ -165,6 +172,7 @@ public final class BienenHeftScreen extends Screen {
                 }
             ));
         } else if (practicing != null) {
+            exportBtn = null;
             // Practice mode widgets inside the notebook page:
             // Phase 1 (Schau & Merk): word card is visible, no Prüfen/Spicken clutter yet!
             // Phase 2 (Tipp!): clicking the input box hides the word card and overlays Spicken directly on it + shows Prüfen.
@@ -249,15 +257,26 @@ public final class BienenHeftScreen extends Screen {
                 () -> this.minecraft.gui.setScreen(new ModConfigScreen(this))
             ));
             BienenHeft.WordEntry nextReady = findNextReadyPracticeWord(practicing);
+            int rightBtnW = nextReady != null ? 112 : 104;
+            int rightBtnX = nextReady != null ? (pageX + pageW - 122) : (pageX + pageW - 114);
+            int gapStart = marginX + 4 + 108 + 6;
+            int gapAvail = rightBtnX - 6 - gapStart;
+            int exportW = Math.min(92, Math.max(74, gapAvail));
+            int exportX = gapStart + (gapAvail - exportW) / 2;
+            exportBtn = this.addRenderableWidget(new PaperButton(
+                exportX, footerY, exportW, 20,
+                Component.literal("Übersicht .txt"), false,
+                this::handleExportClick
+            ));
             if (nextReady != null) {
                 this.addRenderableWidget(new PaperButton(
-                    pageX + pageW - 122, footerY, 112, 20,
+                    rightBtnX, footerY, rightBtnW, 20,
                     Component.literal("Nächstes Wort ›"), true,
                     () -> startPractice(nextReady)
                 ));
             } else {
                 this.addRenderableWidget(new PaperButton(
-                    pageX + pageW - 114, footerY, 104, 20,
+                    rightBtnX, footerY, rightBtnW, 20,
                     Component.literal("Fertig"), true,
                     this::onClose
                 ));
@@ -323,6 +342,38 @@ public final class BienenHeftScreen extends Screen {
             practiceFeedback = hasYellowHighlight
                 ? "Fast! Schau dir die gelben Buchstaben nochmal kurz an."
                 : "Fast! Da hat sich ein Buchstabe zu viel eingeschlichen.";
+        }
+    }
+
+    private void handleExportClick(InputWithModifiers input) {
+        try {
+            String rank = getBeeRank(BienenHeft.getTotalBienchen());
+            Path saved = BienenHeft.exportSummaryText(rank);
+            exportStatusError = false;
+            exportStatusMsg = "Gespeichert: config/buchstabierbiene/" + saved.getFileName();
+            exportStatusUntilMs = System.currentTimeMillis() + 3500L;
+            playGentleChime(1.15f);
+            if (input != null && input.hasShiftDown() && saved.getParent() != null) {
+                openFolder(saved.getParent());
+            }
+        } catch (Exception e) {
+            exportStatusError = true;
+            exportStatusMsg = "Speichern hat leider nicht geklappt.";
+            exportStatusUntilMs = System.currentTimeMillis() + 3500L;
+        }
+    }
+
+    private static void openFolder(Path dir) {
+        try {
+            String abs = dir.toAbsolutePath().toString();
+            ProcessBuilder pb = switch (Util.getPlatform()) {
+                case WINDOWS -> new ProcessBuilder("explorer.exe", abs);
+                case OSX -> new ProcessBuilder("open", abs);
+                default -> new ProcessBuilder("xdg-open", abs);
+            };
+            pb.start();
+        } catch (Exception ignored) {
+            // Optional convenience action — file is already saved
         }
     }
 
@@ -442,11 +493,37 @@ public final class BienenHeftScreen extends Screen {
         }
 
         // Render active bookmark tab + footer/practice widgets on top
+        long nowMs = System.currentTimeMillis();
+        if (exportBtn != null) {
+            boolean recentlySaved = !exportStatusError && exportStatusMsg != null && nowMs < exportStatusUntilMs;
+            exportBtn.setMessage(Component.literal(recentlySaved ? "✓ Gespeichert!" : "Übersicht .txt"));
+        }
         for (var child : this.children()) {
             if (child instanceof BookmarkTabButton tab && !tab.isSelected()) continue;
             if (child instanceof Renderable r) {
                 r.extractRenderState(g, mouseX, mouseY, partialTick);
             }
+        }
+
+        // Export status toast or hover tooltip directly above the export button
+        if (exportBtn != null && exportStatusMsg != null && nowMs < exportStatusUntilMs) {
+            int maxW = pageW - 24;
+            String msg = this.font.plainSubstrByWidth(exportStatusMsg, maxW);
+            int tw = this.font.width(msg) + 12;
+            int tx = Math.max(pageX + 8, pageX + (pageW - tw) / 2);
+            int ty = pageY + pageH - 44;
+            int bg = exportStatusError ? 0xFFFEE2E2 : 0xFF2B2118;
+            int border = exportStatusError ? 0xFFDC2626 : 0xFFF59E0B;
+            int txtColor = exportStatusError ? 0xFF991B1B : 0xFFFEF08A;
+            HoneyUi.drawRoundedBox(g, tx, ty, tw, 16, bg, border);
+            g.text(this.font, msg, tx + 6, ty + 4, txtColor, false);
+        } else if (exportBtn != null && exportBtn.isHovered()) {
+            String tip = "Lernübersicht speichern (Shift+Klick: Ordner öffnen)";
+            int tw = this.font.width(tip) + 10;
+            int tx = Math.min(this.width - tw - 6, Math.max(6, exportBtn.getX() + (exportBtn.getWidth() - tw) / 2));
+            int ty = exportBtn.getY() - 18;
+            HoneyUi.drawRoundedBox(g, tx, ty, tw, 15, 0xFF2B2118, 0xFFF59E0B);
+            g.text(this.font, tip, tx + 5, ty + 4, 0xFFFEF08A, false);
         }
 
         if (hoveredCooldownTip != null) {
@@ -1079,9 +1156,15 @@ public final class BienenHeftScreen extends Screen {
 
     private static final class PaperButton extends AbstractButton {
         private final boolean primary;
-        private final Runnable onPressAction;
+        private final java.util.function.Consumer<InputWithModifiers> onPressAction;
 
         PaperButton(int x, int y, int w, int h, Component label, boolean primary, Runnable onPressAction) {
+            this(x, y, w, h, label, primary, input -> {
+                if (onPressAction != null) onPressAction.run();
+            });
+        }
+
+        PaperButton(int x, int y, int w, int h, Component label, boolean primary, java.util.function.Consumer<InputWithModifiers> onPressAction) {
             super(x, y, w, h, label);
             this.primary = primary;
             this.onPressAction = onPressAction;
@@ -1089,7 +1172,7 @@ public final class BienenHeftScreen extends Screen {
 
         @Override
         public void onPress(InputWithModifiers input) {
-            if (onPressAction != null) onPressAction.run();
+            if (onPressAction != null) onPressAction.accept(input);
         }
 
         @Override

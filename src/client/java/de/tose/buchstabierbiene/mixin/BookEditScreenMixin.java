@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BookEditScreen.class)
 public abstract class BookEditScreenMixin extends Screen {
@@ -35,15 +34,16 @@ public abstract class BookEditScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void buchstabierbiene$onBookMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (this.page != null) {
             if (buchstabierbiene$bookBar.mouseClicked(event.x(), event.y(), event.button(), this.page.getValue(), updated -> {
                 this.page.setValue(updated);
                 this.updateLocalCopy();
             })) {
-                cir.setReturnValue(true);
+                return true;
             }
         }
+        return super.mouseClicked(event, doubleClick);
     }
 }

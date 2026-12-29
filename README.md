@@ -5,7 +5,7 @@
 **Spielerisch richtig schreiben lernen — direkt im Minecraft-Chat.**  
 *Die kostenlose, kinderfreundliche Schreib- und Lernhilfe für Grundschulkinder (Minecraft Java Edition).*
 
-![Minecraft](https://img.shields.io/badge/Minecraft-26.3%2B-62B47A?style=flat-square&logo=minecraft&logoColor=white)
+![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=flat-square&logo=minecraft&logoColor=white)
 [![Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=flat-square)](https://fabricmc.net/)
 ![Datenschutz](https://img.shields.io/badge/Datenschutz-100%25%20Offline-F59E0B?style=flat-square)
 [![Lizenz](https://img.shields.io/badge/Code-MIT%20(Kostenlos)-3B82F6?style=flat-square)](LICENSE)
@@ -64,12 +64,19 @@
 | <img src="docs/screenshots/02_chat_selftype.png" alt="Selbst abtippen" width="400"/> | <img src="docs/screenshots/03_chat_friendly_hint.png" alt="Freundlicher Hinweis" width="400"/> |
 | *Ruhige Vorlage über dem Wort — echtes Abschreiben statt Klicken.* | *Freundlicher Stupser als Sprechblase der Biene — ohne das Schimpfwort zu wiederholen.* |
 
-### 🪵 Schreibhilfe auf Schildern & Feststelltasten-Hilfe
+### 🪵 Schreibhilfe auf Schildern, in Büchern & am Amboss
 
-| 🪵 Wellenlinien & Vorschläge auf allen 4 Schild-Zeilen | ⌨️ Visuelle Feststelltasten-Hilfe (*Caps Lock*) |
+| 🪵 Wellenlinien & Vorschläge auf allen 4 Schild-Zeilen | 📖 Schreibhilfe in *Buch und Feder* |
 | :---: | :---: |
-| <img src="docs/screenshots/08_sign_helper.png" alt="Schreibhilfe auf Schildern" width="400"/> | <img src="docs/screenshots/07_capslock_help.png" alt="Feststelltasten-Hilfe" width="400"/> |
-| *Unterstreicht Tippfehler direkt auf dem Schild und korrigiert per 1-Klick über alle 4 Zeilen.* | *Erklärt Grundschulkindern 100 % offline mit Tastatur-Skizze, wie Großbuchstaben wieder ausgehen.* |
+| <img src="docs/screenshots/08_sign_helper.png" alt="Schreibhilfe auf Schildern" width="400"/> | <img src="docs/screenshots/09_book_helper.png" alt="Schreibhilfe in Büchern" width="400"/> |
+| *Unterstreicht Tippfehler direkt auf dem Schild und korrigiert per 1-Klick über alle 4 Zeilen.* | *Hilft auch beim Schreiben eigener Geschichten in Büchern — und beim Umbenennen am Amboss.* |
+
+### ⌨️ Feststelltasten-Hilfe (*Caps Lock*)
+
+| 🔡 Direkt-Banner mit „Klein machen“ im Chat | ⌨️ Visuelle Tastatur-Skizze (*Ausschalten?*) |
+| :---: | :---: |
+| <img src="docs/screenshots/10_chat_capslock_banner.png" alt="Feststelltasten-Banner im Chat" width="400"/> | <img src="docs/screenshots/07_capslock_help.png" alt="Feststelltasten-Hilfe" width="400"/> |
+| *Wandelt versehentliche GROSSBUCHSTABEN mit 1 Klick in natürliche Groß-/Kleinschreibung um.* | *Erklärt Grundschulkindern 100 % offline mit Tastatur-Skizze, wie Großbuchstaben wieder ausgehen.* |
 
 ### ⚙️ Übersichtliche Einstellungen
 *Direkt über die kleine Biene im Chat erreichbar — jede Funktion klar erklärt und einzeln umschaltbar:*
@@ -94,6 +101,7 @@
   - **Klick auf ein Wort / `Üben ›`:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
   - **Klick auf das Rang-Badge oben rechts** *(z. B. `Kleine Biene`)*: zeigt den kompletten **Bienenstock-Weg** mit allen 8 Rängen bis zur *Goldenen Biene*.
   - **`?` oben rechts:** öffnet die kindgerechte 3-Schritte-Kurzanleitung direkt im Heft.
+  - **`Übersicht .txt` unten in der Mitte:** speichert eine wertschätzende lokale Lernübersicht für Eltern & Lehrkräfte unter `config/buchstabierbiene/bienen-heft-uebersicht.txt` *(mit `Shift+Klick` öffnet sich direkt der Ordner)*.
   - **`×` rechts am Wort:** entfernt versehentliche Einmal-Vertipper.
 
 ---
@@ -113,7 +121,7 @@
 ## 📦 Installation
 
 > [!TIP]
-> **Kurzfassung:** Minecraft `26.3` *(kompatibel mit `26.3–26.x`, Vokabular bereits bis `26.4`)* mit **Fabric** installieren und die aktuelle `buchstabierbiene-*.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
+> **Kurzfassung:** Minecraft `26.3` *(Vokabular bereits bis `26.4`)* mit **Fabric** installieren und die aktuelle `buchstabierbiene-*.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
 
 <details>
 <summary><strong>📖 Schritt-für-Schritt-Anleitung für Einsteiger (ohne Vorwissen)</strong></summary>

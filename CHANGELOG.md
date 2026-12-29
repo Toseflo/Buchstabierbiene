@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an **Buchstabierbiene** werden hier dokumentiert.
 
+## [1.0.0-beta.2+mc26.3] — 2026-12-29
+
+### Hinzugefügt
+- **Amboss-Schreibhilfe** (`BeeAnvilBar`, `AbstractContainerScreenMixin`, `AnvilScreenAccessor`): Sanfte Vorschlagleiste über dem Amboss beim Umbenennen von Items/Namensschildern — bleibt beim unveränderten Standardnamen still, respektiert das 50-Zeichen-Limit und erlaubt 1-Klick-Ausblenden (`×`) für eigene Haustier-/Fantasienamen.
+- **Bienen-Heft-Export (`Übersicht .txt`)**: Speichert eine wertschätzende lokale Lernübersicht (`config/buchstabierbiene/bienen-heft-uebersicht.txt`) für Eltern & Lehrkräfte (mit `Shift+Klick` zum Ordner-Öffnen).
+- **Wortlisten-Lint-Test (`WordListsLintTest`)**: Automatische JUnit-5-Prüfung aller 8 Wortlisten auf UTF-8-Hygiene, Duplikatfreiheit, alphabetische Sortierung, gültige Regex und Sektionskonsistenz.
+- **Neue Ingame-Screenshots**: `09_book_helper.png`, `10_chat_capslock_banner.png` sowie aktualisierte `04_bienen_heft.png` und `05_settings.png`.
+
+### Behoben & Geändert
+- **Wichtiger Mixin-Fix** für `BookEditScreenMixin` und `AbstractSignEditScreenMixin` (`mouseClicked` korrekt via `@Override` statt `@Inject`, da beide Screens `mouseClicked` von `Screen` erben — entdeckt durch den erweiterten Client-GameTest).
+- **`fabric.mod.json` auf `minecraft: ~26.3` präzisiert**, da Minecraft `26.4` brechende UI-API-Änderungen (`extractRenderState(GuiGraphicsExtractor)`, `AbstractSignEditScreen`-Umbau) eingeführt hat.
+- **Wortlisten bereinigt**: Doppeltes `ma` aus `colloquial_modes.txt [strict_disallowed]` entfernt; `fkn` / `fkng` in `unfriendly_filter.txt` sortiert.
+- **GitHub Actions** (`ci.yml`, `release.yml`) auf `checkout@v5`, `setup-java@v5` und `setup-gradle@v5` (Node 24) aktualisiert.
+
 ## [1.0.0-beta.1+mc26.3] — 2026-12-29
 
 ### Hinzugefügt

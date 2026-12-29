@@ -75,7 +75,7 @@ public final class ModConfigScreen extends Screen {
             () -> cfg.enabled, v -> cfg.enabled = v);
 
         addCard(leftX, startY + stepY, colW, cardH,
-            "Schilder & Bücher", "Vorschläge auf Schildern und in Büchern",
+            "Schilder, Bücher & Amboss", "Hilfe auf Schildern, Büchern & Amboss",
             () -> cfg.enableSigns, v -> cfg.enableSigns = v);
 
         addCard(leftX, startY + stepY * 2, colW, cardH,

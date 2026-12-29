@@ -3,7 +3,9 @@
 	"package": "de.tose.buchstabierbiene.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractContainerScreenMixin",
 		"AbstractSignEditScreenMixin",
+		"AnvilScreenAccessor",
 		"BookEditScreenMixin",
 		"ChatComponentMixin",
 		"ChatScreenMixin",

@@ -11,11 +11,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.client.gui.screens.inventory.SignEditScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
@@ -95,7 +100,7 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
                 ModConfig.get().selfTypeMode = false;
                 mc.gui.setScreen(new ChatScreen("fil spass beim bauen", false));
             });
-            context.waitTicks(6);
+            context.waitTicks(24);
             context.takeScreenshot(TestScreenshotOptions.of("06_chat_firstword_history").disableCounterPrefix());
 
             // 7. Visual Caps-Lock keyboard-sketch help popup
@@ -125,6 +130,26 @@ public final class BuchstabierbieneScreenshotTest implements FabricClientGameTes
             });
             context.waitTicks(24);
             context.takeScreenshot(TestScreenshotOptions.of("08_sign_helper").disableCounterPrefix());
+
+            // 9. Writable Book editor with BeeBookBar honey suggestion strip
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                ItemStack book = new ItemStack(Items.WRITABLE_BOOK);
+                WritableBookContent content = new WritableBookContent(List.of(
+                    Filterable.passThrough("Heute baue ich ein Baumhaus im walt und finde fil Holz!")
+                ));
+                mc.gui.setScreen(new BookEditScreen(mc.player, book, InteractionHand.MAIN_HAND, content));
+            });
+            context.waitTicks(24);
+            context.takeScreenshot(TestScreenshotOptions.of("09_book_helper").disableCounterPrefix());
+
+            // 10. Inline Caps-Lock banner with "Klein machen" & "Wie aus?" buttons
+            context.runOnClient(mc -> {
+                ModConfig.get().selfTypeMode = false;
+                mc.gui.setScreen(new ChatScreen("ICH BAUE EIN BAUMHAUS MIT HOLZ", false));
+            });
+            context.waitTicks(8);
+            context.takeScreenshot(TestScreenshotOptions.of("10_chat_capslock_banner").disableCounterPrefix());
 
             context.runOnClient(mc -> mc.gui.setScreen(null));
         }

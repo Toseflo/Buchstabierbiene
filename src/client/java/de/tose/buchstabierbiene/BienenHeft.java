@@ -318,4 +318,77 @@ public final class BienenHeft {
             .sorted((a, b) -> Long.compare(b.lastSeenMs, a.lastSeenMs))
             .toList();
     }
+
+    public static Path getExportPath() {
+        return HEFT_PATH.resolveSibling("bienen-heft-uebersicht.txt");
+    }
+
+    /**
+     * Builds an encouraging, parent- and teacher-friendly UTF-8 summary of the child's Bienen-Heft
+     * (achievements first, never lists past typos as an "error log").
+     */
+    public static synchronized String buildSummaryText(String rankName, java.time.LocalDate date) {
+        List<WordEntry> mastered = getMasteredWords();
+        List<WordEntry> practice = getPracticeWords();
+        int bees = data.totalBienchen;
+        String formattedDate = date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("==================================================\n");
+        sb.append("MEIN BIENEN-HEFT — LERNÜBERSICHT\n");
+        sb.append("Stand: ").append(formattedDate).append('\n');
+        sb.append("==================================================\n\n");
+
+        sb.append("Rang: ").append(rankName).append(" (").append(bees).append(" Bienchen gesammelt)\n");
+        sb.append("Gemeisterte Wörter: ").append(mastered.size())
+          .append(" | Aktuelle Übungswörter: ").append(practice.size()).append("\n\n");
+
+        if (mastered.isEmpty() && practice.isEmpty()) {
+            sb.append("Das Bienen-Heft ist noch ganz frisch — sobald erste\n");
+            sb.append("Wörter geübt werden, erscheinen sie hier.\n\n");
+        } else {
+            if (!mastered.isEmpty()) {
+                sb.append("--------------------------------------------------\n");
+                sb.append("KANN ICH SCHON! (3× selbst richtig geschrieben)\n");
+                sb.append("--------------------------------------------------\n");
+                for (WordEntry e : mastered) {
+                    sb.append("- ").append(e.word).append('\n');
+                }
+                sb.append('\n');
+            }
+            if (!practice.isEmpty()) {
+                sb.append("--------------------------------------------------\n");
+                sb.append("GERADE AM ÜBEN (Honigwaben-Fortschritt)\n");
+                sb.append("--------------------------------------------------\n");
+                for (WordEntry e : practice) {
+                    int combs = Math.min(MASTERY_GOAL, Math.max(0, e.timesMastered));
+                    String note = combs == MASTERY_GOAL - 1 ? " — fast geschafft!" : "";
+                    sb.append(String.format("- %-18s (%d/%d Waben%s)\n", e.word, combs, MASTERY_GOAL, note));
+                }
+                sb.append('\n');
+            }
+        }
+
+        sb.append("--------------------------------------------------\n");
+        sb.append("Tipp für Eltern & Lehrkräfte:\n");
+        sb.append("Diese Wörter stammen aus dem eigenen Schreiben im\n");
+        sb.append("Spiel. Ein kurzes Lob für gemeisterte Wörter\n");
+        sb.append("motiviert besonders! Bei Übungswörtern hilft oft\n");
+        sb.append("ein gemeinsamer Blick auf die knifflige Stelle.\n\n");
+        sb.append("(100 % lokal gespeichert — Buchstabierbiene)\n");
+        return sb.toString();
+    }
+
+    /**
+     * Atomically exports the child's Bienen-Heft summary to config/buchstabierbiene/bienen-heft-uebersicht.txt.
+     */
+    public static Path exportSummaryText(String rankName) throws IOException {
+        String content = buildSummaryText(rankName, java.time.LocalDate.now());
+        Path target = getExportPath();
+        Files.createDirectories(target.getParent());
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        return target;
+    }
 }
