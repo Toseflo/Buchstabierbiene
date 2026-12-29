@@ -11,7 +11,10 @@ import java.util.regex.Pattern;
 public final class TextTokenizer {
     public record Token(int start, int end, String text) {}
 
-    private static final Pattern URL_PATTERN = Pattern.compile("https?://\\S+|www\\.\\S+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MASK_PATTERN = Pattern.compile(
+        "https?://\\S+|www\\.\\S+|xaero-waypoint:.*$|<(?:click|hover|color|gradient|rainbow|font|insertion|key|lang|score|selector|nbt):[^>]+>",
+        Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern LAUGH_PATTERN = Pattern.compile("^(?:[hjm]?[aeo]{1,2}){2,}h?$|^l+o+l+$|^x+d+$|^h+e+h+e+$", Pattern.CASE_INSENSITIVE);
     private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|l|s|sc|tc|pc|ac|staff|tm|teammsg|say|msg|tell|w|whisper|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
     private static final Set<String> DYNAMIC_CHAT_COMMANDS = ConcurrentHashMap.newKeySet();
@@ -80,11 +83,11 @@ public final class TextTokenizer {
             return List.of();
         }
 
-        // Mask URLs so their segments are not tokenized
+        // Mask URLs, Xaero waypoints, and MiniMessage tags so their technical segments are not tokenized
         boolean[] masked = new boolean[input.length()];
-        var urlMatcher = URL_PATTERN.matcher(input);
-        while (urlMatcher.find()) {
-            Arrays.fill(masked, urlMatcher.start(), urlMatcher.end(), true);
+        var maskMatcher = MASK_PATTERN.matcher(input);
+        while (maskMatcher.find()) {
+            Arrays.fill(masked, maskMatcher.start(), maskMatcher.end(), true);
         }
 
         List<Token> tokens = new ArrayList<>();
@@ -104,7 +107,7 @@ public final class TextTokenizer {
                 char c = input.charAt(i);
                 if (Character.isDigit(c)) {
                     hasDigit = true;
-                } else if (Character.isLetter(c) && Character.UnicodeScript.of(c) != Character.UnicodeScript.LATIN) {
+                } else if (Character.isLetter(c) && !isStandardLatinLetter(c)) {
                     hasNonLatin = true;
                 }
                 i++;
@@ -114,6 +117,11 @@ public final class TextTokenizer {
 
             // Skip inline slash-commands mentioned in chat (e.g. "/hsphere", "/plot", "/ai")
             if (start > 0 && input.charAt(start - 1) == '/') {
+                continue;
+            }
+            // Skip fragments split by decorative Unicode symbols/emojis (e.g. "k☠mmt", "t☠ten", "Cha☠squeen007")
+            if ((start > 0 && isDecorativeSymbol(input.charAt(start - 1)))
+                    || (end < len && isDecorativeSymbol(input.charAt(end)))) {
                 continue;
             }
             // Skip single letters, pure numbers, alphanumeric tokens (usernames/coords), non-Latin scripts
@@ -237,6 +245,22 @@ public final class TextTokenizer {
 
     private static boolean isWordChar(char c) {
         return Character.isLetterOrDigit(c);
+    }
+
+    /** Accepts standard ASCII + Western European/German Latin letters, skipping Small-Caps (ɪᴄʜ, ᴏᴋ) and dotless ı bars (ılıılı). */
+    private static boolean isStandardLatinLetter(char c) {
+        return (c >= 'A' && c <= 'Z')
+            || (c >= 'a' && c <= 'z')
+            || (c >= '\u00C0' && c <= '\u00FF' && c != '\u00D7' && c != '\u00F7')
+            || c == '\u1E9E'; // Capital ẞ
+    }
+
+    /** True for non-ASCII decorative symbols/emojis (☠, ★, ❤, ✿...) that split stylized Minecraft chat words. */
+    private static boolean isDecorativeSymbol(char c) {
+        if (c <= 0x024F || Character.isWhitespace(c)) return false;
+        int type = Character.getType(c);
+        return type == Character.OTHER_SYMBOL || type == Character.MATH_SYMBOL || type == Character.PRIVATE_USE
+            || Character.isSurrogate(c);
     }
 
     private static boolean isAllUpper(String s) {

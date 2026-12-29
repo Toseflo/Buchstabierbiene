@@ -6,6 +6,7 @@ afk
 ah
 ähm
 ahmm
+ahoy
 ai
 äm
 aram
@@ -17,12 +18,14 @@ bb
 besties
 bg
 bieni
+bissle
 bitti
 boah
 brb
 bro
 btw
 bye
+bzw
 ca
 chillig
 ciau
@@ -36,14 +39,17 @@ dorfi
 dorfies
 dorfis
 egl
+ehh
 ehm
 eig
 evt
 eww
+exp
 ey
 ez
 farmt
 fuchsi
+gepixelt
 gg
 ggwp
 gl
@@ -56,8 +62,12 @@ goil
 grinder
 grindern
 gumo
+guna
+gw
 gz
 hä
+halli
+hallihallo
 hallö
 hallöle
 hallu
@@ -67,6 +77,7 @@ hdl
 hej
 hey
 heyho
+heyo
 hf
 hi
 hiho
@@ -104,6 +115,7 @@ katzi
 katzis
 kay
 kd
+ki
 kinders
 kk
 kp
@@ -114,6 +126,7 @@ leveln
 lg
 lol
 lul
+lvl
 manno
 map
 mausi
@@ -132,6 +145,7 @@ mom
 msg
 nabend
 nachti
+nächtle
 nachtü
 ne
 nee
@@ -143,6 +157,7 @@ och
 off
 oh
 oha
+ohja
 ohje
 öhm
 ok
@@ -155,6 +170,7 @@ omg
 on
 ouh
 owo
+paps
 perma
 permaban
 pferdi
@@ -163,6 +179,7 @@ pff
 placen
 pls
 plz
+puhh
 re
 rechtsklicken
 reloggen
@@ -172,6 +189,7 @@ rtp
 saven
 schäfi
 schäfis
+schankedön
 schatzi
 schildi
 schlafi
@@ -188,6 +206,7 @@ so
 sry
 stackweise
 supi
+supie
 tach
 tada
 teammeeting
@@ -196,6 +215,8 @@ todo
 tpen
 tryharden
 tschüssi
+tschüssie
+tüssi
 tv
 ty
 uff
@@ -205,8 +226,10 @@ ui
 unnormal
 ups
 upsi
+usw
 uwu
 vallah
+vc
 verbuggt
 vllt
 vlt
@@ -223,6 +246,7 @@ yay
 yeet
 yippie
 yo
+yt
 zb
 
 # Familienfreundliche Jugend- & Gaming-Wörter (DE & EN, 2020–2026)

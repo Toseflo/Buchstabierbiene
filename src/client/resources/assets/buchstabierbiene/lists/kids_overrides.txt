@@ -21,6 +21,7 @@ aur = auch, auf, aus
 bi = bin, bei
 di = die
 dine = deine
+ersmal = erstmal
 fil = viel
 ig = ich
 ihs = ich
@@ -40,6 +41,7 @@ pilligar = Pillager
 se = sie
 seks = sechs
 su = zu
+tüs = Tschüss
 wi = wie, wir
 
 # 2. Extreme Grundschul-Lautschreibungen (Edit-Distanz > 2 / Sonderkürzungen)

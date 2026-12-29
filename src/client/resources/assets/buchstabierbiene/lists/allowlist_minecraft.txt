@@ -23,6 +23,7 @@ Bambusholz
 ban
 Barrierblock
 base
+Baubattle
 Beacon
 Bedrock
 Bedwars
@@ -67,6 +68,7 @@ Cobblestone
 coins
 combo
 combon
+Command
 Commandblock
 Commandblöcke
 Comparator
@@ -133,6 +135,7 @@ enchanten
 end
 Ender
 Enderauge
+Enderchest
 Enderman
 Endermen
 Endermite
@@ -149,6 +152,7 @@ Erfrorenen
 Erfrorener
 Eyeblossom
 fabric
+farmen
 Farmwelt
 fastbridgen
 Featherfalling
@@ -284,11 +288,13 @@ lag
 laggen
 laggt
 lags
+Lapis
 Lapislazuli
 Laptop
 Launcher
 Lifesteal
 Litematica
+Livemap
 Locatorbar
 Lodestone
 Lohenrute
@@ -296,7 +302,9 @@ Lohenstaub
 Loot
 looten
 Looting
+Lotl
 Loyalty
+Lushcave
 Magmablock
 Magmacreme
 Magmawürfel
@@ -416,6 +424,7 @@ skins
 Skyblock
 Skywars
 Smaragd
+Smaragde
 smaras
 smelten
 Smoothstone

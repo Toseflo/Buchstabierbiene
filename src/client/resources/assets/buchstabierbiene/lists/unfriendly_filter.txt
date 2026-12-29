@@ -122,7 +122,7 @@ wichs\p{L}*
 [insult_phrases]
 (?:auf|in)\s+die\s+fresse
 (?:bist\s+du|du\s+bist)\s+(?:so\s+)?(?:geistig\s+)?behindert
-(?:bring\s+dich\s+um|erhäng(?:e|t)?\s+dich|töte\s+dich|häng\s+dich\s+auf|geh\s+sterben|lösch\s+dich|kill\s+yourself)
+(?:bring\s+dich\s+um|erhäng(?:e|t)?\s+dich|töte\s+dich\s+selbst|häng\s+dich\s+auf|geh\s+sterben|lösch\s+dich|kill\s+yourself)
 (?:fresse|maul)\s+halten
 (?:niemand|keiner)\s+mag\s+dich
 deine\s+(?:mudda|mudder)

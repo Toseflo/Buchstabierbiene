@@ -67,6 +67,7 @@ public final class SpellEngine {
     );
     private static final Set<String> SHORT_RIGHT_SPLIT_WORDS = Set.of("du", "es", "da", "so");
     private static final Set<String> HOL_CLITIC_LEADERS = Set.of("bitte", "komm", "ja", "mal", "los", "ok", "okay");
+    private static final Set<String> MAL_NOUN_MODIFIERS = Set.of("erste", "jedes", "nächste", "letzte", "dieses", "einige", "zweite", "dritte");
     private static final java.util.regex.Pattern CASING_WORD_PATTERN = java.util.regex.Pattern.compile(
         "[\\p{L}\\p{N}'’]+", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS
     );
@@ -395,7 +396,7 @@ public final class SpellEngine {
         if (strictness == Strictness.STRICT && wordLists.strictDisallowedColloquial.contains(lower)) return false;
         if (isForceFlagged(lower)) return false;
         if (strictness != Strictness.STRICT && wordLists.strictDisallowedColloquial.contains(lower)) return true;
-        if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
+        if (allowlist.contains(lower) || domainTerms.contains(lower) || isInflectedAllowlistVerb(lower)) return true;
 
         Boolean cached = correctCache.get(lower);
         boolean ok;
@@ -552,6 +553,10 @@ public final class SpellEngine {
                 samePKey = !pKeyInput.isEmpty() && pKeyInput.equals(GermanPhonetics.grundschulKey(cLow));
                 phoneticBonus = samePKey ? -0.25
                     : (!cKeyInput.isEmpty() && cKeyInput.equals(GermanPhonetics.cologneCode(cLow)) ? -0.10 : 0.0);
+                // Strongly prefer exact ss->ß counterparts ("weisst" -> "weißt" over "weist", "gross" -> "groß")
+                if (!swissGerman && lower.contains("ss") && cLow.contains("ß") && cLow.replace("ß", "ss").equals(lower)) {
+                    phoneticBonus -= 0.30;
+                }
                 rank = phonetics.frequencyRank(cand);
             }
             double freqPen = (rank < 100_000) ? Math.log10(rank + 10.0) * 0.16 : 1.15;
@@ -840,6 +845,10 @@ public final class SpellEngine {
                 String capRight = capitalize(right);
                 if (!deHunspell.spell(capRight) || rightRank >= 12_000) continue;
                 rightWord = capRight;
+            } else if (!leftIsNoun && left.equals("zu") && right.equals("ende")) {
+                rightWord = "Ende";
+            } else if (!leftIsNoun && MAL_NOUN_MODIFIERS.contains(left) && right.equals("mal")) {
+                rightWord = "Mal";
             } else if (!leftIsNoun && NOMINALIZING_PREPS.contains(left) && right.endsWith("en") && deHunspell.spell(capitalize(right))) {
                 if (rightRank >= 12_000) continue;
                 rightWord = capitalize(right);
@@ -893,6 +902,30 @@ public final class SpellEngine {
             }
         }
         return out;
+    }
+
+    /**
+     * Automatically accepts regular German present/past/participle inflections of Denglisch gaming verbs
+     * listed in allowlist (e.g. "farmen" -> "farme", "farmst", "farmt", "gefarmt"; "craften" -> "crafte", "craftet";
+     * "sneaken" -> "sneake", "sneakt"; "traden" -> "trade", "tradet"; "looten" -> "loote", "lootet").
+     */
+    private boolean isInflectedAllowlistVerb(String lower) {
+        if (lower.length() < 4 || isForceFlagged(lower)) return false;
+        String base = lower;
+        boolean hasGe = base.startsWith("ge") && base.length() >= 6;
+        if (hasGe) {
+            String noGe = base.substring(2);
+            if (noGe.endsWith("et") && allowlist.contains(noGe.substring(0, noGe.length() - 2) + "en")) return true;
+            if (noGe.endsWith("t") && allowlist.contains(noGe.substring(0, noGe.length() - 1) + "en")) return true;
+        }
+        if (base.endsWith("est") && base.length() >= 6 && allowlist.contains(base.substring(0, base.length() - 3) + "en")) return true;
+        if (base.endsWith("st") && base.length() >= 5 && allowlist.contains(base.substring(0, base.length() - 2) + "en")) return true;
+        if (base.endsWith("et") && base.length() >= 5 && allowlist.contains(base.substring(0, base.length() - 2) + "en")) return true;
+        if (base.endsWith("te") && base.length() >= 5 && allowlist.contains(base.substring(0, base.length() - 2) + "en")) return true;
+        if (base.endsWith("ten") && base.length() >= 6 && allowlist.contains(base.substring(0, base.length() - 3) + "en")) return true;
+        if (base.endsWith("t") && base.length() >= 4 && allowlist.contains(base.substring(0, base.length() - 1) + "en")) return true;
+        if (base.endsWith("e") && base.length() >= 4 && allowlist.contains(base.substring(0, base.length() - 1) + "en")) return true;
+        return false;
     }
 
     private boolean isCompoundPartValid(String part, boolean isLeft) {

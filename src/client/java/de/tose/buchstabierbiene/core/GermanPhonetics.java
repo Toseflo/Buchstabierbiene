@@ -333,11 +333,13 @@ public final class GermanPhonetics {
                 char cb = b.charAt(j - 1);
                 double subCost = (ca == cb) ? 0.0 : substitutionCost(ca, cb);
                 double delCost = (i > 1 && ca == a.charAt(i - 2)) ? 0.20
+                    : (ca == 'e' && i > 1 && a.charAt(i - 2) == 'h' && i < m && (a.charAt(i) == 'r' || a.charAt(i) == 't')) ? 0.18
                     : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
-                        || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.35 : 1.0;
+                        || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30 : 1.0;
                 double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
+                    : (cb == 'e' && j > 1 && b.charAt(j - 2) == 'h' && j < n && (b.charAt(j) == 'r' || b.charAt(j) == 't')) ? 0.18
                     : ((cb == 'h' && j > 1 && isVowel(b.charAt(j - 2)))
-                        || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.35 : 1.0;
+                        || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.30 : 1.0;
 
                 double best = Math.min(
                     dp[i - 1][j - 1] + subCost,

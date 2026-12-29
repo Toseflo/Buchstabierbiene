@@ -144,7 +144,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
 
 | Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(600 akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **95,8 %** | **98,2 %** | **86,8 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
+| **🐝 Buchstabierbiene** | **95,8 %** | **98,0 %** | **86,8 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
 | Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 21,8 % *(MC: 27,7 %, Chat: 5,6 %)* |
 | Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 62,8 % *(MC: 71,6 %, Chat: 38,8 %)* |
 
@@ -157,7 +157,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
 </p>
 
-*Buchstabierbiene führt in allen 10 Fehlerkategorien (bei den 7 deutschen Grundschul-Lautkategorien zwischen **97,4 % und 99,6 % Top-1**), schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**84,3 %** bleiben bei **300** erfundenen Welten-, RPG- & Städtenamen komplett ohne Popup) — und der Freundlichkeits-Filter blieb auf **70.628 echten Server-Nachrichten** komplett ohne Fehlalarm.*
+*Buchstabierbiene führt in allen 10 Fehlerkategorien (bei den 7 deutschen Grundschul-Lautkategorien zwischen **96,8 % und 99,6 % Top-1**, `ß → ss` bei **99,5 %**), schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**83,7 %** bleiben bei **300** erfundenen Welten-, RPG- & Städtenamen komplett ohne Popup) — und der Beleidigungs-Filter blieb auf **134.220 echten Server-Nachrichten (1 komplettes Jahr, 466.000+ Wörter)** komplett ohne Fehlalarm.*
 
 </details>
 

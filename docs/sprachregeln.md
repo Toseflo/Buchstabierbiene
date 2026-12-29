@@ -4,11 +4,11 @@ Technische Referenz für Entwickler: **welche Sprach- und Phonetik-Regeln an wel
 
 *(Für einen kompakten Überblick ohne Code-Details siehe **[wie-die-biene-denkt.md](wie-die-biene-denkt.md)**.)*
 
-> **Empirische Basis & Benchmarks:** Sämtliche unten dokumentierten Regeln, Lautgewichte und Frequenzschwellen wurden an einem Korpus von **70.628 echten deutschen Minecraft-Chatnachrichten (3 Monate)** entwickelt und gegen 4 unabhängige Test-Suiten verifiziert:
-> 1. **2.445 ungesehene Blind-Wörter** über 10 Fehlerkategorien (**95,8 % Top-1 / 98,2 % Top-3**, Doppelfehler **86,8 %**, 0 feste Direkt-Korrekturen — reproduzierbar per `Random(42)` aus den Top 15.000 deutschen Alltagswörtern mit `4–14` Buchstaben gezogen, je bis zu 250 Mutationen pro Kategorie unter Ausschluss zufällig gültiger Wörter),
+> **Empirische Basis & Benchmarks:** Sämtliche unten dokumentierten Regeln, Lautgewichte und Frequenzschwellen wurden an einem Korpus von **134.220 echten deutschen Minecraft-Chatnachrichten (1 komplettes Jahr, 414 Spieler, 466.000+ Wörter)** entwickelt und gegen 4 unabhängige Test-Suiten verifiziert:
+> 1. **2.445 ungesehene Blind-Wörter** über 10 Fehlerkategorien (**95,8 % Top-1 / 98,0 % Top-3**, `ß → ss` **99,5 %**, Doppelfehler **86,8 %**, Antwortrate **99,9 %**, 0 feste Direkt-Korrekturen — reproduzierbar per `Random(42)` aus den Top 15.000 deutschen Alltagswörtern mit `4–14` Buchstaben gezogen, je bis zu 250 Mutationen pro Kategorie unter Ausschluss zufällig gültiger Wörter),
 > 2. **600 Minecraft- & Chat-Begriffe** (440 Blöcke/Items/Mobs aus 1.0–26.4 + 160 Chat-Wörter: **100,0 %** akzeptiert, zusätzlich gegen die offiziellen `de_de.json` bis `26.4.1` „Deep Freeze“ abgeglichen),
-> 3. **300 Phantasie-, RPG- & Server-Weltennamen** (**84,3 %** Ruhequote ohne Rate-Popup),
-> 4. **0 Fehlalarme** des Freundlichkeits-Filters auf allen 70.628 Server-Nachrichten.
+> 3. **300 Phantasie-, RPG- & Server-Weltennamen** (**83,7 %** Ruhequote ohne Rate-Popup),
+> 4. **0 Fehlalarme** des Beleidigungs-Filters auf allen 134.220 Jahres-Nachrichten.
 
 ---
 
@@ -28,9 +28,9 @@ Alle sprachlichen Algorithmen liegen frei von hardcodierten Wortwänden in `src/
 
 | Datei unter `lists/` | Einträge | Zweck & Abgrenzung zu allgemeinen Regeln |
 | :--- | :---: | :--- |
-| `allowlist_chat.txt`<br/>`allowlist_minecraft.txt`<br/>`allowlist_kids_world.txt`<br/>`allowlist_english_short.txt` | **939** gesamt<br/>*(283 / 514 / 50 / 92)* | Modular nach Themen aufgeteilt: Chat-Grüße & Kürzel (`gg`, `wc`, `tv`, `öm`, `cringe`, `hundi`), Minecraft **1.0–26.4 („Deep Freeze“)** (`Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Eiskristall`, `Bedwars`), Kinder-Lebenswelt (`Roblox`, `Capybara`, `Toniebox`) sowie erlaubte kurze 3–4-Buchstaben-Englischwörter (`nice`, `mace`, `raid`). **Besonderheit:** großgeschriebene Nomen `>= 5` Buchstaben landen zusätzlich in `suggestableAllowlistTerms` (Rang `14.000` im Phonetik-Index + Erstglied für Hybrid-Komposita). |
-| `kids_overrides.txt` | 50 | **Feste Direkt-Korrekturen** (`falsch = richtig`) für echte Spezialfälle: 1) ultrakurze 2–4-Buchstaben- & Dialektformen (`is → ist`, `nd → nicht, und`, `jetz → jetzt`), 2) extreme Wortverzerrungen (`insoldi / tschuldigung → Entschuldigung`), 3) kurze englische/homophone *False Friends* (`kuken → gucken, Küken`, `halo → Hallo`, `hols → Holz, hol's`). |
-| `colloquial_modes.txt` | 151 | Steuert die 3 Strenge-Stufen (`[relaxed_only]`: 19, `[strict_disallowed]`: 73), erzwingt Markierung trotz `de_DE.dic`/`en_US.dic`-Treffer (`[force_flag]`: 42, z. B. `gros`, `spas`, `heist`, `wehrend`, `genomen`, `muter`, `walt`, `gelt`) und bevorzugt Großschreibung bei **17 hochfrequenten Nomen/Verb-Homographen** (`[prefer_capitalized]`, inkl. `Vögeln`-Jugendschutz, `Zeit`, `Angst`, `Wand`, `Schaufel`). |
+| `allowlist_chat.txt`<br/>`allowlist_minecraft.txt`<br/>`allowlist_kids_world.txt`<br/>`allowlist_english_short.txt` | **972** gesamt<br/>*(307 / 523 / 50 / 92)* | Modular nach Themen aufgeteilt: Chat-Grüße & Kürzel (`gg`, `wc`, `bzw`, `usw`, `öm`, `cringe`, `hundi`), Minecraft **1.0–26.4 („Deep Freeze“)** (`Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Enderchest`, `Lapis`, `Bedwars` + automatische Verb-Flexion `farme`/`craftet`/`sneake`), Kinder-Lebenswelt (`Roblox`, `Capybara`, `Toniebox`) sowie erlaubte kurze 3–4-Buchstaben-Englischwörter (`nice`, `mace`, `raid`). **Besonderheit:** **388** großgeschriebene Nomen `>= 5` Buchstaben landen zusätzlich in `suggestableAllowlistTerms` (Rang `14.000` im Phonetik-Index + Erstglied für Hybrid-Komposita). |
+| `kids_overrides.txt` | 52 | **Feste Direkt-Korrekturen** (`falsch = richtig`) für echte Spezialfälle: 1) ultrakurze 2–4-Buchstaben- & Dialektformen (`is → ist`, `nd → nicht, und`, `jetz → jetzt`, `tüs → Tschüss`), 2) extreme Wortverzerrungen (`insoldi / tschuldigung → Entschuldigung`), 3) kurze englische/homophone *False Friends* (`kuken → gucken, Küken`, `halo → Hallo`, `hols → Holz, hol's`). |
+| `colloquial_modes.txt` | 153 | Steuert die 3 Strenge-Stufen (`[relaxed_only]`: 20, `[strict_disallowed]`: 74), erzwingt Markierung trotz `de_DE.dic`/`en_US.dic`-Treffer (`[force_flag]`: 42, z. B. `gros`, `spas`, `heist`, `wehrend`, `genomen`, `muter`, `walt`, `gelt`) und bevorzugt Großschreibung bei **17 hochfrequenten Nomen/Verb-Homographen** (`[prefer_capitalized]`, inkl. `Vögeln`-Jugendschutz, `Zeit`, `Angst`, `Wand`, `Schaufel`). |
 | `blocked_suggestions.txt` | 487 | Dreistufige Jugendschutz- & Rausch-Sperrliste für Vorschläge (`[contains]`: 28 komposita-sichere Langstämme, `[prefixes]`: 183 Wortanfänge, `[exact]`: 276 Einzelwörter inkl. Nachnamen wie `Schmidt`/`Brandt`, die sonst `Schmied`/`Brand` verdrängen; sperrt >1.500 Wortformen und wird ebenfalls in `isCompoundPartValid` & `tryJoinCompound` geprüft). |
 | `unfriendly_filter.txt` | 135 | Zweistufige Grundmuster-Liste für `FamilyFriendlyFilter.java`: **Stufe 1 (`[insult_*]`)** direkte Beleidigungen, Abwertungen, Belästigung & gezielte Angriffe (`fuck you`, `fick dich`, `f1ck dich`); **Stufe 2 (`[swear_*]`)** allgemeine Kraftausdrücke (`fuck`, `wtf`, `scheiße`, `kacke`). Umlaute (`ä↔ae`), Dehnungen (`scheisssse`), Zahlen-Leetspeak (`f4ck`, `arschl0ch`) und Grundschul-Lautskelette (`scheise`, `fiken`, `fodze`, `hurenzon`, `wixer`, `folidiot`) werden **algorithmisch im Code** (auch innerhalb von Phrasen) mit Wörterbuch-Veto (`benignWordVeto`) normalisiert — 0 Fehlalarme bei `Fiktion`, `Viktor`, `Nuten`, `Schied`, `fozil`, `titen`, `Kakao`, `Kaktus`, `Maulwurf` oder `nazional`. |
 
@@ -121,7 +121,7 @@ Da `de_word_frequency.txt` komplett kleingeschrieben ist und hunderte Nomen (`ho
      - `fus` + `ball` ✓ → `Fußball`
 4. **Fast-Path, Scoring & Abstention:**
    - Liegt bereits ein Split-, Kompositum- oder starker Phonetik-Treffer (`samePKey && dist <= 0.90` bzw. `dist <= 0.80` bei `Rang < 25.000`) vor, wird Hunspells FST-Fallback übersprungen.
-   - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **84,3 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
+   - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **83,7 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
 
 ---
 

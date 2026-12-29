@@ -62,10 +62,10 @@ Alle Regeln, Lautgewichte und Häufigkeitsschwellen wurden iterativ an realen Da
 
 | Datensatz / Benchmark | Umfang | Herkunft & Ergebnis |
 | :--- | :---: | :--- |
-| 💬 **Echte Server-Chatlogs** | **70.628** Nachrichten *(3 Monate)* | Reale Kinder-Lautfehler, Slang & Befehle geprüft · **0 Fehlalarme** beim Freundlichkeits-Filter |
-| 🎯 **Blind-Benchmark** *(ohne feste Direkt-Korrekturen)* | **2.445** ungesehene Alltagswörter *(10 Kategorien)* | Reproduzierbar (`Seed 42`) aus den Top 15.000 deutschen Alltagswörtern (`4–14` Buchstaben, ohne `kids_overrides`) erzeugt (je ~250 pro Fehlerart; Zufallstreffer auf echte Wörter verworfen): **95,8 %** auf Platz 1 · **98,2 %** Top 3 · **Doppelfehler 86,8 %** auf Platz 1 |
+| 💬 **Echte Server-Chatlogs** | **134.220** Nachrichten *(1 komplettes Jahr, 466k Wörter)* | Reale Kinder-Lautfehler, Denglisch-Verben, Slang & Deko-Symbole geprüft · **0 Fehlalarme** beim Beleidigungs-Filter |
+| 🎯 **Blind-Benchmark** *(ohne feste Direkt-Korrekturen)* | **2.445** ungesehene Alltagswörter *(10 Kategorien)* | Reproduzierbar (`Seed 42`) aus den Top 15.000 deutschen Alltagswörtern (`4–14` Buchstaben, ohne `kids_overrides`) erzeugt (je ~250 pro Fehlerart; Zufallstreffer auf echte Wörter verworfen): **95,8 %** auf Platz 1 · **98,0 %** Top 3 · **Doppelfehler 86,8 %** auf Platz 1 |
 | ⛏️ **Minecraft- & Chat-Vokabular** | **600** Begriffe *(440 MC 1.0–26.4 + 160 Chat)* | **100,0 %** ohne falsche Warnung akzeptiert *(Konkurrenz-Mods: 62,8 % bzw. 21,8 %)* |
-| 🛡️ **Phantasie- & Weltennamen** | **300** erfundene Welten-, RPG- & Städtenamen | **84,3 %** (`253/300`) bleiben komplett ohne Raten ruhig |
+| 🛡️ **Phantasie- & Weltennamen** | **300** erfundene Welten-, RPG- & Städtenamen | **83,7 %** (`251/300`) bleiben komplett ohne Raten ruhig |
 
 ---
 
@@ -85,12 +85,12 @@ Alle Regeln, Lautgewichte und Häufigkeitsschwellen wurden iterativ an realen Da
 
 | Liste *(klickbar)* | Umfang | Was steht drin? | Beispiele |
 | :--- | :---: | :--- | :--- |
-| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 283 Wörter | Chat-Grüße, Kürzel, Kinder-Kosenamen & familienfreundliche Jugendsprache | `gg`, `wc`, `öm`, `cringe`, `slay`, `hundi`, `pferdi` |
-| **[`allowlist_minecraft.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_minecraft.txt)** | 514 Wörter | Minecraft-Vokabular (**1.0 bis 26.4 „Deep Freeze“**), Verzauberungen, PvP & Server-Modi | `Creeper`, `Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Eiskristall`, `Bedwars` |
+| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 307 Wörter | Chat-Grüße, Kürzel, Kinder-Kosenamen & familienfreundliche Jugendsprache | `gg`, `wc`, `bzw`, `öm`, `cringe`, `slay`, `hundi`, `pferdi` |
+| **[`allowlist_minecraft.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_minecraft.txt)** | 523 Wörter | Minecraft-Vokabular (**1.0 bis 26.4 „Deep Freeze“**), Verzauberungen, PvP, Denglisch-Verben (inkl. automatischer Flexion) & Server-Modi | `Creeper`, `Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Enderchest`, `Lapis` |
 | **[`allowlist_kids_world.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_kids_world.txt)** | 50 Wörter | Kinder-Lebenswelt, Spiele & Hobbys (7–11 Jahre) | `Roblox`, `Pokémon`, `Ninjago`, `Toniebox`, `Playmobil`, `Capybara` |
 | **[`allowlist_english_short.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_english_short.txt)** | 92 Wörter | Erlaubte kurze 3–4-Buchstaben-Englisch- & Gaming-Wörter | `nice`, `cool`, `mace`, `raid`, `void`, `shop`, `farm` |
-| **[`colloquial_modes.txt`](../src/client/resources/assets/buchstabierbiene/lists/colloquial_modes.txt)** | 151 Einträge | Umgangssprache je Strenge (*Locker* / *Normal* / *Streng*), Lexikon-Fallen & Nomen-Großschreibung | *Locker:* `is`, `nich`, `jetz` · *Normal ok:* `hab`, `kannste`, `machma` · *Immer Fehler:* `gros`, `heist` |
-| **[`kids_overrides.txt`](../src/client/resources/assets/buchstabierbiene/lists/kids_overrides.txt)** | 50 Einträge | **Feste Direkt-Korrekturen** (`falsch = richtig`) für ultrakurze Wörter, Sonderkürzungen & Homophon-Fallen | `is → ist`, `nd → nicht / und`, `kuken → gucken`, `tschuldigung → Entschuldigung` |
+| **[`colloquial_modes.txt`](../src/client/resources/assets/buchstabierbiene/lists/colloquial_modes.txt)** | 153 Einträge | Umgangssprache je Strenge (*Locker* / *Normal* / *Streng*), Lexikon-Fallen & Nomen-Großschreibung | *Locker:* `is`, `nich`, `jetz` · *Normal ok:* `hab`, `ma`, `kannste` · *Immer Fehler:* `gros`, `heist` |
+| **[`kids_overrides.txt`](../src/client/resources/assets/buchstabierbiene/lists/kids_overrides.txt)** | 52 Einträge | **Feste Direkt-Korrekturen** (`falsch = richtig`) für ultrakurze Wörter, Sonderkürzungen & Homophon-Fallen | `is → ist`, `nd → nicht / und`, `tüs → Tschüss`, `kuken → gucken` |
 | **[`unfriendly_filter.txt`](../src/client/resources/assets/buchstabierbiene/lists/unfriendly_filter.txt)** | 135 Grundmuster | Zweistufiger Freundlichkeits-Filter (**Stufe 1: Beleidigungen**, **Stufe 2: Flüche/Kraftausdrücke**); Umlaute, Leetspeak (`f4ck`, `f1ck dich`, `arschl0ch`) & Laut-Schreibungen (`scheise`, `fiken`, `fodze`) laufen algorithmisch im Code — mit Wörterbuch-Veto gegen Fehlalarme | *Stufe 1:* Beleidigungen, „du opfer“, „fuck you“ · *Stufe 2:* `fuck`, `wtf`, `scheiße` · *Frei:* `Kakao`, `Maulwurf`, `Fiktion`, `Viktor` |
 | **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 487 Stämme & Wörter | Jugendschutz- & Rausch-Sperrliste (`[contains]`, `[prefixes]`, `[exact]`, sperrt über 1.500 Wortformen als Vorschlag) | Drogen-, Gewalt- & Erwachsenenbegriffe sowie Nachnamen/Archaismen (*Schmied* statt *Schmidt*) |
 | **`woerter.txt` / `server_words.txt`** | *frei* | Optionale Zusatzwörter lokal im Config-Ordner oder automatisch per Server-Resource-Pack | Eigene Server-Welten, Ränge, Events oder Spitznamen |

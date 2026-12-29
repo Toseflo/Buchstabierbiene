@@ -19,6 +19,7 @@ ned
 net
 nich
 schaun
+se
 simma
 stehn
 tschuldigung
@@ -73,6 +74,7 @@ kriegste
 kuckma
 lassma
 leude
+ma
 machma
 machste
 nagut
