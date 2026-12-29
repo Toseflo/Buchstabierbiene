@@ -34,7 +34,9 @@ jobs:
           echo "mod_version=${BASE_VER}-dev.${SHORT_SHA}+mc${MC_VER}" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests & build JAR
-        run: ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
 
       - name: Upload snapshot JAR artifact
         uses: actions/upload-artifact@v4

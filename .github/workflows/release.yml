@@ -44,7 +44,9 @@ jobs:
           echo "prerelease=${IS_PRE}" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests & build release JAR
-        run: ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
