@@ -106,14 +106,14 @@
 | **Ist das sicher für PC & Minecraft-Account?** | **Ja.** Es wird nur die Anzeige beim Tippen auf dem eigenen PC erweitert — sicher und problemlos auch auf Online-Servern mit Freunden nutzbar. |
 | **Liegt die Biene manchmal auch daneben?** | **Ja, das kann vorkommen** — bei sehr kniffligen Vertippern oder seltenen Wörtern passt ein Vorschlag manchmal nicht. Deshalb wird nie etwas automatisch ersetzt: Ihr Kind entscheidet immer selbst, ob ein Vorschlag sinnvoll ist. |
 | **Kann mein Kind etwas kaputtmachen?** | **Nein.** Über die kleine Biene über dem Chat lässt sich alles jederzeit an- oder ausschalten. |
-| **Wie bekomme ich sie wieder weg?** | Einfach die Datei `buchstabierbiene-1.0.0.jar` wieder aus dem `mods`-Ordner löschen — fertig. |
+| **Wie bekomme ich sie wieder weg?** | Einfach die `buchstabierbiene-*.jar` wieder aus dem `mods`-Ordner löschen — fertig. |
 
 ---
 
 ## 📦 Installation
 
 > [!TIP]
-> **Kurzfassung:** Minecraft `26.3` *(kompatibel mit `26.3–26.x`, Vokabular bereits bis `26.4`)* mit **Fabric** installieren und `buchstabierbiene-1.0.0.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases/latest)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
+> **Kurzfassung:** Minecraft `26.3` *(kompatibel mit `26.3–26.x`, Vokabular bereits bis `26.4`)* mit **Fabric** installieren und die aktuelle `buchstabierbiene-*.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
 
 <details>
 <summary><strong>📖 Schritt-für-Schritt-Anleitung für Einsteiger (ohne Vorwissen)</strong></summary>
@@ -124,10 +124,10 @@
    - Auf der offiziellen Seite **[fabricmc.net/use/installer](https://fabricmc.net/use/installer/)** den Installer herunterladen und ausführen.
    - Dort **Minecraft-Version `26.3`** auswählen und auf **Installieren** klicken.
 2. **Buchstabierbiene in den `mods`-Ordner kopieren:**
-   - Die Datei `buchstabierbiene-1.0.0.jar` *(von eurem Server-Team erhalten oder direkt unter **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases/latest)** heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
+   - Die heruntergeladene `buchstabierbiene-*.jar` *(von eurem Server-Team erhalten oder direkt unter **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
    - **Windows:** `Windows-Taste + R` drücken, `%appdata%\.minecraft\mods` eintippen und **Enter** drücken *(falls der Ordner `mods` noch nicht da ist, einfach in `%appdata%\.minecraft` neu erstellen)*.
    - **Mac:** Im Finder oben auf *Gehe zu → Gehe zum Ordner…* klicken und `~/Library/Application Support/minecraft/mods` eingeben.
-   - Die Datei `buchstabierbiene-1.0.0.jar` dort hineinlegen.
+   - Die `.jar`-Datei dort hineinlegen.
 3. **Minecraft starten:**
    - Im Minecraft-Launcher unten links das neue Profil **`fabric-loader-26.3`** auswählen und auf **Spielen** klicken — fertig! 🐝
 
@@ -169,12 +169,13 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
 <br/>
 
 - **Voraussetzungen:** Minecraft `26.3` (`>=26.3 <27.0`), Fabric Loader `>= 0.20.1`, Java `25`. Keine Pflicht-Dependencies; **Mod Menu** wird optional unterstützt.
-- **Build:**
+- **Build & automatische Tests:**
   ```bash
-  ./gradlew build        # macOS / Linux
-  .\gradlew.bat build    # Windows (PowerShell)
+  ./gradlew test build        # macOS / Linux
+  .\gradlew.bat test build    # Windows (PowerShell)
   ```
-  Erzeugt `build/libs/buchstabierbiene-1.0.0.jar` (inkl. gebündeltem Apache Lucene Hunspell und allen Lizenzhinweisen unter `META-INF/`).
+  Führt die JUnit-5-Sprach-/Filter-Tests aus und erzeugt `build/libs/buchstabierbiene-<version>.jar` (inkl. gebündeltem Apache Lucene Hunspell und allen Lizenzhinweisen unter `META-INF/`).
+- **Versionierung & Releases:** SemVer mit Minecraft-Suffix (`1.0.0-beta.1+mc26.3` → `1.0.0+mc26.3`); GitHub Actions baut bei jedem Push/PR automatisch Tests + Snapshot-JAR und erzeugt bei `v*`-Tags automatisch das GitHub Release inkl. PDF-Handouts.
 - **Live-Screenshots (Fabric Client GameTest):**
   ```bash
   ./gradlew runClientGameTest

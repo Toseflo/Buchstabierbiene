@@ -3,6 +3,10 @@ plugins {
 	id 'maven-publish'
 }
 
+if (project.hasProperty("mod_version")) {
+	project.version = project.property("mod_version")
+}
+
 repositories {
 	mavenCentral()
 	maven {
@@ -45,6 +49,10 @@ dependencies {
 
 	// Optional compile-time dependency for Mod Menu integration
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+	// JUnit 5 for automated core engine, phonetics, filter & word-list tests
+	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
@@ -86,8 +94,17 @@ jar {
 }
 
 sourceSets {
+	test {
+		compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+		runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
+	}
 	gametest {
 		compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
 		runtimeClasspath += sourceSets.client.output
 	}
+}
+
+test {
+	useJUnitPlatform()
+	systemProperty "file.encoding", "UTF-8"
 }

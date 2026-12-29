@@ -15,5 +15,5 @@ labels: bug
 **Umgebung:**
 - Minecraft-Version: 26.3
 - Fabric Loader: 
-- Buchstabierbiene-Version: 1.0.0
+- Buchstabierbiene-Version: 1.0.0-beta.1+mc26.3
 - Weitere Chat-/UI-Mods (falls vorhanden): 

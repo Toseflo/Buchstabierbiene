@@ -1,0 +1,190 @@
+package de.tose.buchstabierbiene.core;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Automated JUnit 5 verification suite for Buchstabierbiene's core spelling engine,
+ * German elementary-school phonetics, two-tier family-friendly filter, word diffing,
+ * Caps-Lock natural casing, and flood unstretching. Runs automatically in Gradle & GitHub CI.
+ */
+class SpellEngineTest {
+    private static SpellEngine engine;
+
+    @BeforeAll
+    static void loadEngine() throws Exception {
+        engine = new SpellEngine();
+        engine.load(rel -> SpellEngineTest.class.getResourceAsStream("/assets/buchstabierbiene/" + rel));
+        assertTrue(engine.isReady(), "SpellEngine must load cleanly from bundled resources");
+    }
+
+    @Test
+    void generalPhoneticAndCompoundRules() {
+        String[][] cases = {
+            {"heuser", "Häuser"}, {"beume", "Bäume"}, {"meuse", "Mäuse"},
+            {"bettwesche", "Bettwäsche"}, {"potal", "Portal"}, {"bwoner", "Bewohner"}, {"befohr", "bevor"},
+            {"mahe", "mache"}, {"mahen", "machen"}, {"noh", "noch"}, {"auh", "auch"}, {"suhen", "suchen"}, {"sacen", "Sachen"},
+            {"sain", "sein"}, {"nain", "nein"}, {"ain", "ein"}, {"aine", "eine"},
+            {"dan", "dann"}, {"kan", "kann"}, {"wan", "wann"}, {"hir", "hier"},
+            {"wil", "will"}, {"woltest", "wolltest"}, {"kutz", "kurz"}, {"amchen", "machen"}, {"keien", "keine"},
+            {"walt", "Wald"}, {"hunt", "Hund"}, {"berk", "Berg"}, {"gipt", "gibt"},
+            {"unterweks", "unterwegs"}, {"gesbert", "gesperrt"}, {"eingesbert", "eingesperrt"},
+            {"ekelich", "eklig"}, {"fertich", "fertig"},
+            {"gross", "groß"}, {"grosses", "großes"}, {"weiss", "weiß"}, {"weisst", "weißt"}, {"spass", "Spaß"}, {"strasse", "Straße"},
+            {"neder", "Nether"}, {"redsdon", "Redstone"}, {"endkristal", "Endkristall"},
+            {"packur", "Parkour"}, {"spactator", "Spectator"}, {"opsidian", "Obsidian"}, {"emeral", "Emerald"},
+            {"axolotle", "Axolotl"}, {"axolotel", "Axolotl"}, {"axelotel", "Axolotl"},
+            {"netherpotal", "Netherportal"}, {"diaschwerd", "Diaschwert"},
+            {"frosdbite", "Frostbite"}, {"bruhceis", "Brucheis"},
+            {"schpielen", "spielen"}, {"schprechen", "sprechen"}, {"schpringen", "springen"},
+            {"schpaß", "Spaß"}, {"schpitzhacke", "Spitzhacke"}, {"schpinne", "Spinne"},
+            {"schtehen", "stehen"}, {"schtein", "Stein"}, {"schtark", "stark"},
+            {"schtadt", "Stadt"}, {"schtraße", "Straße"}, {"verschtehen", "verstehen"},
+            {"fusball", "Fußball"}, {"geburztag", "Geburtstag"}, {"weihnachzbaum", "Weihnachtsbaum"},
+            {"schmit", "Schmied"}, {"brant", "Brand"},
+            {"gros", "groß"}, {"heist", "heißt"}, {"wehrend", "während"}, {"muter", "Mutter"},
+            {"fata", "Vater"}, {"gelt", "Geld"}, {"genomen", "genommen"}, {"gluck", "Glück"},
+            {"hoc", "hoch"}, {"feil", "Pfeil"},
+            {"garnicht", "gar nicht"}, {"ausversehen", "aus Versehen"}, {"jedenfall", "jeden Fall"},
+            {"wielang", "wie lang"}, {"zumglück", "zum Glück"}, {"aufjedenfall", "auf jeden Fall"},
+            {"bescheidsagen", "Bescheid sagen"}, {"inruhe", "in Ruhe"}, {"schonwieder", "schon wieder"},
+            {"unteruns", "unter uns"}, {"keineahnung", "keine Ahnung"}, {"gutenacht", "gute Nacht"},
+            {"vielendank", "vielen Dank"}, {"zuspät", "zu spät"}, {"nichtmehr", "nicht mehr"},
+            {"ambesten", "am besten"}, {"zumbeispiel", "zum Beispiel"}, {"aufkeinenfall", "auf keinen Fall"},
+            {"hastdu", "hast du"}, {"bistdu", "bist du"}, {"willstdu", "willst du"}, {"istes", "ist es"},
+            {"tüs", "Tschüss"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}
+        };
+        for (String[] pair : cases) {
+            List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
+            assertTrue(sugs.stream().anyMatch(w -> w.equalsIgnoreCase(pair[1])),
+                () -> "'" + pair[0] + "' expected '" + pair[1] + "', got " + sugs);
+        }
+    }
+
+    @Test
+    void exactCasingAndTop1Priority() {
+        String[][] exactCasing = {
+            {"hols", "Holz"}, {"plaz", "Platz"}, {"feur", "Feuer"}, {"blok", "Block"},
+            {"fackl", "Fackel"}, {"schuhle", "Schule"}, {"froind", "Freund"},
+            {"fögel", "Vögel"}, {"fögeln", "Vögeln"}, {"zait", "Zeit"}, {"ankst", "Angst"},
+            {"shaufel", "Schaufel"}, {"bite", "bitte"}, {"dankke", "danke"},
+            {"schnel", "schnell"}, {"habbe", "habe"}, {"fale", "falle"}, {"halde", "halte"}, {"lesse", "lese"},
+            {"zusammenbaun", "zusammenbauen"}, {"kaputmachen", "kaputtmachen"},
+            {"zuende", "zu Ende"}, {"erstemal", "erste Mal"}, {"jedesmal", "jedes Mal"}
+        };
+        for (String[] pair : exactCasing) {
+            List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
+            assertTrue(sugs.contains(pair[1]), () -> "'" + pair[0] + "' expected exact '" + pair[1] + "', got " + sugs);
+        }
+
+        assertEquals("weißt", engine.suggest("weisst").get(0).word(), "'weisst' must rank 'weißt' #1");
+        assertEquals("mehr", engine.suggest("meher").get(0).word(), "'meher' must rank 'mehr' #1");
+    }
+
+    @Test
+    void blockedSuggestionsSafetyAudit() {
+        String[] riskyInputs = {
+            "hodn", "goden", "busn", "aftr", "urn", "neher", "neker", "kks", "boks",
+            "perma", "pornos", "pornografie", "softporno", "kondome", "bordelle",
+            "suizide", "kokains", "orgasmen", "holzhoden", "hauskotze", "schulbusen", "droper", "boba"
+        };
+        Set<String> forbidden = Set.of(
+            "hoden", "busen", "bush", "after", "urin", "neger", "negro", "koks",
+            "sperma", "porno", "pornos", "pornografie", "softporno", "kondom", "kondome",
+            "bordell", "bordelle", "suizid", "suizide", "kokain", "orgasmus", "orgasmen",
+            "holzhoden", "hauskotze", "schulbusen", "tripper", "popper"
+        );
+        for (String in : riskyInputs) {
+            List<String> sugs = engine.suggest(in).stream().map(s -> s.word().toLowerCase(Locale.GERMAN)).toList();
+            for (String s : sugs) {
+                assertFalse(forbidden.contains(s), () -> "Input '" + in + "' must never suggest '" + s + "', got " + sugs);
+            }
+        }
+    }
+
+    @Test
+    void minecraftChatVocabAndTokenizerGuards() {
+        String[] accepted = {
+            "Drogerie", "Methoden", "Kotelett", "durchfallen", "haschen", "löscht", "wäscht",
+            "Netheritspeer", "Netheritrüstung", "Nautiluspanzer", "Kupfergolemstatue", "Glühwürmchenbusch",
+            "Eishöhlen", "Brucheis", "Seelenfels", "Soulshale", "Eiskristall", "Eiskugel", "Eisklumpen",
+            "Erfrorener", "Frostbite", "Packeisziegel", "Schneeziegel", "Kalzitsäule", "Kalzitziegel", "Flurry",
+            "wc", "tv", "öm", "äm", "bzw", "usw", "lapis", "enderchest",
+            "farme", "farmst", "crafte", "craftet", "sneake", "sneakt", "tradet", "lootet",
+            "Bedwars", "Roblox", "Capybara", "hundi", "pferdi"
+        };
+        for (String w : accepted) {
+            assertTrue(engine.isAccepted(w, Set.of()), () -> "Expected accepted: '" + w + "'");
+        }
+        assertTrue(TextTokenizer.tokenize("weißt du wann er k☠mmt ?").stream().noneMatch(t -> t.text().equals("mmt")));
+        assertTrue(TextTokenizer.tokenize("ɪᴄʜ ᴋᴀɴɴ ᴏᴋ").isEmpty());
+        assertTrue(TextTokenizer.tokenize("xaero-waypoint:ostern 8:O:-77:107:-1617:Internal-dim%minecraft").isEmpty());
+    }
+
+    @Test
+    void twoTierFamilyFriendlyFilterAndZeroFalsePositives() {
+        String[] swears = {"oh fuck bin in Lava", "wtf war das", "scheise mein Haus", "schaise", "fiken", "figgen", "kake", "schit", "f4ck", "sh1t", "shity", "fuking"};
+        for (String s : swears) {
+            var allHit = FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.ALL);
+            assertTrue(allHit.isPresent() && allHit.get().category() == FamilyFriendlyFilter.Category.SWEAR, () -> "ALL must catch SWEAR: " + s);
+            assertTrue(FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.INSULTS_ONLY).isEmpty(), () -> "INSULTS_ONLY must allow SWEAR: " + s);
+        }
+
+        String[] insults = {
+            "fuck you", "fick dich", "f1ck dich", "fik dich", "figg dich", "fiiick dich", "f4ck you", "fck you",
+            "arschloch", "arschloc", "ashloch", "ashloc", "arschl0ch", "arschloecher",
+            "hurensohn", "hurenzon", "hurenshon", "hurrensohn", "huensohn", "hurnsohn", "hurensoehne",
+            "fodze", "f0tze", "wixer", "wixxer", "w1xer", "w1chser", "schlambe", "folidiot", "volidiot",
+            "misgeburt", "missgeburd", "kanacke", "b1tch", "n1gga", "h0re", "kacknoob", "gtfo", "du neger",
+            "du idioooot", "du kleiner idiot", "ihr seid alle idioten", "verpisst euch", "verpiiiss dich",
+            "fick deine mutter", "erhäng dich", "halt dein maul", "halts maul", "Hitlers Buch", "loesch dich", "toete dich selbst", "kys"
+        };
+        for (String s : insults) {
+            var insHit = FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.INSULTS_ONLY);
+            assertTrue(insHit.isPresent() && insHit.get().category() == FamilyFriendlyFilter.Category.INSULT, () -> "INSULTS_ONLY must catch INSULT: " + s);
+            assertTrue(FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.OFF).isEmpty());
+        }
+
+        String[] benign = {
+            "Fiktion", "fiktiv", "Viktor", "Viktoria", "Nuten", "Schied", "sit down",
+            "barsch", "Wick", "wicks", "schlampig", "Mongolei", "Hurra", "Kaktus", "Kakao", "Maulwurf",
+            "das ist nazional", "fozil", "titen", "fickle", "lass es oder ich töte dich"
+        };
+        for (String s : benign) {
+            assertTrue(FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.ALL).isEmpty(), () -> "Must NOT false-positive on: " + s);
+        }
+    }
+
+    @Test
+    void capsLockFloodContextualCliticsAndWordDiff() {
+        assertEquals(
+            "Ich schreibe in Großbuchstaben und baue ein Baumhaus mit Holz und TNT im Netherportal für Alex!",
+            engine.restoreNaturalCasing("ICH SCHREIBE IN GROẞBUCHSTABEN UND BAUE EIN BAUMHAUS MIT HOLZ UND TNT IM NETHERPORTAL FÜR ALEX!", List.of("AlexCraft99"))
+        );
+        assertEquals("Du bist cool :) und nett", engine.restoreNaturalCasing("DU BIST COOL :) UND NETT", List.of()));
+        assertEquals("hallo", engine.unstretchFloodedWord("hhhhhaaaaaaallllllooooooo").orElse(""));
+        assertEquals("bitte", engine.unstretchFloodedWord("biiiiiiitttttteeeee").orElse(""));
+        assertEquals("aaah", engine.unstretchFloodedWord("aaaaaaaaaaaaahhhhhhhhhhh").orElse(""));
+        assertEquals("AAAH", engine.unstretchFloodedWord("AAAAAAAAAAAAHHHHHHHHHHH").orElse(""));
+        assertEquals("sorry", engine.unstretchFloodedWord("sooooorrrryyyy").orElse(""));
+
+        assertTrue(engine.checkMessage("ich hols kurz", List.of()).isEmpty());
+        assertTrue(engine.checkMessage("bitte hols mal", List.of()).isEmpty());
+        assertTrue(engine.checkMessage("komm hols ab", List.of()).isEmpty());
+        assertEquals("Holz", engine.checkMessage("gib mir bitte hols", List.of()).get(0).suggestions().get(0).word());
+        assertTrue(engine.checkMessage("play the bank heist today", List.of()).isEmpty());
+
+        List<WordDiff.Segment> diff = WordDiff.diff("shule", "Schule");
+        assertEquals(3, diff.size());
+        assertFalse(diff.get(0).changed());
+        assertEquals("S", diff.get(0).text());
+        assertTrue(diff.get(1).changed());
+        assertEquals("c", diff.get(1).text());
+        assertFalse(diff.get(2).changed());
+        assertEquals("hule", diff.get(2).text());
+    }
+}

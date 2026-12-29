@@ -370,10 +370,13 @@ public final class BeeChatBar {
                 int cw = col.w - 6;
 
                 boolean isPrimary = (i == 0);
+                int cursorPos = input.getCursorPosition();
+                boolean tabReady = !cfg.selfTypeMode && isPrimary && col.issue == active
+                    && cursorPos >= col.issue.start() && cursorPos <= col.issue.end() + 1;
                 boolean hovered = !cfg.selfTypeMode && mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + rowH;
                 int bg = hovered ? CHIP_HOVER : (isPrimary ? CHIP_TOP_BG : CHIP_BG);
                 int border = cfg.selfTypeMode ? COPY_CARD_BORDER
-                    : (hovered ? TEXT_CHANGED : (isPrimary ? CHIP_BORDER : CHIP_SUB_BORDER));
+                    : ((hovered || tabReady) ? TEXT_CHANGED : (isPrimary ? CHIP_BORDER : CHIP_SUB_BORDER));
                 HoneyUi.drawRoundedBox(graphics, cx, cy, cw, rowH, bg, border);
 
                 // Center diff-highlighted word inside the chip

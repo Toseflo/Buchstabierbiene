@@ -224,11 +224,20 @@ public final class BienenHeftScreen extends Screen {
                     this.init();
                 }
             ));
-            this.addRenderableWidget(new PaperButton(
-                pageX + pageW - 114, footerY, 104, 20,
-                Component.literal("Fertig"), true,
-                this::onClose
-            ));
+            BienenHeft.WordEntry nextReady = findNextReadyPracticeWord(practicing);
+            if (nextReady != null) {
+                this.addRenderableWidget(new PaperButton(
+                    pageX + pageW - 122, footerY, 112, 20,
+                    Component.literal("Nächstes Wort ›"), true,
+                    () -> startPractice(nextReady)
+                ));
+            } else {
+                this.addRenderableWidget(new PaperButton(
+                    pageX + pageW - 114, footerY, 104, 20,
+                    Component.literal("Fertig"), true,
+                    this::onClose
+                ));
+            }
         } else {
             practiceInput = null;
             practiceCheckBtn = null;
@@ -239,12 +248,32 @@ public final class BienenHeftScreen extends Screen {
                 Component.literal("Einstellungen"), false,
                 () -> this.minecraft.gui.setScreen(new ModConfigScreen(this))
             ));
-            this.addRenderableWidget(new PaperButton(
-                pageX + pageW - 114, footerY, 104, 20,
-                Component.literal("Fertig"), true,
-                this::onClose
-            ));
+            BienenHeft.WordEntry nextReady = findNextReadyPracticeWord(practicing);
+            if (nextReady != null) {
+                this.addRenderableWidget(new PaperButton(
+                    pageX + pageW - 122, footerY, 112, 20,
+                    Component.literal("Nächstes Wort ›"), true,
+                    () -> startPractice(nextReady)
+                ));
+            } else {
+                this.addRenderableWidget(new PaperButton(
+                    pageX + pageW - 114, footerY, 104, 20,
+                    Component.literal("Fertig"), true,
+                    this::onClose
+                ));
+            }
         }
+    }
+
+    private static BienenHeft.WordEntry findNextReadyPracticeWord(BienenHeft.WordEntry current) {
+        String curLow = current != null && current.word != null ? current.word.toLowerCase(Locale.GERMAN) : "";
+        for (BienenHeft.WordEntry e : BienenHeft.getPracticeWords()) {
+            if (e.word == null || e.word.toLowerCase(Locale.GERMAN).equals(curLow)) continue;
+            if (BienenHeft.remainingPracticeCooldownSeconds(e) == 0) {
+                return e;
+            }
+        }
+        return null;
     }
 
     private void startPractice(BienenHeft.WordEntry entry) {
@@ -352,15 +381,20 @@ public final class BienenHeftScreen extends Screen {
 
         int bees = BienenHeft.getTotalBienchen();
         int masteredCount = BienenHeft.getMasteredWords().size();
+        int todayCount = BienenHeft.getPracticedTodayCount();
         String rank = getBeeRank(bees);
         String statsLine = masteredCount > 0
-            ? bees + " Bienchen · " + masteredCount + (masteredCount == 1 ? " Wort gemeistert" : " Wörter gemeistert")
+            ? bees + " Bienchen · " + masteredCount + (masteredCount == 1 ? " gemeistert" : " gemeistert")
             : bees + " Bienchen gesammelt";
-        g.text(this.font, statsLine, pageX + 52, pageY + 23, MUTED_INK, false);
-
-        // Crisp clickable rank pill + slim golden progress bar to next rank (left of "?" help button)
+        if (todayCount > 0) {
+            statsLine += " · Heute: " + todayCount;
+        }
         int pillW = this.font.width(rank) + 14;
         int pillX = pageX + pageW - pillW - 32;
+        int maxStatsW = Math.max(60, pillX - (pageX + 52) - 6);
+        g.text(this.font, this.font.plainSubstrByWidth(statsLine, maxStatsW), pageX + 52, pageY + 23, MUTED_INK, false);
+
+        // Crisp clickable rank pill + slim golden progress bar to next rank (left of "?" help button)
         int pillY = pageY + 9;
         int barY = pillY + 19;
         rankPillX = pillX;

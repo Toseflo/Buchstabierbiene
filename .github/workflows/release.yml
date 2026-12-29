@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve release version from tag
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          RAW="${TAG#v}"
+          MC_VER=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          if [[ "$RAW" == *"+mc"* ]]; then
+            MOD_VER="$RAW"
+          else
+            MOD_VER="${RAW}+mc${MC_VER}"
+          fi
+          IS_PRE="false"
+          if [[ "$RAW" == *"-alpha"* || "$RAW" == *"-beta"* || "$RAW" == *"-rc"* ]]; then
+            IS_PRE="true"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "mod_version=${MOD_VER}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${IS_PRE}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests & build release JAR
+        run: ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Buchstabierbiene ${{ steps.ver.outputs.tag }}
+          prerelease: ${{ steps.ver.outputs.prerelease }}
+          generate_release_notes: true
+          files: |
+            build/libs/buchstabierbiene-${{ steps.ver.outputs.mod_version }}.jar
+            docs/Buchstabierbiene-Elterninfo.pdf
+            docs/Buchstabierbiene-Kinderkarte-A5.pdf
+            docs/Buchstabierbiene-Druckvorlage-A4.pdf

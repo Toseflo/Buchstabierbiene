@@ -62,7 +62,23 @@ public final class BienenHeft {
 
     private static final class StoreData {
         int totalBienchen = 0;
+        String lastPracticeDate = "";
+        int practicedToday = 0;
         Map<String, WordEntry> entries = new LinkedHashMap<>();
+    }
+
+    private static void incrementPracticedToday() {
+        String today = java.time.LocalDate.now().toString();
+        if (!today.equals(data.lastPracticeDate)) {
+            data.lastPracticeDate = today;
+            data.practicedToday = 0;
+        }
+        data.practicedToday++;
+    }
+
+    public static synchronized int getPracticedTodayCount() {
+        String today = java.time.LocalDate.now().toString();
+        return today.equals(data.lastPracticeDate) ? data.practicedToday : 0;
     }
 
     private static StoreData data = new StoreData();
@@ -213,6 +229,7 @@ public final class BienenHeft {
         entry.lastSeenMs = now;
         entry.lastBeeMs = now;
         data.totalBienchen++;
+        incrementPracticedToday();
         save();
         return 0;
     }

@@ -1,0 +1,44 @@
+name: CI Build & Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute snapshot version
+        id: ver
+        run: |
+          BASE_VER=$(grep '^version=' gradle.properties | cut -d= -f2 | cut -d+ -f1)
+          MC_VER=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "mod_version=${BASE_VER}-dev.${SHORT_SHA}+mc${MC_VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests & build JAR
+        run: ./gradlew test build -Pmod_version="${{ steps.ver.outputs.mod_version }}" --no-daemon
+
+      - name: Upload snapshot JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: buchstabierbiene-${{ steps.ver.outputs.mod_version }}
+          path: build/libs/buchstabierbiene-*.jar
+          retention-days: 14
