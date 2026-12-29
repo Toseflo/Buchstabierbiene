@@ -1,0 +1,75 @@
+# ==============================================================================
+# blocked_suggestions.txt — Gesperrte Rechtschreibvorschläge
+# ==============================================================================
+# Wörter aus dieser Liste werden Kindern NIEMALS als Korrekturvorschlag gezeigt:
+# 1) Jugendschutz (Erwachsenen-, Drogen- & Selbstverletzungs-Begriffe, die
+#    Hunspell sonst bei 1 Buchstaben Abstand vorschlagen könnte, z. B. perma -> Sperma)
+# 2) Obskure Wörterbuch-/Nachnamen-Artefakte aus Hunspell, die sonst echte
+#    Alltagswörter verdrängen würden.
+# (Hinweis: Alle Wörter aus unfriendly_filter.txt sind ebenfalls automatisch gesperrt.)
+# ==============================================================================
+
+# 1. Jugendschutz
+libidinös
+dirne
+dirnen
+bordell
+puff
+porno
+pornos
+sperma
+spermien
+penis
+vagina
+dildo
+anal
+sex
+sexy
+erotik
+erotisch
+onanieren
+masturbieren
+suizid
+selbstmord
+kokain
+heroin
+heroine
+meth
+ecstasy
+vergewaltigen
+vergewaltigung
+erektion
+orgasmus
+inzest
+sodomie
+schiss
+schissen
+
+# 2. Obskures Hunspell-Rauschen & seltene Nachnamen/Archaismen
+insolent
+kürend
+eheusern
+westtibetische
+westtibetisch
+mesomeren
+mineralarm
+lackiren
+packiren
+hackiren
+backiren
+kutan
+sann
+saun
+bäke
+kose
+mausversehen
+hausversehen
+spas
+fuße
+dar
+sparakt
+becker
+gatten
+lichts
+ehelich
+et

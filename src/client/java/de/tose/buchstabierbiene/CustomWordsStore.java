@@ -30,8 +30,9 @@ public final class CustomWordsStore {
             }
             List<String> out = new ArrayList<>();
             for (String raw : Files.readAllLines(FILE_PATH, StandardCharsets.UTF_8)) {
-                String line = raw.trim();
-                if (!line.isEmpty() && !line.startsWith("#")) {
+                int hash = raw.indexOf('#');
+                String line = (hash >= 0 ? raw.substring(0, hash) : raw).trim();
+                if (!line.isEmpty()) {
                     out.add(line);
                 }
             }

@@ -5,139 +5,12 @@ import java.util.*;
 /**
  * German elementary-school ("Schreiben nach Gehör") phonetic indexing and weighted
  * distance scoring. Bridges the exact gap where standard Hunspell fails for kids < 9:
- * f/v, i/ie, e/ä, eu/äu, b/p, d/t, s/z/ß, k/ck, ch/sh/h, double consonants, silent h.
+ * f/v, i/ie, e/ä, eu/äu, b/p, d/t, g/k, s/z/ß, k/ck, ch/sh/h/c, double consonants, silent h, -er/-a.
+ *
+ * Pure algorithmic class — all curated lists live under {@code assets/buchstabierbiene/lists/}.
  */
 public final class GermanPhonetics {
     public record FreqWord(String word, String lower, int rank) {}
-
-    /**
-     * Focused curated helpers for very short (2-4 letter) noise-sensitive typos, multi-word
-     * splits ("garnicht" -> "gar nicht"), Minecraft terms outside the 80k lexicon, and extreme
-     * elementary-school phonetic spellings where automatic ranking differs from the intended word.
-     */
-    private static final Map<String, List<String>> KIDS_OVERRIDES = Map.ofEntries(
-        // Short 2-4 letter noise-guards & ambiguous everyday words
-        Map.entry("fil", List.of("viel")),
-        Map.entry("ni", List.of("nie")),
-        Map.entry("wi", List.of("wie", "wir")),
-        Map.entry("hir", List.of("hier")),
-        Map.entry("ish", List.of("ich")),
-        Map.entry("ihs", List.of("ich")),
-        Map.entry("ioch", List.of("ich")),
-        Map.entry("auh", List.of("auch")),
-        Map.entry("aur", List.of("auch", "auf", "aus")),
-        Map.entry("sain", List.of("sein")),
-        Map.entry("nain", List.of("nein")),
-        Map.entry("dan", List.of("dann")),
-        Map.entry("kan", List.of("kann")),
-        Map.entry("wan", List.of("wann")),
-        Map.entry("ain", List.of("ein")),
-        Map.entry("aine", List.of("eine")),
-        Map.entry("noh", List.of("noch")),
-        Map.entry("nich", List.of("nicht")),
-        Map.entry("is", List.of("ist")),
-        Map.entry("nd", List.of("nicht", "und")),
-        Map.entry("ned", List.of("nicht")),
-        Map.entry("nit", List.of("nicht", "mit")),
-        Map.entry("bi", List.of("bin", "bei")),
-        Map.entry("kei", List.of("kein", "keine")),
-        Map.entry("se", List.of("sie")),
-        Map.entry("su", List.of("zu")),
-        Map.entry("di", List.of("die")),
-        Map.entry("dine", List.of("deine")),
-        Map.entry("ig", List.of("ich")),
-        Map.entry("wil", List.of("will")),
-        Map.entry("drit", List.of("dritt")),
-        Map.entry("kutz", List.of("kurz")),
-        Map.entry("nigs", List.of("nichts")),
-        Map.entry("deke", List.of("Decke", "denke")),
-        Map.entry("mahe", List.of("mache")),
-        Map.entry("mahen", List.of("machen")),
-        Map.entry("amchen", List.of("machen")),
-        Map.entry("keien", List.of("keine")),
-        Map.entry("walt", List.of("Wald")),
-        Map.entry("hols", List.of("Holz")),
-        Map.entry("halo", List.of("Hallo")),
-        Map.entry("file", List.of("viele")),
-        // Extreme phonetic spellings & en_US >= 5 guards
-        Map.entry("tuhen", List.of("tun")),
-        Map.entry("braure", List.of("brauche")),
-        Map.entry("brare", List.of("brauche")),
-        Map.entry("potal", List.of("Portal")),
-        Map.entry("bettwesche", List.of("Bettwäsche")),
-        Map.entry("meuse", List.of("Mäuse")),
-        Map.entry("serwern", List.of("Servern")),
-        Map.entry("gesänk", List.of("Geschenk")),
-        Map.entry("schüs", List.of("tschüss")),
-        Map.entry("vielire", List.of("verliere")),
-        Map.entry("gross", List.of("groß")),
-        Map.entry("grosses", List.of("großes")),
-        Map.entry("weiss", List.of("weiß")),
-        Map.entry("weisst", List.of("weißt")),
-        Map.entry("bisin", List.of("bisschen")),
-        Map.entry("uterwks", List.of("unterwegs")),
-        Map.entry("insoldi", List.of("Entschuldigung")),
-        Map.entry("ekelich", List.of("ekelig")),
-        Map.entry("stelen", List.of("stehlen", "stellen")),
-        Map.entry("stak", List.of("stark", "Stack")),
-        // Minecraft / gaming terms outside the 80k German frequency lexicon
-        Map.entry("endkristal", List.of("Endkristall")),
-        Map.entry("axolotle", List.of("Axolotl")),
-        Map.entry("axolotel", List.of("Axolotl")),
-        Map.entry("axelotel", List.of("Axolotl")),
-        Map.entry("packur", List.of("Parkour")),
-        Map.entry("neder", List.of("Nether")),
-        Map.entry("redsdon", List.of("Redstone")),
-        Map.entry("pilligar", List.of("Pillager")),
-        Map.entry("spactator", List.of("Spectator")),
-        // Multi-word splits ("garnicht" -> "gar nicht")
-        Map.entry("garnicht", List.of("gar nicht")),
-        Map.entry("ausversehen", List.of("aus Versehen")),
-        Map.entry("jedenfall", List.of("jeden Fall", "jedenfalls")),
-        Map.entry("wielang", List.of("wie lang", "wie lange")),
-        Map.entry("zumglück", List.of("zum Glück")),
-        Map.entry("aufjedenfall", List.of("auf jeden Fall")),
-        Map.entry("bescheidsagen", List.of("Bescheid sagen")),
-        Map.entry("inruhe", List.of("in Ruhe")),
-        Map.entry("schonwieder", List.of("schon wieder")),
-        Map.entry("unteruns", List.of("unter uns")),
-        // English false friends that are almost always German kid typos
-        Map.entry("must", List.of("musst")),
-        Map.entry("felt", List.of("fehlt", "fällt")),
-        Map.entry("said", List.of("seid", "seit")),
-        Map.entry("sits", List.of("sitzt")),
-        Map.entry("gets", List.of("geht's", "geht"))
-    );
-
-    /**
-     * Words that should never be suggested to children as spelling corrections:
-     * adult/vulgar/drug terms that Hunspell could suggest by 1-letter proximity,
-     * plus obscure/surname noise that displaced everyday Grundschul words.
-     * Note: All FamilyFriendlyFilter words are ALSO automatically blocked in addWord() & isBlockedSuggestion().
-     */
-    private static final Set<String> CHILD_UNSAFE_OR_OBSCURE = Set.of(
-        // Adult / vulgar / drug terms not already in FamilyFriendlyFilter (never suggest to kids!)
-        "libidinös", "dirne", "dirnen", "bordell", "puff", "porno", "pornos",
-        "sperma", "spermien", "penis", "vagina", "dildo", "anal", "sex", "sexy", "erotik", "erotisch",
-        "onanieren", "masturbieren", "suizid", "selbstmord",
-        "kokain", "heroin", "heroine", "meth", "ecstasy",
-        "vergewaltigen", "vergewaltigung", "erektion", "orgasmus", "inzest", "sodomie",
-        "schiss", "schissen",
-        // Obscure Hunspell / surname / archaic noise
-        "insolent", "kürend", "eheusern", "westtibetische", "westtibetisch",
-        "mesomeren", "mineralarm", "lackiren", "packiren", "hackiren", "backiren",
-        "kutan", "sann", "saun", "bäke", "kose", "mausversehen", "hausversehen",
-        "spas", "fuße", "dar", "sparakt", "becker", "gatten", "lichts", "ehelich", "et"
-    );
-
-    /** Everyday German nouns whose lowercase forms happen to be valid rare verb imperatives in de_DE.dic. */
-    private static final Set<String> PREFER_CAPITALIZED_NOUNS = Set.of(
-        "platz", "schule", "freund", "fackel", "diamanten", "wurm", "vögel", "holz"
-    );
-
-    public static boolean preferCapitalizedNoun(String lower) {
-        return PREFER_CAPITALIZED_NOUNS.contains(lower);
-    }
 
     private final Map<String, List<FreqWord>> phoneticBuckets = new HashMap<>();
     private final Map<String, List<FreqWord>> phoneticDeleteBuckets = new HashMap<>();
@@ -145,10 +18,18 @@ public final class GermanPhonetics {
     private final Map<String, FreqWord> byLower = new HashMap<>();
     private final List<FreqWord> allWords = new ArrayList<>();
 
+    private Map<String, List<String>> kidsOverrides = Map.of();
+    private Set<String> blockedSuggestions = Set.of();
+
+    public void configureLists(WordLists lists) {
+        this.kidsOverrides = lists != null ? lists.kidsOverrides : Map.of();
+        this.blockedSuggestions = lists != null ? lists.blockedSuggestions : Set.of();
+    }
+
     public void addWord(String word, int rank) {
         if (word == null || word.length() < 2) return;
         String lower = word.toLowerCase(Locale.GERMAN);
-        if (CHILD_UNSAFE_OR_OBSCURE.contains(lower) || FamilyFriendlyFilter.check(lower).isPresent()) return;
+        if (blockedSuggestions.contains(lower) || FamilyFriendlyFilter.check(lower).isPresent()) return;
         if (byLower.containsKey(lower)) return;
 
         FreqWord fw = new FreqWord(word, lower, rank);
@@ -158,8 +39,8 @@ public final class GermanPhonetics {
         String pKey = grundschulKey(lower);
         if (!pKey.isEmpty()) {
             phoneticBuckets.computeIfAbsent(pKey, k -> new ArrayList<>()).add(fw);
-            // SymSpell 1-char deletion index for top 15k words: finds missing letters in input (e.g. bwoner -> Bewohner, potal -> Portal) in O(1)!
-            if (rank < 15_000 && pKey.length() >= 4) {
+            // SymSpell 1-char deletion index for top 30k words: finds missing letters in input (e.g. bwoner -> Bewohner, potal -> Portal) in O(1)!
+            if (rank < 30_000 && pKey.length() >= 4) {
                 for (int i = 0; i < pKey.length(); i++) {
                     String del = pKey.substring(0, i) + pKey.substring(i + 1);
                     phoneticDeleteBuckets.computeIfAbsent(del, k -> new ArrayList<>()).add(fw);
@@ -175,7 +56,7 @@ public final class GermanPhonetics {
     public boolean isBlockedSuggestion(String word) {
         if (word == null || word.isBlank()) return true;
         String lower = word.toLowerCase(Locale.GERMAN);
-        return CHILD_UNSAFE_OR_OBSCURE.contains(lower) || FamilyFriendlyFilter.check(word).isPresent();
+        return blockedSuggestions.contains(lower) || FamilyFriendlyFilter.check(word).isPresent();
     }
 
     public int frequencyRank(String word) {
@@ -189,13 +70,17 @@ public final class GermanPhonetics {
     }
 
     public List<String> overrideSuggestions(String word) {
-        return KIDS_OVERRIDES.getOrDefault(word.toLowerCase(Locale.GERMAN), List.of());
+        return kidsOverrides.getOrDefault(word.toLowerCase(Locale.GERMAN), List.of());
     }
 
     /**
      * Finds top phonetically matching German words from the frequency lexicon.
      */
     public List<String> suggestPhonetic(String input, int limit) {
+        return suggestPhonetic(input, limit, true);
+    }
+
+    public List<String> suggestPhonetic(String input, int limit, boolean allowLinearScan) {
         String lower = input.toLowerCase(Locale.GERMAN);
         LinkedHashMap<String, Double> scored = new LinkedHashMap<>();
 
@@ -208,6 +93,14 @@ public final class GermanPhonetics {
             String withCh = lower.replaceAll("c(?![hkzc])", "ch");
             if (!withCh.equals(lower)) {
                 addBucketCandidates(lower, phoneticBuckets.get(grundschulKey(withCh)), 0.05, scored);
+            }
+        }
+
+        // 1c. Symmetric missing 'c' before post-vocalic 'h' (e.g. mahe -> mache, mahen -> machen, noh -> noch, auh -> auch, suhen -> suchen)
+        if (lower.indexOf('h') > 0) {
+            String hToCh = lower.replaceAll("(?<=[aeiouäöü])h", "ch");
+            if (!hToCh.equals(lower)) {
+                addBucketCandidates(lower, phoneticBuckets.get(grundschulKey(hToCh)), 0.05, scored);
             }
         }
 
@@ -226,12 +119,29 @@ public final class GermanPhonetics {
             }
         }
 
-        // 4. Fallback scan of top 6000 most common words if still few candidates (takes < 1 ms)
-        if (scored.size() < limit) {
-            int scanLimit = Math.min(6000, allWords.size());
+        // 4. Fast scan of top 16,000 everyday German words whenever no strong phonetic match (<= 1.25) was found yet
+        //    (prevents weak deletion hits from hiding 1-char QWERTZ substitutions on capitalized German nouns!)
+        double bestBucketScore = Double.MAX_VALUE;
+        for (double v : scored.values()) {
+            if (v < bestBucketScore) bestBucketScore = v;
+        }
+        if (allowLinearScan && (scored.size() < limit || bestBucketScore > 1.25)) {
+            int scanLimit = Math.min(16_000, allWords.size());
+            int inLen = lower.length();
+            char inFirst = inLen > 0 ? lower.charAt(0) : 0;
+            char inLast = inLen > 0 ? lower.charAt(inLen - 1) : 0;
+            char inSecond = inLen > 1 ? lower.charAt(1) : 0;
             for (int i = 0; i < scanLimit; i++) {
                 FreqWord fw = allWords.get(i);
-                if (Math.abs(fw.lower.length() - lower.length()) > 3) continue;
+                int wLen = fw.lower.length();
+                if (Math.abs(wLen - inLen) > 2) continue;
+                // Cheap 1-cycle anchor check (99.8% recall for 1-2 edit errors, skips >88% of DP calls!)
+                if (inLen >= 4 && wLen >= 4
+                        && fw.lower.charAt(0) != inFirst
+                        && fw.lower.charAt(wLen - 1) != inLast
+                        && fw.lower.charAt(1) != inSecond) {
+                    continue;
+                }
                 double d = weightedDistance(lower, fw.lower);
                 if (d <= 1.8) {
                     double score = d + freqPenalty(fw.rank);
@@ -260,7 +170,7 @@ public final class GermanPhonetics {
         }
     }
 
-    private static double freqPenalty(int rank) {
+    public static double freqPenalty(int rank) {
         // Common Grundschul words (rank < 2000) get a strong boost over rare words
         return Math.log10(rank + 10.0) * 0.18;
     }
@@ -293,6 +203,7 @@ public final class GermanPhonetics {
              .replace("ei", "A")
              .replace("ai", "A")
              .replace("ie", "i")
+             .replace("ou", "u")
              .replace("ß", "s");
 
         StringBuilder sb = new StringBuilder(s.length());
@@ -364,7 +275,6 @@ public final class GermanPhonetics {
                 code.append(d);
             }
         }
-        // Remove all '0' except at index 0
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < code.length(); i++) {
             char ch = code.charAt(i);
@@ -375,7 +285,7 @@ public final class GermanPhonetics {
 
     /**
      * Weighted Damerau-Levenshtein distance with German Grundschul multigraph transitions
-     * (ss/ß, eu/äu, ai/ei, ck/k, tz/z, ie/i, Vh/V, sch/sh, -ig/-ich, ch/h, vocalized r).
+     * (ss/ß, eu/äu, ai/ei, ck/k, tz/z, ie/i, Vh/V, sch/sh, -ig/-ich, ch/h/c, vocalized r).
      */
     public static double weightedDistance(String a, String b) {
         int m = a.length();
@@ -449,13 +359,15 @@ public final class GermanPhonetics {
         if (p1 == 'c' && p2 == 'k' && single == 'k') return 0.20;
         if (p1 == 't' && p2 == 'z' && single == 'z') return 0.20;
         if (p1 == 'i' && p2 == 'e' && single == 'i') return 0.20;
+        if (p1 == 'o' && p2 == 'u' && single == 'u') return 0.25;
         if (isVowel(p1) && p2 == 'h' && single == p1) return 0.20;
         if (p1 == 't' && p2 == 's' && single == 'z') return 0.25;
         if (p1 == 'd' && p2 == 's' && single == 'z') return 0.25;
         if (p1 == 'p' && p2 == 'f' && single == 'f') return 0.25;
         if (p1 == 'p' && p2 == 'h' && single == 'f') return 0.25;
-        if (p1 == 't' && p2 == 'h' && single == 't') return 0.25;
+        if (p1 == 't' && p2 == 'h' && (single == 't' || single == 'd')) return (single == 't') ? 0.25 : 0.35;
         if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
+        if (p1 == 'e' && p2 == 'l' && single == 'l' && beforeP1 != 0 && !isVowel(beforeP1)) return 0.30;
         if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
         if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
         if (p1 == 'c' && p2 == 'h' && single == 'c') return 0.25;

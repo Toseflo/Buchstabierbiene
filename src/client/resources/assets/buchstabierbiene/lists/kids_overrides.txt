@@ -1,0 +1,62 @@
+# ==============================================================================
+# kids_overrides.txt — Minimaler Kern echter Spezial- & Ausnahmewörter
+# ==============================================================================
+# Fast alle Kinder-Tippfehler (Lautschreibung, Dehnungs-h, Doppelkonsonanten,
+# Umlaute, Auslautverhärtung, Komposita, Zusammenziehungen wie "garnicht" ->
+# "gar nicht" und Minecraft-Begriffe) löst Buchstabierbiene komplett allgemein
+# über Regeln!
+#
+# Hier stehen NUR noch:
+# 1) Ultrakurze (2-3 Buchstaben) & dialektale Kurzformen, bei denen 1-2 falsche
+#    Buchstaben sonst zu viel Wörterbuch-Rauschen erzeugen würden
+# 2) Extreme Grundschul-Wortverzerrungen (Abstand > 2 Buchstaben)
+# 3) Kurze englische "False Friends", die im deutschen Chat fast immer deutsche
+#    Kinder-Tippfehler sind
+#
+# Format: falsch = Vorschlag 1, Vorschlag 2
+# ==============================================================================
+
+# 1. Ultrakurze Alltags- & Dialektformen (2-4 Buchstaben)
+nd = nicht, und
+ned = nicht
+nit = nicht, mit
+nich = nicht
+nigs = nichts
+is = ist
+bi = bin, bei
+kei = kein, keine
+wi = wie, wir
+ni = nie
+se = sie
+su = zu
+di = die
+ig = ich
+ish = ich
+ihs = ich
+fil = viel
+dine = deine
+aur = auch, auf, aus
+pilligar = Pillager
+
+# 2. Extreme Grundschul-Lautschreibungen (Edit-Distanz > 2)
+insoldi = Entschuldigung
+uterwks = unterwegs
+bisin = bisschen
+gesänk = Geschenk
+schüs = tschüss
+braure = brauche
+brare = brauche
+vielire = verliere
+tuhen = tun
+
+# 3. Häufige englische/veraltete False Friends im deutschen Kinder-Chat
+halo = Hallo
+file = viele
+hols = Holz
+stelen = stehlen, stellen
+stak = stark, Stack
+must = musst
+felt = fehlt, fällt
+said = seid, seit
+sits = sitzt
+gets = geht's, geht

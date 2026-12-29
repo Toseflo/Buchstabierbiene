@@ -129,10 +129,26 @@ public final class BienenHeft {
         if (message == null || message.isBlank() || data.entries.isEmpty()) {
             return List.of();
         }
-        String lowerMsg = message.toLowerCase(Locale.GERMAN);
+        String lowerMsg = message.toLowerCase(Locale.GERMAN).replace('’', '\'').replaceAll("\\s+", " ");
         List<String> praised = new ArrayList<>();
         String[] parts = lowerMsg.split("[^a-zäöüß]+");
         Set<String> uniqueWords = new HashSet<>(Arrays.asList(parts));
+        // Also detect multi-word ("gar nicht", "zum Glück") and apostrophe ("geht's") entries in the Heft!
+        for (String key : data.entries.keySet()) {
+            if (key.indexOf(' ') >= 0 || key.indexOf('\'') >= 0) {
+                int idx = lowerMsg.indexOf(key);
+                while (idx >= 0) {
+                    boolean startOk = (idx == 0) || !Character.isLetter(lowerMsg.charAt(idx - 1));
+                    int end = idx + key.length();
+                    boolean endOk = (end == lowerMsg.length()) || !Character.isLetter(lowerMsg.charAt(end));
+                    if (startOk && endOk) {
+                        uniqueWords.add(key);
+                        break;
+                    }
+                    idx = lowerMsg.indexOf(key, idx + 1);
+                }
+            }
+        }
         boolean changed = false;
         long now = System.currentTimeMillis();
 

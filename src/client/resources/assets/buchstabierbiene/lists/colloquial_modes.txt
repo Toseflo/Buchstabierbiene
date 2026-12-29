@@ -1,0 +1,92 @@
+# ==============================================================================
+# colloquial_modes.txt — Strenge-Stufen (Locker / Normal / Streng) & Sonderfälle
+# ==============================================================================
+
+# [relaxed_only]: Nur im Modus "Locker" als gültig durchgelassen
+# (in "Normal" und "Streng" freundlich korrigiert)
+[relaxed_only]
+is
+nich
+net
+ned
+nd
+schaun
+gesehn
+stehn
+iwi
+iwas
+ih
+ma
+
+# [strict_disallowed]: Im Alltag ("Locker" & "Normal") erlaubt, aber im
+# Schul-Übungsmodus ("Streng") bewusst als Umgangssprache markiert
+[strict_disallowed]
+gibts
+gehts
+habs
+hab
+obs
+wirs
+isses
+isser
+bistn
+hastn
+kannste
+machste
+bekommste
+siehste
+drinne
+wech
+ebend
+dat
+bissel
+bissl
+gehn
+nagut
+achso
+naja
+sowas
+fürn
+ner
+nem
+nen
+nix
+isso
+aso
+dus
+wär
+wa
+nh
+bidde
+funst
+leude
+iwie
+iwann
+iwo
+iwer
+
+# [force_flag]: Stehen in de_DE.dic (oder passen auf Klitik-Regeln), sind im
+# Kinder-Chat aber fast immer Tippfehler — plus kurze Schutz-Wörter gegen
+# 1-Wort-/Spitznamen-Überspringen
+[force_flag]
+platziren
+halo
+file
+stelen
+stak
+hols
+kom
+wiso
+fer
+get
+bet
+sat
+sin
+
+# [prefer_capitalized]: Nomen, deren Kleinschreibung in de_DE.dic ebenfalls
+# gültig ist und nicht schon automatisch über die Verb-Frequenz-Regel erkannt wird
+[prefer_capitalized]
+freund
+diamanten
+bescheid
+wolle

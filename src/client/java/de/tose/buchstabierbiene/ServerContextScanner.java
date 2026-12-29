@@ -193,8 +193,10 @@ public final class ServerContextScanner {
                 try (BufferedReader br = new BufferedReader(new InputStreamReader(res.open(), StandardCharsets.UTF_8))) {
                     String line;
                     while ((line = br.readLine()) != null) {
+                        int hash = line.indexOf('#');
+                        if (hash >= 0) line = line.substring(0, hash);
                         line = line.trim();
-                        if (!line.isEmpty() && !line.startsWith("#")) {
+                        if (!line.isEmpty()) {
                             words.add(line);
                         }
                     }

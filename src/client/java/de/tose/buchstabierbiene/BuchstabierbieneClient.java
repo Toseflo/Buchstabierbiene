@@ -47,11 +47,12 @@ public final class BuchstabierbieneClient implements ClientModInitializer {
         ENGINE.addPersistentNicknames(NicknameStore.getAll());
         ENGINE.addCustomWords(CustomWordsStore.load());
 
-        // Load dictionaries & phonetic index asynchronously so game startup stays instant
+        // Snapshot registry IDs on the main client thread (<0.5 ms), then load dictionaries asynchronously
+        List<String> registryTerms = collectMinecraftRegistryTerms();
         Thread loader = new Thread(() -> {
             long t0 = System.currentTimeMillis();
             try {
-                ENGINE.addDomainTerms(collectMinecraftRegistryTerms());
+                ENGINE.addDomainTerms(registryTerms);
                 ENGINE.load(rel -> BuchstabierbieneClient.class.getResourceAsStream("/assets/" + MOD_ID + "/" + rel));
                 LOGGER.info("Buchstabierbiene bereit in {} ms.", System.currentTimeMillis() - t0);
             } catch (Exception e) {

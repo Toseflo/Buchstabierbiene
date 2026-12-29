@@ -6,74 +6,43 @@ import java.util.regex.Pattern;
 
 /**
  * Gentle, zero-false-positive family-friendly language detector for German/English Minecraft chat.
- * Uses Unicode word boundaries and context phrases to avoid Scunthorpe false positives
- * (e.g. allows "töten", "gestorben", "Mist", "dick", "Kaktus", "Kakao", "wahrscheinlich", "kok", "sik").
+ * Loads all filter rules from {@code assets/buchstabierbiene/lists/unfriendly_filter.txt} and uses
+ * Unicode word boundaries to prevent Scunthorpe false positives (e.g. allows "Kaktus", "Kakao",
+ * "wahrscheinlich", "Mist", "dick", "töten", "gestorben").
  */
 public final class FamilyFriendlyFilter {
     public record Warning(int start, int end, String matchedWord, String message) {}
 
     private static final String WB_START = "(?<![\\p{L}\\p{N}])";
     private static final String WB_END = "(?![\\p{L}\\p{N}])";
-
-    private static final Set<String> EXACT_WORDS = Set.of(
-        // DE: harte Fäkal-/Vulgärsprache & eindeutige Beleidigungen (nach ß -> ss)
-        "arsch", "arschloch", "arschloecher", "arschlöcher", "arschgeige", "arschgesicht", "arschkrampe",
-        "bastard", "bastarde",
-        "drecksack", "drecksau", "dreckssau", "dreckschwein",
-        "fotze", "fotzen",
-        "hure", "huren", "hurensohn", "hurensöhne", "hurensoehne",
-        "missgeburt", "missgeburten",
-        "miststück", "miststueck",
-        "nutte", "nutten",
-        "pisser", "pisse", "pissen",
-        "schlampe", "schlampen",
-        "spast", "spasti", "spastis", "spasten",
-        "vollidiot", "vollidioten",
-        "wixer", "wixxer",
-        "nazi", "nazis", "hitler",
-        // DE: milde Fäkalstufe (nur exakte Wörter, niemals Substring wegen Kaktus/Kakao!)
-        "kack", "kacke", "kacken", "kake", "kak",
-        // EN: eindeutige Profanity & Abkürzungen
-        "wtf", "stfu", "kys",
-        "fck", "fuk", "fkn",
-        "shit", "shits", "shitty", "bullshit", "schit",
-        "bitch", "bitches", "bitchy",
-        "cunt", "cunts",
-        "asshole", "assholes", "dumbass", "jackass",
-        "whore", "whores", "slut", "sluts", "wanker",
-        "motherfucker", "motherfuckers", "mofo"
-    );
-
-    private static final Pattern PREFIX_STEMS = Pattern.compile(
-        WB_START + "(?:"
-            + "scheiss\\p{L}*"
-            + "|beschissen\\p{L}*"
-            + "|fick\\p{L}*"
-            + "|gefickt\\p{L}*"
-            + "|verfickt\\p{L}*"
-            + "|wichs\\p{L}*"
-            + "|wixx\\p{L}*"
-            + "|hurensohn\\p{L}*"
-            + "|kack(?:noob|spiel|kopf|bratze|lappen|haufen)\\p{L}*"
-            + "|fuck\\p{L}*"
-            + ")" + WB_END,
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
-    );
-
-    private static final Pattern CONTEXT_PHRASES = Pattern.compile(
-        WB_START + "(?:"
-            + "halt(?:\\s+mal)?\\s+(?:deine|die)\\s+(?:fresse|schnauze)"
-            + "|(?:auf|in)\\s+die\\s+fresse"
-            + "|fresse\\s+halten"
-            + "|verpiss\\s+dich"
-            + "|leck\\s+mich(?:\\s+am\\s+arsch)?"
-            + "|du\\s+(?:bist\\s+(?:ein\\s+)?)?(?:opfer|idiot|depp|trottel|blödmann|bloedmann|dummkopf|penner|hurensohn|arschloch|spast|spasti|missgeburt|bastard)"
-            + "|(?:bring\\s+dich\\s+um|töte\\s+dich|toete\\s+dich)"
-            + ")" + WB_END,
-        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
-    );
-
     private static final Pattern WORD_TOKEN = Pattern.compile("[\\p{L}\\p{N}]+", Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Set<String> EXACT_WORDS;
+    private static final Pattern PREFIX_STEMS;
+    private static final Pattern CONTEXT_PHRASES;
+
+    static {
+        Map<String, List<String>> sections = WordLists.loadSectionedLines(
+            rel -> FamilyFriendlyFilter.class.getResourceAsStream("/assets/buchstabierbiene/" + rel),
+            "lists/unfriendly_filter.txt"
+        );
+        Set<String> exact = new HashSet<>();
+        for (String w : sections.getOrDefault("exact", List.of())) {
+            exact.add(normalize(w));
+        }
+        EXACT_WORDS = Collections.unmodifiableSet(exact);
+        PREFIX_STEMS = compileAlternation(sections.getOrDefault("prefixes", List.of()));
+        CONTEXT_PHRASES = compileAlternation(sections.getOrDefault("phrases", List.of()));
+    }
+
+    private static Pattern compileAlternation(List<String> patterns) {
+        if (patterns.isEmpty()) return null;
+        String joined = String.join("|", patterns);
+        return Pattern.compile(
+            WB_START + "(?:" + joined + ")" + WB_END,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+        );
+    }
 
     private FamilyFriendlyFilter() {}
 
@@ -89,23 +58,29 @@ public final class FamilyFriendlyFilter {
         String body = (startOffset == 0) ? text : text.substring(startOffset);
 
         // 1. Check multi-word insulting phrases first (e.g. "halt die fresse", "du opfer")
-        Matcher pm = CONTEXT_PHRASES.matcher(body);
-        if (pm.find()) {
-            return Optional.of(new Warning(
-                startOffset + pm.start(), startOffset + pm.end(), pm.group(),
-                "Das klingt nicht so nett — sag es lieber freundlich!"
-            ));
+        if (CONTEXT_PHRASES != null) {
+            Matcher pm = CONTEXT_PHRASES.matcher(body);
+            if (pm.find()) {
+                return Optional.of(new Warning(
+                    startOffset + pm.start(), startOffset + pm.end(), pm.group(),
+                    "Das klingt nicht so nett — sag es lieber freundlich!"
+                ));
+            }
         }
 
-        // 2. Check individual words with Unicode boundaries + gentle normalization (ß->ss, stretched chars)
+        // 2. Check individual words with Unicode boundaries + gentle normalization (ß->ss, stretched chars to 1 or 2)
         Matcher wm = WORD_TOKEN.matcher(body);
         while (wm.find()) {
             String raw = wm.group();
             String norm = normalize(raw);
-            String unstretched = collapseRuns(norm);
+            String collapsed1 = collapseRuns(norm, false);
+            String collapsed2 = collapseRuns(norm, true);
 
-            if (EXACT_WORDS.contains(norm) || EXACT_WORDS.contains(unstretched)
-                || PREFIX_STEMS.matcher(norm).matches() || PREFIX_STEMS.matcher(unstretched).matches()) {
+            boolean hit = EXACT_WORDS.contains(norm) || EXACT_WORDS.contains(collapsed1) || EXACT_WORDS.contains(collapsed2)
+                || (PREFIX_STEMS != null && (PREFIX_STEMS.matcher(norm).matches()
+                    || PREFIX_STEMS.matcher(collapsed1).matches()
+                    || PREFIX_STEMS.matcher(collapsed2).matches()));
+            if (hit) {
                 return Optional.of(new Warning(
                     startOffset + wm.start(), startOffset + wm.end(), raw,
                     "Psst — sag es lieber freundlich!"
@@ -119,8 +94,8 @@ public final class FamilyFriendlyFilter {
         return word.toLowerCase(Locale.GERMAN).replace("ß", "ss");
     }
 
-    /** Reduces runs of 3+ identical characters to 1 or 2 (e.g. "fuuuuck" -> "fuck"). */
-    private static String collapseRuns(String word) {
+    /** Reduces runs of 3+ identical characters to 1 (keepDoubleFor3Plus=false) or 2 (keepDoubleFor3Plus=true, e.g. "scheisssse" -> "scheisse"). */
+    private static String collapseRuns(String word, boolean keepDoubleFor3Plus) {
         if (word.length() < 4) return word;
         StringBuilder sb = new StringBuilder(word.length());
         int i = 0;
@@ -131,7 +106,7 @@ public final class FamilyFriendlyFilter {
                 run++;
             }
             sb.append(c);
-            if (run == 2) {
+            if (run == 2 || (keepDoubleFor3Plus && run >= 3)) {
                 sb.append(c);
             }
             i += run;

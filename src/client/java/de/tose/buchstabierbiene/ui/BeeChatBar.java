@@ -365,7 +365,7 @@ public final class BeeChatBar {
             String rawTip = sugs.get(0).tip();
             String tag = null;
             if (issue.joinedCompound()) tag = "Zusammen!";
-            else if ("Getrennt schreiben!".equals(rawTip)) tag = "Getrennt!";
+            else if ("Getrennt schreiben".equals(rawTip) || "Getrennt schreiben!".equals(rawTip)) tag = "Getrennt!";
             else if (selfTypeMode) tag = "Abschreiben";
 
             int maxTextW = tag != null ? font.width(tag) : 0;

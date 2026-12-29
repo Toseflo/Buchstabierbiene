@@ -68,6 +68,7 @@ public final class BienenHeftScreen extends Screen {
     private EditBox practiceInput = null;
     private long peekUntilMs = 0L;
     private String practiceFeedback = null;
+    private String lastPracticeAttempt = null;
     private boolean practiceSuccess = false;
     private long celebrateUntilMs = 0L;
 
@@ -178,6 +179,7 @@ public final class BienenHeftScreen extends Screen {
                 if (!s.isEmpty()) {
                     practiceSuccess = false;
                     practiceTypingStarted = true;
+                    peekUntilMs = 0L; // Immediately cover the card as soon as typing resumes!
                 }
             });
             this.addRenderableWidget(practiceInput);
@@ -196,6 +198,7 @@ public final class BienenHeftScreen extends Screen {
                 cardRightX - 72, cardTopY + 10, 62, 20,
                 Component.literal("Spicken"), false,
                 () -> {
+                    this.lastPracticeAttempt = null;
                     this.peekUntilMs = System.currentTimeMillis() + 2500L;
                     if (this.practiceInput != null) {
                         this.setFocused(this.practiceInput);
@@ -210,6 +213,7 @@ public final class BienenHeftScreen extends Screen {
                 () -> {
                     practicing = null;
                     practiceFeedback = null;
+                    lastPracticeAttempt = null;
                     practiceTypingStarted = false;
                     this.init();
                 }
@@ -240,6 +244,7 @@ public final class BienenHeftScreen extends Screen {
     private void startPractice(BienenHeft.WordEntry entry) {
         this.practicing = entry;
         this.practiceFeedback = null;
+        this.lastPracticeAttempt = null;
         this.practiceSuccess = false;
         this.practiceTypingStarted = false;
         this.peekUntilMs = 0L;
@@ -254,6 +259,7 @@ public final class BienenHeftScreen extends Screen {
         if (typed.equals(practicing.word)) {
             int cooldown = BienenHeft.recordPracticeSuccess(practicing.word);
             practiceSuccess = true;
+            lastPracticeAttempt = null;
             celebrateUntilMs = System.currentTimeMillis() + 2400L;
             playGentleChime(practicing.isMastered() ? 1.35f : 1.18f);
             updateTabStates();
@@ -271,12 +277,17 @@ public final class BienenHeftScreen extends Screen {
             this.setFocused(null);
         } else if (typed.equalsIgnoreCase(practicing.word)) {
             practiceSuccess = false;
+            lastPracticeAttempt = typed;
             peekUntilMs = System.currentTimeMillis() + 2500L;
             practiceFeedback = "Fast! Achte auf Groß- und Kleinschreibung!";
         } else {
             practiceSuccess = false;
+            lastPracticeAttempt = typed;
             peekUntilMs = System.currentTimeMillis() + 3000L;
-            practiceFeedback = "Fast! Schau dir die gelben Buchstaben nochmal kurz an.";
+            boolean hasYellowHighlight = heftCaseAwareDiff(typed, practicing.word).stream().anyMatch(WordDiff.Segment::changed);
+            practiceFeedback = hasYellowHighlight
+                ? "Fast! Schau dir die gelben Buchstaben nochmal kurz an."
+                : "Fast! Da hat sich ein Buchstabe zu viel eingeschlichen.";
         }
     }
 
@@ -546,8 +557,11 @@ public final class BienenHeftScreen extends Screen {
         if (showWord) {
             int tx = left + 10;
             int ty = cardY + 8;
-            if (practicing.lastTypo != null && !practicing.lastTypo.isEmpty()) {
-                for (WordDiff.Segment seg : WordDiff.diff(practicing.lastTypo, practicing.word)) {
+            String diffSource = (peeking && lastPracticeAttempt != null && !lastPracticeAttempt.isEmpty())
+                ? lastPracticeAttempt
+                : practicing.lastTypo;
+            if (diffSource != null && !diffSource.isEmpty()) {
+                for (WordDiff.Segment seg : heftCaseAwareDiff(diffSource, practicing.word)) {
                     int sw = this.font.width(seg.text());
                     if (seg.changed()) {
                         g.fill(tx - 1, ty - 1, tx + sw + 1, ty + 9, MARKER_BG);
@@ -561,15 +575,24 @@ public final class BienenHeftScreen extends Screen {
                 g.text(this.font, practicing.word, tx, ty, INK, false);
             }
             if (practicing.tip != null && !practicing.tip.isEmpty()) {
-                String tipLabel = "› " + practicing.tip;
+                String tipLabel = "› " + this.font.plainSubstrByWidth(practicing.tip, (right - left) - 28);
                 int tipW = this.font.width(tipLabel) + 8;
                 g.fill(left + 10, cardY + 22, left + 10 + tipW, cardY + 32, 0xFFEAF4EC);
                 g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
             }
         } else {
+            int availW = (right - left) - 86;
             String hiddenMsg = "Verdeckt — tippe aus dem Kopf!";
-            String fit = this.font.plainSubstrByWidth(hiddenMsg, (right - left) - 86);
-            g.text(this.font, fit, left + 10, cardY + 16, 0xFF92400E, false);
+            String scaffoldingTip = resolveCoveredScaffoldingTip(practicing);
+            if (scaffoldingTip != null) {
+                g.text(this.font, this.font.plainSubstrByWidth(hiddenMsg, availW), left + 10, cardY + 8, 0xFF92400E, false);
+                String tipLabel = "› " + this.font.plainSubstrByWidth(scaffoldingTip, availW - 8);
+                int tipW = this.font.width(tipLabel) + 8;
+                g.fill(left + 10, cardY + 22, left + 10 + tipW, cardY + 32, 0xFFEAF4EC);
+                g.text(this.font, tipLabel, left + 13, cardY + 23, 0xFF2E6F40, false);
+            } else {
+                g.text(this.font, this.font.plainSubstrByWidth(hiddenMsg, availW), left + 10, cardY + 16, 0xFF92400E, false);
+            }
         }
 
         // Live feedback / countdown line below the input box
@@ -586,6 +609,66 @@ public final class BienenHeftScreen extends Screen {
         } else {
             g.text(this.font, "Tippe das Wort ein und drücke Enter!", left, fbY, MUTED_INK, false);
         }
+    }
+
+    /**
+     * Returns a non-spoiler FRESCH strategy reminder to keep visible while the target word is covered:
+     * - "Verlängere: Hunde" (which contains "Hund") transforms into "Strategie: Wort verlängern"
+     * - "kommt von Haus" (for "Häuser") or "mit stummem h" stays visible directly as scaffolding!
+     */
+    private static String resolveCoveredScaffoldingTip(BienenHeft.WordEntry entry) {
+        if (entry == null || entry.tip == null || entry.tip.isBlank()) return null;
+        String tip = entry.tip.trim();
+        if (tip.startsWith("Verlängere:")) {
+            return "Strategie: Wort verlängern";
+        }
+        String tipLow = tip.toLowerCase(Locale.GERMAN);
+        String wordLow = entry.word == null ? "" : entry.word.toLowerCase(Locale.GERMAN);
+        if (!wordLow.isEmpty()) {
+            String tipFold = foldUmlauts(tipLow);
+            String wordFold = foldUmlauts(wordLow);
+            boolean directSpoiler = tipLow.contains(wordLow) || tipFold.contains(wordFold);
+            if (!directSpoiler && tipLow.startsWith("kommt von ") && wordFold.length() >= 4) {
+                String baseFold = foldUmlauts(tipLow.substring("kommt von ".length()).trim());
+                int minPref = Math.max(4, wordFold.length() - 1);
+                if (baseFold.length() >= minPref && wordFold.length() >= minPref
+                        && baseFold.regionMatches(0, wordFold, 0, minPref)) {
+                    directSpoiler = true;
+                }
+            }
+            if (directSpoiler) {
+                return tip.startsWith("kommt von ") ? "Strategie: Wortstamm ableiten" : null;
+            }
+        }
+        return tip;
+    }
+
+    private static String foldUmlauts(String s) {
+        return s.replace("ä", "a").replace("ö", "o").replace("ü", "u");
+    }
+
+    /**
+     * Highlights both inner spelling differences AND a missed initial capital letter ("[H][ä]user" for "heuser"),
+     * because the Bienen-Heft teaches exact noun capitalization.
+     */
+    private static List<WordDiff.Segment> heftCaseAwareDiff(String source, String target) {
+        List<WordDiff.Segment> base = WordDiff.diff(source, target);
+        if (base.isEmpty() || source == null || source.isEmpty() || target == null || target.isEmpty()) {
+            return base;
+        }
+        if (Character.isLowerCase(source.charAt(0)) && Character.isUpperCase(target.charAt(0))) {
+            WordDiff.Segment first = base.get(0);
+            if (!first.changed() && !first.text().isEmpty()) {
+                List<WordDiff.Segment> out = new ArrayList<>(base.size() + 1);
+                out.add(new WordDiff.Segment(first.text().substring(0, 1), true));
+                if (first.text().length() > 1) {
+                    out.add(new WordDiff.Segment(first.text().substring(1), false));
+                }
+                for (int i = 1; i < base.size(); i++) out.add(base.get(i));
+                return out;
+            }
+        }
+        return base;
     }
 
     private void renderWordList(GuiGraphicsExtractor g, int mouseX, int mouseY, int listY, int listH) {
@@ -637,7 +720,7 @@ public final class BienenHeftScreen extends Screen {
             // Correct word ONLY, sitting cleanly on the line with yellow highlighter
             int tx = marginX + 6;
             if (!showMastered && e.lastTypo != null && !e.lastTypo.isEmpty()) {
-                for (WordDiff.Segment seg : WordDiff.diff(e.lastTypo, e.word)) {
+                for (WordDiff.Segment seg : heftCaseAwareDiff(e.lastTypo, e.word)) {
                     int sw = this.font.width(seg.text());
                     if (seg.changed()) {
                         g.fill(tx - 1, y + 2, tx + sw + 1, y + 12, MARKER_BG);
