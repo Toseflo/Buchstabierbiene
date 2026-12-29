@@ -140,13 +140,13 @@
 
 <br/>
 
-Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(reproduzierbar aus den Top 15.000 Alltagswörtern gezogen, ohne feste Direkt-Korrekturen)* sowie **579 echten Minecraft-Begriffen (1.0–26.4) & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
+Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(reproduzierbar aus den Top 15.000 Alltagswörtern gezogen, ohne feste Direkt-Korrekturen)* sowie **600 echten Minecraft-Begriffen (1.0–26.4) & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
 
-| Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(579 akzeptiert)* |
+| Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(600 akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
 | **🐝 Buchstabierbiene** | **95,8 %** | **98,2 %** | **86,8 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
-| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 22,3 % *(MC: 28,5 %, Chat: 5,7 %)* |
-| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 63,2 % *(MC: 72,2 %, Chat: 39,2 %)* |
+| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 21,8 % *(MC: 27,7 %, Chat: 5,6 %)* |
+| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 62,8 % *(MC: 71,6 %, Chat: 38,8 %)* |
 
 <br/>
 
@@ -178,7 +178,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   ```
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
 - **Lokale Dateien & modulare Wortlisten:** Alle Spielerdaten liegen im Ordner `config/buchstabierbiene/` (`config.json`, `heft.json`, `namen.json` und optional `woerter.txt` für eigene Wörter, 1 pro Zeile). Alle kuratierten Wortlisten der Mod liegen übersichtlich an einem Ort unter `src/client/resources/assets/buchstabierbiene/lists/` (`allowlist_chat.txt`, `allowlist_minecraft.txt`, `allowlist_kids_world.txt`, `allowlist_english_short.txt`, `kids_overrides.txt`, `colloquial_modes.txt`, `blocked_suggestions.txt`, `unfriendly_filter.txt`). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
-- **Linguistik- & Regel-Dokumentation:** Einen schnellen, anschaulichen Überblick mit kompakten SVG-Flowcharts bietet **[docs/WIE_DIE_BIENE_DENKT.md](docs/WIE_DIE_BIENE_DENKT.md)**; alle technischen Schwellenwerte und Algorithmen im Detail stehen in **[docs/SPRACHREGELN.md](docs/SPRACHREGELN.md)**.
+- **Linguistik- & Regel-Dokumentation:** Einen schnellen, anschaulichen Überblick mit kompakten SVG-Flowcharts bietet **[docs/wie-die-biene-denkt.md](docs/wie-die-biene-denkt.md)**; alle technischen Schwellenwerte und Algorithmen im Detail stehen in **[docs/sprachregeln.md](docs/sprachregeln.md)**.
 - **Lizenzen & Quellen:** Mod-Code unter **MIT-Lizenz**; alle Quellen und Open-Source-Lizenzen der gebündelten Wörterbücher & Worthäufigkeitsdaten (`igerman98 / frami`, `SymSpell / Google Books Ngrams`, `SCOWL`, `Apache Lucene`) stehen in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
 
 </details>

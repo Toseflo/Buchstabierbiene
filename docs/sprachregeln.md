@@ -2,11 +2,11 @@
 
 Technische Referenz für Entwickler: **welche Sprach- und Phonetik-Regeln an welcher Stelle im Code greifen**, welche Schwellenwerte gelten und wie Fehlkorrekturen (*False Positives*) verhindert werden.
 
-*(Für einen kompakten Überblick ohne Code-Details siehe **[WIE_DIE_BIENE_DENKT.md](WIE_DIE_BIENE_DENKT.md)**.)*
+*(Für einen kompakten Überblick ohne Code-Details siehe **[wie-die-biene-denkt.md](wie-die-biene-denkt.md)**.)*
 
 > **Empirische Basis & Benchmarks:** Sämtliche unten dokumentierten Regeln, Lautgewichte und Frequenzschwellen wurden an einem Korpus von **70.628 echten deutschen Minecraft-Chatnachrichten (3 Monate)** entwickelt und gegen 4 unabhängige Test-Suiten verifiziert:
 > 1. **2.445 ungesehene Blind-Wörter** über 10 Fehlerkategorien (**95,8 % Top-1 / 98,2 % Top-3**, Doppelfehler **86,8 %**, 0 feste Direkt-Korrekturen — reproduzierbar per `Random(42)` aus den Top 15.000 deutschen Alltagswörtern mit `4–14` Buchstaben gezogen, je bis zu 250 Mutationen pro Kategorie unter Ausschluss zufällig gültiger Wörter),
-> 2. **579 Minecraft- & Chat-Begriffe** (421 Blöcke/Items/Mobs aus 1.0–26.4 + 158 Chat-Wörter: **100,0 %** akzeptiert, zusätzlich gegen die offiziellen `de_de.json` bis `26.4.1` „Deep Freeze“ abgeglichen),
+> 2. **600 Minecraft- & Chat-Begriffe** (440 Blöcke/Items/Mobs aus 1.0–26.4 + 160 Chat-Wörter: **100,0 %** akzeptiert, zusätzlich gegen die offiziellen `de_de.json` bis `26.4.1` „Deep Freeze“ abgeglichen),
 > 3. **300 Phantasie-, RPG- & Server-Weltennamen** (**84,3 %** Ruhequote ohne Rate-Popup),
 > 4. **0 Fehlalarme** des Freundlichkeits-Filters auf allen 70.628 Server-Nachrichten.
 

@@ -11,7 +11,7 @@
 
 > [!NOTE]
 > Dieses Dokument gibt einen schnellen, anschaulichen Überblick ohne Code-Ballast.  
-> Alle technischen Schwellenwerte, Methoden und Sonderfälle stehen in **[SPRACHREGELN.md](SPRACHREGELN.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
+> Alle technischen Schwellenwerte, Methoden und Sonderfälle stehen in **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
 
 ---
 
@@ -62,7 +62,7 @@ Alle Regeln, Lautgewichte und Häufigkeitsschwellen wurden iterativ an realen Da
 | :--- | :---: | :--- |
 | 💬 **Echte Server-Chatlogs** | **70.628** Nachrichten *(3 Monate)* | Reale Kinder-Lautfehler, Slang & Befehle geprüft · **0 Fehlalarme** beim Freundlichkeits-Filter |
 | 🎯 **Blind-Benchmark** *(ohne feste Direkt-Korrekturen)* | **2.445** ungesehene Alltagswörter *(10 Kategorien)* | Reproduzierbar (`Seed 42`) aus den Top 15.000 deutschen Alltagswörtern (`4–14` Buchstaben, ohne `kids_overrides`) erzeugt (je ~250 pro Fehlerart; Zufallstreffer auf echte Wörter verworfen): **95,8 %** auf Platz 1 · **98,2 %** Top 3 · **Doppelfehler 86,8 %** auf Platz 1 |
-| ⛏️ **Minecraft- & Chat-Vokabular** | **579** Begriffe *(421 MC 1.0–26.4 + 158 Chat)* | **100,0 %** ohne falsche Warnung akzeptiert *(Konkurrenz-Mods: 63,2 % bzw. 22,3 %)* |
+| ⛏️ **Minecraft- & Chat-Vokabular** | **600** Begriffe *(440 MC 1.0–26.4 + 160 Chat)* | **100,0 %** ohne falsche Warnung akzeptiert *(Konkurrenz-Mods: 62,8 % bzw. 21,8 %)* |
 | 🛡️ **Phantasie- & Weltennamen** | **300** erfundene Welten-, RPG- & Städtenamen | **84,3 %** (`253/300`) bleiben komplett ohne Raten ruhig |
 
 ---
