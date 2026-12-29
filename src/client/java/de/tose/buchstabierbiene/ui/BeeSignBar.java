@@ -29,6 +29,7 @@ public final class BeeSignBar {
     private static final int CHIP_TOP_BG = 0xFA382D1E;
     private static final int CHIP_HOVER = 0xFF4A3A22;
     private static final int CHIP_BORDER = 0xFFD97706;
+    private static final int COPY_CARD_BORDER = 0xCC94A3B8;
     private static final int TEXT_NORMAL = 0xFFF8FAFC;
     private static final int TEXT_CHANGED = 0xFFFDE047;
     private static final int WARN_BG = 0xF52B2118;
@@ -36,6 +37,9 @@ public final class BeeSignBar {
     private static final int WARN_TEXT = 0xFFFED7AA;
     private static final int UNDERLINE_ACTIVE = 0xFFFDE047;
     private static final int UNDERLINE_OTHER = 0xCCF59E0B;
+
+    private String selfTypeNudge = null;
+    private long selfTypeNudgeUntilMs = 0L;
 
     private record ChipRect(int x, int y, int w, int h, int lineIndex, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
         boolean contains(double mx, double my) {
@@ -95,9 +99,11 @@ public final class BeeSignBar {
                 int x1 = lineX + font.width(text.substring(0, Math.min(w.start(), text.length())));
                 int x2 = lineX + font.width(text.substring(0, Math.min(w.end(), text.length())));
                 if (x2 > x1) {
-                    for (int x = x1; x < x2; x++) {
+                    for (int x = x1; x < x2; x += 2) {
                         int dy = ((x / 2) % 2 == 0) ? 0 : 1;
-                        g.fill(x, uy + dy, x + 1, uy + dy + 1, 0xFFFB7185);
+                        int ex = Math.min(x + 2, x2);
+                        g.fill(x, uy + dy + 1, ex, uy + dy + 2, 0x88000000);
+                        g.fill(x, uy + dy, ex, uy + dy + 1, 0xFFFB7185);
                     }
                 }
             }
@@ -111,9 +117,11 @@ public final class BeeSignBar {
                 int x2 = lineX + font.width(text.substring(0, issue.end()));
                 if (x2 <= x1) continue;
                 int color = (i == activeLine) ? UNDERLINE_ACTIVE : UNDERLINE_OTHER;
-                for (int x = x1; x < x2; x++) {
+                for (int x = x1; x < x2; x += 2) {
                     int dy = ((x / 2) % 2 == 0) ? 0 : 1;
-                    g.fill(x, uy + dy, x + 1, uy + dy + 1, color);
+                    int ex = Math.min(x + 2, x2);
+                    g.fill(x, uy + dy + 1, ex, uy + dy + 2, 0x88000000);
+                    g.fill(x, uy + dy, ex, uy + dy + 1, color);
                 }
             }
         }
@@ -149,7 +157,7 @@ public final class BeeSignBar {
                 int cursor = (idx == activeLine) ? text.length() : -1;
                 Optional<FamilyFriendlyFilter.Warning> warning = trackers[idx].visibleWarning(text, cursor, now);
                 if (warning.isPresent()) {
-                    String prefix = (idx != activeLine) ? ("Z" + (idx + 1) + ": ") : "";
+                    String prefix = (idx != activeLine) ? ("Zeile " + (idx + 1) + ": ") : "";
                     String msg = prefix + warning.get().message();
                     int bw = font.width(msg) + 34;
                     int bx = Math.max(4, (screenWidth - bw) / 2);
@@ -182,12 +190,14 @@ public final class BeeSignBar {
         if (active == null || targetLine < 0) return;
 
         List<SpellEngine.Suggestion> sugs = active.suggestions();
-        String linePrefix = (targetLine != activeLine) ? ("Z" + (targetLine + 1) + ": ") : "";
+        String linePrefix = (targetLine != activeLine) ? ("Zeile " + (targetLine + 1) + ": ") : "";
         String srcWord = linePrefix + active.typed();
         String arrow = " → ";
+        String selfTag = cfg.selfTypeMode ? " (Abschreiben)" : "";
         int srcW = font.width(srcWord);
         int arrowW = font.width(arrow);
-        int totalW = 24 + srcW + arrowW + 2;
+        int selfW = cfg.selfTypeMode ? font.width(selfTag) : 0;
+        int totalW = 24 + srcW + arrowW + 2 + selfW;
         int[] chipWidths = new int[sugs.size()];
         for (int i = 0; i < sugs.size(); i++) {
             chipWidths[i] = font.width(sugs.get(i).word()) + 12;
@@ -196,10 +206,10 @@ public final class BeeSignBar {
         totalW += 4;
 
         int bx = Math.max(4, (screenWidth - totalW) / 2);
-        HoneyUi.drawRoundedBox(g, bx, barY, totalW, 22, BAR_BG, BAR_BORDER);
+        HoneyUi.drawRoundedBox(g, bx, barY, totalW, 22, BAR_BG, cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER);
         BeeSprite.drawBee(g, bx + 5, barY + 6, 1, false);
         g.text(font, srcWord, bx + 24, barY + 7, 0xFFE2D3B8, false);
-        g.text(font, arrow, bx + 24 + srcW, barY + 7, BAR_BORDER, false);
+        g.text(font, arrow, bx + 24 + srcW, barY + 7, cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER, false);
 
         int cx = bx + 24 + srcW + arrowW + 2;
         for (int i = 0; i < sugs.size(); i++) {
@@ -209,7 +219,7 @@ public final class BeeSignBar {
             int ch = 16;
             boolean hovered = !cfg.selfTypeMode && mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + ch;
             int bg = hovered ? CHIP_HOVER : (i == 0 ? CHIP_TOP_BG : CHIP_BG);
-            int border = hovered ? TEXT_CHANGED : CHIP_BORDER;
+            int border = cfg.selfTypeMode ? COPY_CARD_BORDER : (hovered ? TEXT_CHANGED : CHIP_BORDER);
             HoneyUi.drawRoundedBox(g, cx, cy, cw, ch, bg, border);
 
             int tx = cx + 6;
@@ -220,20 +230,38 @@ public final class BeeSignBar {
             chips.add(new ChipRect(cx, cy, cw, ch, targetLine, active, sug));
             cx += cw + 4;
         }
+        if (cfg.selfTypeMode) {
+            g.text(font, selfTag, cx, barY + 7, 0xFFCBD5E1, false);
+        }
+        if (selfTypeNudge != null && now < selfTypeNudgeUntilMs) {
+            int nw = font.width(selfTypeNudge) + 12;
+            int nx = Math.max(4, (screenWidth - nw) / 2);
+            HoneyUi.drawRoundedBox(g, nx, barY - 20, nw, 17, BAR_BG, COPY_CARD_BORDER);
+            g.text(font, selfTypeNudge, nx + 6, barY - 15, TEXT_NORMAL, false);
+        }
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button, String[] messages, BiConsumer<Integer, String> lineSetter) {
         ModConfig cfg = ModConfig.get();
-        if (!cfg.enabled || !cfg.enableSigns || cfg.selfTypeMode || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (!cfg.enabled || !cfg.enableSigns || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (messages == null) return false;
 
         for (ChipRect chip : chips) {
             if (chip.contains(mouseX, mouseY)) {
+                if (cfg.selfTypeMode) {
+                    selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+                    selfTypeNudgeUntilMs = System.currentTimeMillis() + 2000L;
+                    return true;
+                }
                 int idx = chip.lineIndex;
                 if (idx < 0 || idx >= messages.length) return false;
                 String currentLine = messages[idx] == null ? "" : messages[idx];
-                int start = Math.max(0, Math.min(chip.issue.start(), currentLine.length()));
-                int end = Math.max(start, Math.min(chip.issue.end(), currentLine.length()));
+                int start = chip.issue.start();
+                int end = chip.issue.end();
+                if (start < 0 || end > currentLine.length()
+                        || !currentLine.regionMatches(start, chip.issue.typed(), 0, chip.issue.typed().length())) {
+                    return false;
+                }
                 String updated = currentLine.substring(0, start) + chip.suggestion.word() + currentLine.substring(end);
                 lineSetter.accept(idx, updated);
                 BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), false);

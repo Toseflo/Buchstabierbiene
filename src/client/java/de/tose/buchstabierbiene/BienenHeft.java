@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 /**
@@ -85,7 +86,9 @@ public final class BienenHeft {
         BuchstabierbieneClient.runAsyncIo(() -> {
             try {
                 Files.createDirectories(HEFT_PATH.getParent());
-                Files.writeString(HEFT_PATH, snapshot, StandardCharsets.UTF_8);
+                Path tmp = HEFT_PATH.resolveSibling(HEFT_PATH.getFileName() + ".tmp");
+                Files.writeString(tmp, snapshot, StandardCharsets.UTF_8);
+                Files.move(tmp, HEFT_PATH, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 BuchstabierbieneClient.LOGGER.warn("Konnte Bienen-Heft nicht speichern.", e);
             }

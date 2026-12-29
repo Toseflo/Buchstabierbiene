@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractSignEditScreen.class)
 public abstract class AbstractSignEditScreenMixin extends Screen {
@@ -44,8 +45,8 @@ public abstract class AbstractSignEditScreenMixin extends Screen {
         }
     }
 
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void buchstabierbiene$onSignMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         if (messages != null) {
             if (buchstabierbiene$signBar.mouseClicked(event.x(), event.y(), event.button(), this.messages, (targetLine, updated) -> {
                 int prev = this.line;
@@ -53,9 +54,8 @@ public abstract class AbstractSignEditScreenMixin extends Screen {
                 this.setMessage(updated);
                 this.line = prev;
             })) {
-                return true;
+                cir.setReturnValue(true);
             }
         }
-        return super.mouseClicked(event, doubleClick);
     }
 }

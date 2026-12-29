@@ -24,7 +24,8 @@ public final class GermanPhonetics {
     private List<String> blockedSuggestionContains = List.of();
 
     private static final String[] SCHP_PREFIXES = {
-        "ver", "ent", "auf", "aus", "ein", "mit", "vor", "ge", "be", "er", "an", "zu"
+        "zurück", "durch", "unter", "über", "nach", "ver", "ent", "auf", "aus", "ein", "mit", "vor",
+        "weg", "los", "hin", "her", "ge", "be", "er", "an", "zu", "ab", "um"
     };
 
     public void configureLists(WordLists lists) {
@@ -208,13 +209,19 @@ public final class GermanPhonetics {
         String s = normalizeInitialSchpScht(word.toLowerCase(Locale.GERMAN));
         // Unify German "-ig" / "-ich" endings (e.g. heslig/hässlich, fertich/fertig, richtich/richtig)
         s = s.replaceAll("ig(?=$|e$|en$|er$|es$|em$|st$|t$)", "iX");
-        // Unify German vocalized "-er" ending with "-a" (e.g. hunga/Hunger, wassa/Wasser, imma/immer, bessa/besser)
+        // Unify German vocalized "-er" / "-ern" / "-ers" endings with "-a" (e.g. hunga/Hunger, gestan/gestern, andas/anders)
         if (s.length() >= 4 && s.endsWith("er")) {
             s = s.substring(0, s.length() - 2) + "a";
+        } else if (s.length() >= 5 && s.endsWith("ern")) {
+            s = s.substring(0, s.length() - 3) + "an";
+        } else if (s.length() >= 5 && s.endsWith("ers")) {
+            s = s.substring(0, s.length() - 3) + "as";
         }
         s = s.replace("sch", "X")
+             .replace("chs", "x")
              .replace("ch", "X")
              .replace("sh", "X")
+             .replace("ks", "x")
              .replace("th", "t")
              .replace("dt", "t")
              .replace("ck", "k")
@@ -225,6 +232,7 @@ public final class GermanPhonetics {
              .replace("qu", "kf")
              .replace("äu", "O")
              .replace("eu", "O")
+             .replace("oi", "O")
              .replace("ei", "A")
              .replace("ai", "A")
              .replace("ie", "i")

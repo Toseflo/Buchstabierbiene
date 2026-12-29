@@ -272,6 +272,7 @@ kick
 Kitpvp
 Knarrer
 Knarrerherz
+Knarzer
 Knarzherz
 Knockback
 Komposter
@@ -319,6 +320,7 @@ Mooshroom
 Multiplayer
 Multishot
 mute
+Myzel
 Nautilus
 Neoforge
 Nether
@@ -328,7 +330,6 @@ Netherithacke
 Netheritschwert
 Netherrack
 Netherziegel
-Nezel
 Notchapfel
 npc
 observer

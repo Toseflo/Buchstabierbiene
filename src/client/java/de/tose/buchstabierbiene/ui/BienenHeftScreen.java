@@ -175,12 +175,18 @@ public final class BienenHeftScreen extends Screen {
             practiceInput.setMaxLength(40);
             practiceInput.setEditable(!practicing.isMastered());
             practiceInput.setHint(Component.literal("Klick hier zum Eintippen..."));
+            final int[] lastLen = {0};
             practiceInput.setResponder(s -> {
-                if (!s.isEmpty()) {
+                int len = s.length();
+                if (len > 0) {
                     practiceSuccess = false;
                     practiceTypingStarted = true;
-                    peekUntilMs = 0L; // Immediately cover the card as soon as typing resumes!
+                    // Only cover the peek card when typing forward (not when pressing Backspace to fix a mistake!)
+                    if (len > lastLen[0]) {
+                        peekUntilMs = 0L;
+                    }
                 }
+                lastLen[0] = len;
             });
             this.addRenderableWidget(practiceInput);
 
@@ -967,6 +973,14 @@ public final class BienenHeftScreen extends Screen {
 
     @Override
     public void onClose() {
+        // Esc steps back out of sub-views (practice / help / ranks) before closing the entire notebook!
+        if (practicing != null || showHelp || showRanks) {
+            practicing = null;
+            showHelp = false;
+            showRanks = false;
+            this.init();
+            return;
+        }
         this.minecraft.gui.setScreen(this.parent);
     }
 

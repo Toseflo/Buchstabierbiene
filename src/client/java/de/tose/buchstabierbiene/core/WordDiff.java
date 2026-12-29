@@ -40,6 +40,10 @@ public final class WordDiff {
 
         int m = sLow.length();
         int n = tLow.length();
+        if (n != target.length()) {
+            // Fallback for rare Unicode characters whose lowercase expands in UTF-16 length (e.g. U+0130)
+            return List.of(new Segment(target, true));
+        }
         int[][] dp = new int[m + 1][n + 1];
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
@@ -58,7 +62,7 @@ public final class WordDiff {
                 matched[j - 1] = true;
                 i--;
                 j--;
-            } else if (dp[i - 1][j] >= dp[i - 1][j - 1]) {
+            } else if (dp[i - 1][j] >= dp[i][j - 1]) {
                 i--;
             } else {
                 j--;

@@ -28,6 +28,7 @@ public final class AsyncSpellTracker {
     private volatile long lastEditMs = 0L;
     private volatile List<SpellEngine.Issue> currentIssues = List.of();
     private volatile Optional<FamilyFriendlyFilter.Warning> currentWarning = Optional.empty();
+    private volatile FamilyFriendlyFilter.FilterMode currentWarningMode = null;
     private ScheduledFuture<?> pendingCheck = null;
 
     public String lastText() {
@@ -51,6 +52,14 @@ public final class AsyncSpellTracker {
      * or after the adaptive typing pause, so harmless words never trigger a premature flash mid-word.
      */
     public Optional<FamilyFriendlyFilter.Warning> visibleWarning(String text, int cursorPos, long now) {
+        FamilyFriendlyFilter.FilterMode liveMode = ModConfig.get().safeFamilyFriendlyMode();
+        if (liveMode == FamilyFriendlyFilter.FilterMode.OFF) {
+            return Optional.empty();
+        }
+        if (liveMode != currentWarningMode) {
+            currentWarningMode = liveMode;
+            currentWarning = FamilyFriendlyFilter.check(text, liveMode);
+        }
         Optional<FamilyFriendlyFilter.Warning> opt = currentWarning;
         if (opt.isEmpty()) return opt;
         FamilyFriendlyFilter.Warning w = opt.get();
@@ -77,7 +86,9 @@ public final class AsyncSpellTracker {
         }
         this.lastText = text;
         this.lastEditMs = resetPause ? 0L : now;
-        this.currentWarning = FamilyFriendlyFilter.check(text, ModConfig.get().safeFamilyFriendlyMode());
+        FamilyFriendlyFilter.FilterMode mode = ModConfig.get().safeFamilyFriendlyMode();
+        this.currentWarningMode = mode;
+        this.currentWarning = FamilyFriendlyFilter.check(text, mode);
 
         if (pendingCheck != null) {
             pendingCheck.cancel(false);
@@ -88,9 +99,13 @@ public final class AsyncSpellTracker {
         }
         Collection<String> playersSnapshot = ServerContextScanner.getOnlinePlayerNames();
         pendingCheck = EXECUTOR.schedule(() -> {
-            List<SpellEngine.Issue> computed = engine.checkMessage(text, playersSnapshot);
-            if (text.equals(this.lastText)) {
-                this.currentIssues = computed;
+            try {
+                List<SpellEngine.Issue> computed = engine.checkMessage(text, playersSnapshot);
+                if (text.equals(this.lastText)) {
+                    this.currentIssues = computed;
+                }
+            } catch (Throwable t) {
+                de.tose.buchstabierbiene.BuchstabierbieneClient.LOGGER.warn("Async spellcheck failed", t);
             }
         }, DEBOUNCE_MS, TimeUnit.MILLISECONDS);
     }
@@ -106,7 +121,9 @@ public final class AsyncSpellTracker {
         }
         this.lastText = text;
         this.lastEditMs = 0L;
-        this.currentWarning = FamilyFriendlyFilter.check(text, ModConfig.get().safeFamilyFriendlyMode());
+        FamilyFriendlyFilter.FilterMode mode = ModConfig.get().safeFamilyFriendlyMode();
+        this.currentWarningMode = mode;
+        this.currentWarning = FamilyFriendlyFilter.check(text, mode);
         this.currentIssues = text.isBlank()
             ? List.of()
             : engine.checkMessage(text, ServerContextScanner.getOnlinePlayerNames());

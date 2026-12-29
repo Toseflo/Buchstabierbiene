@@ -132,7 +132,7 @@ public final class ModConfigScreen extends Screen {
             });
 
         addCard(rightX, startY + stepY * 2, colW, cardH,
-            "Biene im Chat", "Klick öffnet dein Bienen-Heft",
+            "Biene im Chat", "Links: Heft · Rechts: Einstellungen",
             () -> cfg.showBee, v -> cfg.showBee = v);
 
         addCard(rightX, startY + stepY * 3, colW, cardH,

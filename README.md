@@ -5,10 +5,10 @@
 **Spielerisch richtig schreiben lernen — direkt im Minecraft-Chat.**  
 *Die kostenlose, kinderfreundliche Schreib- und Lernhilfe für Grundschulkinder (Minecraft Java Edition).*
 
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=flat-square&logo=minecraft&logoColor=white)]()
-[![Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=flat-square)]()
-[![Datenschutz](https://img.shields.io/badge/Datenschutz-100%25%20Offline-F59E0B?style=flat-square)]()
-[![Lizenz](https://img.shields.io/badge/Lizenz-MIT%20(Kostenlos)-3B82F6?style=flat-square)]()
+![Minecraft](https://img.shields.io/badge/Minecraft-26.3%2B-62B47A?style=flat-square&logo=minecraft&logoColor=white)
+[![Loader](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=flat-square)](https://fabricmc.net/)
+![Datenschutz](https://img.shields.io/badge/Datenschutz-100%25%20Offline-F59E0B?style=flat-square)
+[![Lizenz](https://img.shields.io/badge/Code-MIT%20(Kostenlos)-3B82F6?style=flat-square)](LICENSE)
 
 <br/>
 
@@ -37,13 +37,13 @@
 
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
-| ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` bis zu 2. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). Übernahme per Klick — oder für Geübtere direkt mit **`Tab`** (und `Strg + .`). |
+| ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` oder `seid` / `seit` bis zu **3**. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). Übernahme per Klick — oder für Geübtere direkt mit **`Tab`** (und `Strg + .`). |
 | ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
 | 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben auf ruhigem Linienpapier, wobei schwierige Buchstaben mit gelbem Textmarker hervorgehoben werden. Im Heft gibt es außerdem einen **`?`-Hilfeknopf**, das freiwillige *„Schau – Merk – Tipp!“*-Üben und einen **`Nochmal`**-Knopf für gemeisterte Wörter. **Tipp für Eltern:** Lassen Sie sich ab und zu das Bienen-Heft zeigen — Kinder sind stolz auf ihre Honigwaben und Ränge, und gemeinsames Mitfreuen motiviert weit mehr als Kontrolle! |
 | 🍯 **Honigwaben, Fehlerfrei-Serie & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. Auch wer schon fehlerfrei schreibt, bekommt nach **5 fehlerfreien Nachrichten** ab und zu die tanzende Biene als Lob eingeblendet! |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
 | 🌍 **Versteht Server- & Chat-Sprache** | Erkennt Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (z. B. Weltennamen aus Scoreboard, Befehlen und dem Chat anderer Spieler) automatisch beim Spielen — komplett lokal auf dem PC. |
-| 🤝 **Freundlicher Umgangston, Caps- & Spam-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger und ohne den Chat zu blockieren (in den Einstellungen wählbar zwischen **Streng**, **Locker** oder **Aus**). Ist aus Versehen die Feststelltaste (*Caps Lock*) an, hilft **`Klein machen`** mit automatischer Groß-/Kleinschreibung (inkl. Hover-Vorschau) oder **`Ausschalten?`** mit einer kleinen Tastatur-Skizze. Bei langen Zeichenfluten (`hhhhhaaaaaaallllllooooooo`) bietet **`Kürzen`** direkt das saubere Wort an. |
+| 🤝 **Freundlicher Umgangston, Caps- & Spam-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran — ohne erhobenen Zeigefinger und ohne den Chat zu blockieren (in den Einstellungen wählbar zwischen **Streng**, **Locker** oder **Aus**). Ist aus Versehen die Feststelltaste (*Caps Lock*) an, hilft **`Klein machen`** mit automatischer Groß-/Kleinschreibung (inkl. Hover-Vorschau) oder **`Ausschalten?`** mit einer kleinen Tastatur-Skizze. Bei langen Zeichenfluten (`hhhhhaaaaaaallllllooooooo`) bietet **`Kürzen`** direkt das saubere Wort an, und bei wiederholten oder sehr schnellen Mehrfach-Nachrichten weist die Biene ruhig darauf hin, dass das andere nerven kann. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
 
 ---
@@ -113,7 +113,7 @@
 ## 📦 Installation
 
 > [!TIP]
-> **Kurzfassung:** Minecraft `26.3` mit **Fabric** installieren und `buchstabierbiene-1.0.0.jar` in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
+> **Kurzfassung:** Minecraft `26.3` *(kompatibel mit `26.3–26.x`, Vokabular bereits bis `26.4`)* mit **Fabric** installieren und `buchstabierbiene-1.0.0.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases/latest)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
 
 <details>
 <summary><strong>📖 Schritt-für-Schritt-Anleitung für Einsteiger (ohne Vorwissen)</strong></summary>
@@ -124,7 +124,7 @@
    - Auf der offiziellen Seite **[fabricmc.net/use/installer](https://fabricmc.net/use/installer/)** den Installer herunterladen und ausführen.
    - Dort **Minecraft-Version `26.3`** auswählen und auf **Installieren** klicken.
 2. **Buchstabierbiene in den `mods`-Ordner kopieren:**
-   - Die Datei `buchstabierbiene-1.0.0.jar` *(von eurem Server-Team erhalten oder rechts unter „Releases“ heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
+   - Die Datei `buchstabierbiene-1.0.0.jar` *(von eurem Server-Team erhalten oder direkt unter **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases/latest)** heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
    - **Windows:** `Windows-Taste + R` drücken, `%appdata%\.minecraft\mods` eintippen und **Enter** drücken *(falls der Ordner `mods` noch nicht da ist, einfach in `%appdata%\.minecraft` neu erstellen)*.
    - **Mac:** Im Finder oben auf *Gehe zu → Gehe zum Ordner…* klicken und `~/Library/Application Support/minecraft/mods` eingeben.
    - Die Datei `buchstabierbiene-1.0.0.jar` dort hineinlegen.
@@ -161,17 +161,20 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
 
 </details>
 
+> 🐝 **Neugierig, wie die Biene denkt?** Einen schnellen, anschaulichen Überblick über Phonetik, Filter und Wortlisten (ohne Code-Ballast) gibt **[docs/wie-die-biene-denkt.md](docs/wie-die-biene-denkt.md)**.
+
 <details>
 <summary><strong>🛠️ Für Fortgeschrittene & Entwickler</strong></summary>
 
 <br/>
 
-- **Voraussetzungen:** Minecraft `26.3`, Fabric Loader `>= 0.20.1`, Java `25`. Keine Pflicht-Dependencies; **Mod Menu** wird optional unterstützt.
+- **Voraussetzungen:** Minecraft `26.3` (`>=26.3 <27.0`), Fabric Loader `>= 0.20.1`, Java `25`. Keine Pflicht-Dependencies; **Mod Menu** wird optional unterstützt.
 - **Build:**
   ```bash
-  ./gradlew build
+  ./gradlew build        # macOS / Linux
+  .\gradlew.bat build    # Windows (PowerShell)
   ```
-  Erzeugt `build/libs/buchstabierbiene-1.0.0.jar` (inkl. gebündeltem Apache Lucene Hunspell).
+  Erzeugt `build/libs/buchstabierbiene-1.0.0.jar` (inkl. gebündeltem Apache Lucene Hunspell und allen Lizenzhinweisen unter `META-INF/`).
 - **Live-Screenshots (Fabric Client GameTest):**
   ```bash
   ./gradlew runClientGameTest
@@ -179,6 +182,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   Speichert aktuelle Ingame-Screenshots unter `build/run/clientGameTest/screenshots/`.
 - **Lokale Dateien & modulare Wortlisten:** Alle Spielerdaten liegen im Ordner `config/buchstabierbiene/` (`config.json`, `heft.json`, `namen.json` und optional `woerter.txt` für eigene Wörter, 1 pro Zeile). Alle kuratierten Wortlisten der Mod liegen übersichtlich an einem Ort unter `src/client/resources/assets/buchstabierbiene/lists/` (`allowlist_chat.txt`, `allowlist_minecraft.txt`, `allowlist_kids_world.txt`, `allowlist_english_short.txt`, `kids_overrides.txt`, `colloquial_modes.txt`, `blocked_suggestions.txt`, `unfriendly_filter.txt`). Server-Betreiber können zudem optional `assets/buchstabierbiene/server_words.txt` über ein Server-Resource-Pack ausliefern.
 - **Linguistik- & Regel-Dokumentation:** Einen schnellen, anschaulichen Überblick mit kompakten SVG-Flowcharts bietet **[docs/wie-die-biene-denkt.md](docs/wie-die-biene-denkt.md)**; alle technischen Schwellenwerte und Algorithmen im Detail stehen in **[docs/sprachregeln.md](docs/sprachregeln.md)**.
-- **Lizenzen & Quellen:** Mod-Code unter **MIT-Lizenz**; alle Quellen und Open-Source-Lizenzen der gebündelten Wörterbücher & Worthäufigkeitsdaten (`igerman98 / frami`, `SymSpell / Google Books Ngrams`, `SCOWL`, `Apache Lucene`) stehen in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
+- **Lizenzen & Quellen:** Eigener Mod-Code unter **MIT-Lizenz** ([LICENSE](LICENSE)); die gebündelten Wörterbücher & Sprachdaten stehen unter **GPLv3** (`igerman98 / frami`, Volltext in [LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt)), **MIT + CC BY 3.0** (`SymSpell / Google Books Ngrams`), **SCOWL** (`en_US`) und **Apache 2.0** (`Apache Lucene`) — Details siehe **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
+- **Mithelfen:** Fehlt ein Wort oder gab es einen Fehlalarm? Siehe **[CONTRIBUTING.md](CONTRIBUTING.md)** oder öffne direkt ein kurzes Issue.
 
 </details>

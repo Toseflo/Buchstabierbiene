@@ -7,16 +7,16 @@
 # Algorithmische Normalisierung in FamilyFriendlyFilter.java (keine Varianten-
 # Duplikate nötig!):
 # - Umlaute & ß (ä<->ae, ö<->oe, ü<->ue, ß<->ss), Buchstabendehnungen (3+ -> 1/2)
-# - Zahlen-Leetspeak in Wörtern (f4ck, sh1t, arschl0ch, f0tze, w1xer, h0re ...)
+# - Zahlen-Leetspeak in Wörtern & Phrasen (f4ck, sh1t, f1ck dich, arschl0ch ...)
 # - Grundschul-Lautskelett mit Wörterbuch-Veto (scheise/schaise, fiken/figgen,
-#   fodze, arschloc/ashloch, hurenzon/hurrensohn, misgeburt/missgeburd,
+#   fodze, arschloc/ashloch, hurenzon/hurenshon/hurrensohn, misgeburt/missgeburd,
 #   schlambe, folidiot, wixer/wixxer, kanacke, kake, schit ...)
 # - Strikte Unicode-Wortgrenzen (0 Fehlalarme bei Kaktus, Kakao, Maulwurf, dick)
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
 # STUFE 1: Direkte Beleidigungen, Abwertungen & Belästigung
-# (Aktiv in "Alle" UND in "Nur Beleidigungen")
+# (Aktiv in "STRENG" UND in "LOCKER")
 # ------------------------------------------------------------------------------
 
 [insult_exact]
@@ -36,6 +36,7 @@ dreckskerl
 dreckspack
 drecksstück
 dumbass
+gtfo
 hackfresse
 hässlon
 hdf
@@ -54,8 +55,14 @@ miststücke
 mofo
 mongo
 mongos
+möse
 nazi
 nazis
+neger
+negerin
+negern
+negers
+negro
 neonazi
 neonazis
 nigga
@@ -84,9 +91,14 @@ spasten
 spasti
 spastis
 stfu
+titten
 wanker
 whore
 whores
+zigeuner
+zigeunerin
+zigeunern
+zigeuners
 
 [insult_prefixes]
 arsch(?:geige|gesicht|krampe)\p{L}*
@@ -99,6 +111,7 @@ fotz\p{L}*
 hitler\p{L}*
 hurensohn\p{L}*
 hurensöhn\p{L}*
+kack(?:noob|kopf|bratze|lappen)\p{L}*
 kanak\p{L}*
 missgeburt\p{L}*
 motherfuck\p{L}*
@@ -109,22 +122,22 @@ wichs\p{L}*
 [insult_phrases]
 (?:auf|in)\s+die\s+fresse
 (?:bist\s+du|du\s+bist)\s+(?:so\s+)?(?:geistig\s+)?behindert
-(?:bring\s+dich\s+um|töte\s+dich|häng\s+dich\s+auf|geh\s+sterben|lösch\s+dich|kill\s+yourself)
+(?:bring\s+dich\s+um|erhäng(?:e|t)?\s+dich|töte\s+dich|häng\s+dich\s+auf|geh\s+sterben|lösch\s+dich|kill\s+yourself)
 (?:fresse|maul)\s+halten
 (?:niemand|keiner)\s+mag\s+dich
 deine\s+(?:mudda|mudder)
-du\s+(?:bist\s+(?:(?:so\s+)?ein(?:e)?\s+)?)?(?:opfer|opfa|idiot|depp|trottel|blödmann|dummkopf|penner|vollidiot|hurensohn|huso|arschloch|spast|spasti|spacko|mongo|schwuchtel|wichser|schlampe|hure|nutte|fotze|missgeburt|bastard)
-fick(?:t)?\s+(?:dich|euch)
+du\s+(?:bist\s+(?:(?:so\s+)?ein(?:e)?\s+)?)?(?:[\p{L}]{3,14}\s+)?(?:opfer|opfa|idiot|depp|trottel|blödmann|dummkopf|penner|vollidiot|hurensohn|huso|arschloch|spast|spasti|spacko|mongo|schwuchtel|wichser|schlampe|hure|nutte|fotze|missgeburt|bastard)
+fick(?:t)?\s+(?:dich|euch|deine\s+(?:mutter|mudda|mudder))
 fuck\s+(?:you|off|u)
 halt(?:'?s|\s+mal)?(?:\s+dein|\s+das)?\s+maul
 halt(?:\s+mal)?\s+(?:deine|die)\s+(?:fresse|schnauze)
-ihr\s+(?:seid\s+(?:alles\s+)?)?(?:opfer|idioten|deppen|trottel|vollidioten|hurensöhne|husos|arschlöcher|spasten|spastis|spackos|mongos|schwuchteln|wichser|schlampen|huren|nutten|fotzen|missgeburten|bastarde)
+ihr\s+(?:seid\s+(?:alle(?:s)?\s+)?)?(?:[\p{L}]{3,14}\s+)?(?:opfer|idioten|deppen|trottel|vollidioten|hurensöhne|husos|arschlöcher|spasten|spastis|spackos|mongos|schwuchteln|wichser|schlampen|huren|nutten|fotzen|missgeburten|bastarde)
 leck\s+mich(?:\s+am\s+arsch)?
-verpiss\s+dich
+verpisst?\s+(?:dich|euch)
 
 # ------------------------------------------------------------------------------
 # STUFE 2: Allgemeine Kraftausdrücke & Flüche ohne persönlichen Angriff
-# (Aktiv in "Alle" [Standard für Grundschulkinder], frei in "Nur Beleidigungen")
+# (Aktiv in "STRENG" [Standard für Grundschulkinder], frei in "LOCKER")
 # ------------------------------------------------------------------------------
 
 [swear_exact]
@@ -133,20 +146,17 @@ fck
 fcking
 fckn
 ffs
-fkn
 fkng
+fkn
 fuk
-gtfo
 kack
 kacke
 kacken
-möse
 pisse
 pissen
 shit
 shits
 shitty
-titten
 wtf
 
 [swear_prefixes]
@@ -155,6 +165,6 @@ bullshit\p{L}*
 fick(?:e|en|st|t|te|ten|er|ern|ers|erei)?
 fuck\p{L}*
 gefickt\p{L}*
-kack(?:noob|spiel|kopf|bratze|lappen|haufen)\p{L}*
+kack(?:spiel|haufen)\p{L}*
 scheiss\p{L}*
 verfickt\p{L}*

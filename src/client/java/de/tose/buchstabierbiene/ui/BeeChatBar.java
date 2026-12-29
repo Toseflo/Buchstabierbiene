@@ -91,11 +91,17 @@ public final class BeeChatBar {
     private int capsConvertBtnX, capsConvertBtnY, capsConvertBtnW, capsConvertBtnH;
     private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
     private int spamBtnX, spamBtnY, spamBtnW, spamBtnH;
+    private String cachedCapsSrc = null;
+    private String cachedCapsFixed = null;
+    private String cachedFloodSrc = null;
+    private String cachedFloodFixed = null;
     private final List<ChipRect> chips = new ArrayList<>();
     private final Set<String> assistedWordsInCurrentMessage = new HashSet<>();
 
-    private static String lastSentBodyNormalized = "";
-    private static long lastSentAtMs = 0L;
+    private record SentRecord(String normalizedBody, long timestampMs) {}
+    private static final Deque<SentRecord> RECENT_SENT = new ArrayDeque<>();
+    private static final long REPEAT_SPAM_WINDOW_MS = 180_000L; // 3 min across intervening messages (e.g. "wo bleib...?", "???", "wo bleib...?")
+    private static final long BURST_SPAM_WINDOW_MS = 10_000L;   // >= 3 messages sent within 10s
     private static final java.util.regex.Pattern PAIR_FLOOD_PATTERN = java.util.regex.Pattern.compile(
         "(?iu)([\\p{L}]{2})\\1{4,}"
     );
@@ -173,93 +179,101 @@ public final class BeeChatBar {
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right:
         // unified speech bubble "[ Alles GROẞ — Feststelltaste an?  [Klein machen] [Ausschalten?] ]▸ 🐝"
         if (visibleWarn.isEmpty() && isAccidentalCapsLock(text)) {
-            String convertLabel = "Klein machen";
-            String helpLabel = "Ausschalten?";
-            int cw = font.width(convertLabel) + 10;
-            int hw = font.width(helpLabel) + 10;
-            String msg = "Alles GROẞ — Feststelltaste an?";
-            int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-            int maxMsgW = Math.max(44, (bubbleRight - cursorX) - cw - hw - 26);
-            String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
-            int mw = font.width(fitMsg);
-            int bubbleW = 7 + mw + 6 + cw + 4 + hw + 4;
-            int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
-            int py = barY + 1;
+            String fixedFull = getCachedCapsFixed(text, engine);
+            if (!fixedFull.equals(text)) {
+                String convertLabel = "Klein machen";
+                String helpLabel = "Ausschalten?";
+                int cw = font.width(convertLabel) + 10;
+                int hw = font.width(helpLabel) + 10;
+                String msg = "Alles GROẞ — Feststelltaste an?";
+                int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
+                int maxMsgW = Math.max(44, (bubbleRight - cursorX) - cw - hw - 26);
+                String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
+                int mw = font.width(fitMsg);
+                int bubbleW = 7 + mw + 6 + cw + 4 + hw + 4;
+                int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
+                int py = barY + 1;
 
-            HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
-            graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
-            drawSpeechTailRight(graphics, bubbleX + bubbleW, py + 8, WARN_BORDER);
+                HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
+                graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
+                drawSpeechTailRight(graphics, bubbleX + bubbleW, py + 8, WARN_BORDER);
 
-            capsConvertBtnX = bubbleX + 7 + mw + 6;
-            capsConvertBtnY = py + 2;
-            capsConvertBtnW = cw;
-            capsConvertBtnH = 16;
-            boolean convertHover = mouseX >= capsConvertBtnX && mouseX <= capsConvertBtnX + capsConvertBtnW
-                && mouseY >= capsConvertBtnY && mouseY <= capsConvertBtnY + capsConvertBtnH;
-            HoneyUi.drawRoundedBox(graphics, capsConvertBtnX, capsConvertBtnY, capsConvertBtnW, capsConvertBtnH,
-                convertHover ? CHIP_HOVER : CHIP_TOP_BG, convertHover ? TEXT_CHANGED : BAR_BORDER);
-            graphics.text(font, convertLabel, capsConvertBtnX + 5, capsConvertBtnY + 4, TEXT_CHANGED, false);
+                capsConvertBtnX = bubbleX + 7 + mw + 6;
+                capsConvertBtnY = py + 2;
+                capsConvertBtnW = cw;
+                capsConvertBtnH = 16;
+                boolean convertHover = mouseX >= capsConvertBtnX && mouseX <= capsConvertBtnX + capsConvertBtnW
+                    && mouseY >= capsConvertBtnY && mouseY <= capsConvertBtnY + capsConvertBtnH;
+                HoneyUi.drawRoundedBox(graphics, capsConvertBtnX, capsConvertBtnY, capsConvertBtnW, capsConvertBtnH,
+                    convertHover ? CHIP_HOVER : CHIP_TOP_BG, convertHover ? TEXT_CHANGED : BAR_BORDER);
+                graphics.text(font, convertLabel, capsConvertBtnX + 5, capsConvertBtnY + 4, TEXT_CHANGED, false);
 
-            capsBtnX = capsConvertBtnX + capsConvertBtnW + 4;
-            capsBtnY = py + 2;
-            capsBtnW = hw;
-            capsBtnH = 16;
-            boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
-                && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH;
-            HoneyUi.drawRoundedBox(graphics, capsBtnX, capsBtnY, capsBtnW, capsBtnH,
-                capsHover ? CHIP_HOVER : CHIP_BG, capsHover ? TEXT_CHANGED : CHIP_SUB_BORDER);
-            graphics.text(font, helpLabel, capsBtnX + 5, capsBtnY + 4, TEXT_NORMAL, false);
+                capsBtnX = capsConvertBtnX + capsConvertBtnW + 4;
+                capsBtnY = py + 2;
+                capsBtnW = hw;
+                capsBtnH = 16;
+                boolean capsHover = mouseX >= capsBtnX && mouseX <= capsBtnX + capsBtnW
+                    && mouseY >= capsBtnY && mouseY <= capsBtnY + capsBtnH;
+                HoneyUi.drawRoundedBox(graphics, capsBtnX, capsBtnY, capsBtnW, capsBtnH,
+                    capsHover ? CHIP_HOVER : CHIP_BG, capsHover ? TEXT_CHANGED : CHIP_SUB_BORDER);
+                graphics.text(font, helpLabel, capsBtnX + 5, capsBtnY + 4, TEXT_NORMAL, false);
 
-            if (convertHover) {
-                String preview = computeCapsFixedPreview(text, engine);
-                drawActionPreviewTooltip(graphics, font, cursorX, bubbleRight, py, preview);
-            } else if (beeHovered) {
-                drawBeeTooltip(graphics, font, screenWidth, barY);
+                if (convertHover) {
+                    int bodyStart = Math.max(0, TextTokenizer.extractChatBodyStart(text));
+                    String preview = bodyStart < fixedFull.length() ? fixedFull.substring(bodyStart).trim() : fixedFull;
+                    drawActionPreviewTooltip(graphics, font, cursorX, bubbleRight, py, preview);
+                } else if (beeHovered) {
+                    drawBeeTooltip(graphics, font, screenWidth, barY);
+                }
+                return;
             }
-            return;
         }
 
-        // 3b. Gentle character-flood / spam reminder ("aaaaaaaaaaaaahhhhhhhhhhh" -> "[Kürzen]" with hover preview!)
+        // 3b. Gentle character-flood / spam reminder ("aaaaaaaaaaaaahhhhhhhhhhh" -> "[Kürzen]" with cached hover preview!)
         if (visibleWarn.isEmpty() && isCharacterFlood(text)) {
-            String btnLabel = "Kürzen";
-            int bw = font.width(btnLabel) + 10;
-            String msg = "Ganz schön viele Zeichen am Stück!";
-            int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-            int maxMsgW = Math.max(50, (bubbleRight - cursorX) - bw - 22);
-            String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
-            int mw = font.width(fitMsg);
-            int bubbleW = 7 + mw + 6 + bw + 4;
-            int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
-            int py = barY + 1;
+            String fixedFull = getCachedFloodFixed(text, engine);
+            if (!fixedFull.equals(text)) {
+                String btnLabel = "Kürzen";
+                int bw = font.width(btnLabel) + 10;
+                String msg = "Ganz schön viele Zeichen am Stück!";
+                int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
+                int maxMsgW = Math.max(50, (bubbleRight - cursorX) - bw - 22);
+                String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
+                int mw = font.width(fitMsg);
+                int bubbleW = 7 + mw + 6 + bw + 4;
+                int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
+                int py = barY + 1;
 
-            HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
-            graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
-            drawSpeechTailRight(graphics, bubbleX + bubbleW, py + 8, WARN_BORDER);
+                HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
+                graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
+                drawSpeechTailRight(graphics, bubbleX + bubbleW, py + 8, WARN_BORDER);
 
-            spamBtnX = bubbleX + 7 + mw + 6;
-            spamBtnY = py + 2;
-            spamBtnW = bw;
-            spamBtnH = 16;
-            boolean spamHover = mouseX >= spamBtnX && mouseX <= spamBtnX + spamBtnW
-                && mouseY >= spamBtnY && mouseY <= spamBtnY + spamBtnH;
-            HoneyUi.drawRoundedBox(graphics, spamBtnX, spamBtnY, spamBtnW, spamBtnH,
-                spamHover ? CHIP_HOVER : CHIP_TOP_BG, spamHover ? TEXT_CHANGED : BAR_BORDER);
-            graphics.text(font, btnLabel, spamBtnX + 5, spamBtnY + 4, TEXT_CHANGED, false);
+                spamBtnX = bubbleX + 7 + mw + 6;
+                spamBtnY = py + 2;
+                spamBtnW = bw;
+                spamBtnH = 16;
+                boolean spamHover = mouseX >= spamBtnX && mouseX <= spamBtnX + spamBtnW
+                    && mouseY >= spamBtnY && mouseY <= spamBtnY + spamBtnH;
+                HoneyUi.drawRoundedBox(graphics, spamBtnX, spamBtnY, spamBtnW, spamBtnH,
+                    spamHover ? CHIP_HOVER : CHIP_TOP_BG, spamHover ? TEXT_CHANGED : BAR_BORDER);
+                graphics.text(font, btnLabel, spamBtnX + 5, spamBtnY + 4, TEXT_CHANGED, false);
 
-            if (spamHover) {
-                String preview = computeFloodShortenedPreview(text, engine);
-                drawActionPreviewTooltip(graphics, font, cursorX, bubbleRight, py, preview);
-            } else if (beeHovered) {
-                drawBeeTooltip(graphics, font, screenWidth, barY);
+                if (spamHover) {
+                    int bodyStart = Math.max(0, TextTokenizer.extractChatBodyStart(text));
+                    String preview = bodyStart < fixedFull.length() ? fixedFull.substring(bodyStart).trim() : fixedFull;
+                    drawActionPreviewTooltip(graphics, font, cursorX, bubbleRight, py, preview);
+                } else if (beeHovered) {
+                    drawBeeTooltip(graphics, font, screenWidth, barY);
+                }
+                return;
             }
-            return;
         }
 
-        // 3c. Gentle duplicate-message spam reminder (exact same >= 8-char message re-typed within 15s)
-        if (visibleWarn.isEmpty() && isDuplicateRecentSend(text, now)) {
-            String msg = "Das hast du gerade eben schon geschickt!";
+        // 3c. Gentle multi-message spam reminder (repeated message within 3 min across intervening messages, or >= 3 rapid sends in 10s)
+        String multiSpamHint = visibleWarn.isEmpty() ? detectMultiMessageSpamHint(text, now) : null;
+        if (multiSpamHint != null) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-            String fitMsg = font.plainSubstrByWidth(msg, Math.max(50, (bubbleRight - cursorX) - 16));
+            String fitMsg = font.plainSubstrByWidth(multiSpamHint, Math.max(50, (bubbleRight - cursorX) - 16));
             int bubbleW = font.width(fitMsg) + 14;
             int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
             int py = barY + 1;
@@ -425,7 +439,7 @@ public final class BeeChatBar {
     }
 
     private void drawBeeTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int barY) {
-        String label = "Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)";
+        String label = "Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★) · Rechtsklick: Einstellungen";
         int tw = font.width(label) + 10;
         int tipX = Math.max(4, Math.min(beeX + beeW - tw, screenWidth - tw - 4));
         int tipY = Math.max(2, barY - 21);
@@ -688,10 +702,13 @@ public final class BeeChatBar {
         int bodyStart = TextTokenizer.extractChatBodyStart(message);
         if (bodyStart < 0) return;
         String chatBody = (bodyStart == 0) ? message : message.substring(bodyStart);
-        String normSent = chatBody.trim().toLowerCase(Locale.GERMAN);
-        if (normSent.length() >= 8) {
-            lastSentBodyNormalized = normSent;
-            lastSentAtMs = System.currentTimeMillis();
+        String normSent = chatBody.trim().replaceAll("\\s+", " ").toLowerCase(Locale.GERMAN);
+        if (!normSent.isEmpty()) {
+            long now = System.currentTimeMillis();
+            RECENT_SENT.addLast(new SentRecord(normSent, now));
+            while (RECENT_SENT.size() > 6) {
+                RECENT_SENT.removeFirst();
+            }
         }
 
         Collection<String> online = ServerContextScanner.getOnlinePlayerNames();
@@ -716,7 +733,7 @@ public final class BeeChatBar {
         // Clean-message streak celebration (5 consecutive error-free messages of >= 3 words, 5 min cooldown)
         int wordCount = TextTokenizer.tokenize(chatBody).size();
         boolean hadIssues = hadAssisted
-            || FamilyFriendlyFilter.check(chatBody).isPresent()
+            || FamilyFriendlyFilter.check(chatBody, ModConfig.get().safeFamilyFriendlyMode()).isPresent()
             || !BuchstabierbieneClient.engine().checkMessage(chatBody, online).isEmpty();
         if (BienenHeft.recordSentChatCleanliness(wordCount, hadIssues)) {
             playGentleChime(1.35f);
@@ -745,7 +762,7 @@ public final class BeeChatBar {
                         assistedWordsInCurrentMessage.add(sugLow);
                         boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
                         BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
-                        showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: \"" + sug.word() + "\"");
+                        showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: „" + sug.word() + "“");
                         playGentleChime(1.15f);
                         lastActiveIssue = null;
                         selfTypeNudge = null;
@@ -764,6 +781,7 @@ public final class BeeChatBar {
     private void applySuggestion(SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
         String text = input.getValue();
         if (issue.start() < 0 || issue.end() > text.length()) return;
+        if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return;
 
         String replacement = suggestion.word();
         String updated = text.substring(0, issue.start()) + replacement + text.substring(issue.end());
@@ -776,7 +794,7 @@ public final class BeeChatBar {
         assistedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
         BienenHeft.recordImproved(issue.typed(), replacement, false);
-        showPraise((alreadyInHeft ? "Verbessert: \"" : "Ins Heft: \"") + replacement + "\"");
+        showPraise((alreadyInHeft ? "Verbessert: „" : "Ins Heft: „") + replacement + "“");
         playGentleChime(1.1f);
 
         // Warm cache update eliminates any 10ms jump or button flicker completely
@@ -848,15 +866,16 @@ public final class BeeChatBar {
             int x2 = Math.min(maxRight, textX + font.width(visiblePrefixBase.substring(0, visEnd)));
             if (x2 <= x1) continue;
 
-            boolean isWarnWord = ModConfig.get().familyFriendlyHint && warning.isPresent()
+            boolean isWarnWord = ModConfig.get().safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF
+                && warning.isPresent()
                 && issue.start() >= warning.get().start() && issue.end() <= warning.get().end();
             boolean isActive = (issue == active);
             int color = isWarnWord ? WARN_BORDER : (isActive ? UNDERLINE_ACTIVE : UNDERLINE_OTHER);
             int thickness = (isActive || isWarnWord) ? 2 : 1;
             int uy = textY + 9;
-            for (int x = x1; x < x2; x++) {
+            for (int x = x1; x < x2; x += 2) {
                 int dy = ((x / 2) % 2 == 0) ? 0 : 1;
-                graphics.fill(x, uy + dy, x + 1, uy + dy + thickness, color);
+                graphics.fill(x, uy + dy, Math.min(x + 2, x2), uy + dy + thickness, color);
             }
         }
     }
@@ -891,11 +910,17 @@ public final class BeeChatBar {
         return letters >= 8 && upper * 100 >= letters * 75;
     }
 
-    private static String computeCapsFixedPreview(String text, SpellEngine engine) {
+    private String getCachedCapsFixed(String text, SpellEngine engine) {
+        if (text.equals(cachedCapsSrc) && cachedCapsFixed != null) {
+            return cachedCapsFixed;
+        }
         int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || start >= text.length()) return text;
-        String fixed = engine.restoreNaturalCasing(text, ServerContextScanner.getOnlinePlayerNames());
-        return fixed.substring(start).trim();
+        String fixed = (start < 0 || start >= text.length())
+            ? text
+            : engine.restoreNaturalCasing(text, ServerContextScanner.getOnlinePlayerNames());
+        cachedCapsSrc = text;
+        cachedCapsFixed = fixed;
+        return fixed;
     }
 
     private void fixCapsLockInInput() {
@@ -903,12 +928,13 @@ public final class BeeChatBar {
         int start = TextTokenizer.extractChatBodyStart(text);
         if (start < 0 || start >= text.length()) return;
         SpellEngine engine = BuchstabierbieneClient.engine();
-        String fixed = engine.restoreNaturalCasing(text, ServerContextScanner.getOnlinePlayerNames());
+        String fixed = getCachedCapsFixed(text, engine);
         input.setValue(fixed);
         input.setCursorPosition(fixed.length());
         input.setHighlightPos(fixed.length());
         capsConvertBtnW = 0;
         capsBtnW = 0;
+        showPraise("Wieder normal geschrieben!");
         playGentleChime(1.15f);
         tracker.onTextChanged(fixed, engine, true);
     }
@@ -1022,30 +1048,58 @@ public final class BeeChatBar {
         return sb.toString();
     }
 
-    private static String computeFloodShortenedPreview(String text, SpellEngine engine) {
-        int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || start >= text.length()) return text;
-        return shortenCharacterFlood(text, engine).substring(start).trim();
+    private String getCachedFloodFixed(String text, SpellEngine engine) {
+        if (text.equals(cachedFloodSrc) && cachedFloodFixed != null) {
+            return cachedFloodFixed;
+        }
+        String fixed = shortenCharacterFlood(text, engine);
+        cachedFloodSrc = text;
+        cachedFloodFixed = fixed;
+        return fixed;
     }
 
     private void fixFloodInInput() {
         String text = input.getValue();
         SpellEngine engine = BuchstabierbieneClient.engine();
-        String fixed = shortenCharacterFlood(text, engine);
+        String fixed = getCachedFloodFixed(text, engine);
         input.setValue(fixed);
         input.setCursorPosition(fixed.length());
         input.setHighlightPos(fixed.length());
         spamBtnW = 0;
+        showPraise("Schön gekürzt!");
         playGentleChime(1.15f);
         tracker.onTextChanged(fixed, engine, true);
     }
 
-    private static boolean isDuplicateRecentSend(String text, long now) {
-        if (lastSentBodyNormalized.isEmpty() || now - lastSentAtMs > 15_000L) return false;
+    /**
+     * Gentle multi-message spam awareness:
+     * 1) Repeating the same >= 8-char message within 3 minutes (even across intervening messages like "???"), OR
+     * 2) Rapid-fire bursting (>= 3 messages sent within the last 10 seconds) while already typing another one.
+     */
+    private static String detectMultiMessageSpamHint(String text, long now) {
+        if (RECENT_SENT.isEmpty()) return null;
         int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || start >= text.length()) return false;
-        String norm = text.substring(start).trim().toLowerCase(Locale.GERMAN);
-        return norm.length() >= 8 && norm.equals(lastSentBodyNormalized);
+        if (start < 0 || start >= text.length()) return null;
+        String norm = text.substring(start).trim().replaceAll("\\s+", " ").toLowerCase(Locale.GERMAN);
+        if (norm.length() < 2) return null;
+
+        if (norm.length() >= 8) {
+            for (SentRecord rec : RECENT_SENT) {
+                if (now - rec.timestampMs <= REPEAT_SPAM_WINDOW_MS && norm.equals(rec.normalizedBody)) {
+                    return "Das hast du eben schon geschrieben — zu oft kann andere nerven!";
+                }
+            }
+        }
+        int recentBurst = 0;
+        for (SentRecord rec : RECENT_SENT) {
+            if (now - rec.timestampMs <= BURST_SPAM_WINDOW_MS) {
+                recentBurst++;
+            }
+        }
+        if (recentBurst >= 3) {
+            return "Viele Nachrichten schnell hintereinander können andere nerven!";
+        }
+        return null;
     }
 
     private void showPraise(String text) {

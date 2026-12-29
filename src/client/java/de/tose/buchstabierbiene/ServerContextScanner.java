@@ -76,11 +76,15 @@ public final class ServerContextScanner {
         if (!engine.isReady()) return;
         ClientPacketListener conn = Minecraft.getInstance().getConnection();
         if (conn != lastConnection) {
-            engine.clearSessionState();
-            TextTokenizer.clearDynamicChatCommands();
             lastConnection = conn;
             lastScanMs = 0L;
             lastPackScanMs = 0L;
+            // Sequence session reset on the IO executor so previously queued chat/UI tasks from the old server
+            // finish before clearing, preventing stale server vocabulary from leaking into the new server!
+            BuchstabierbieneClient.runAsyncIo(() -> {
+                engine.clearSessionState();
+                TextTokenizer.clearDynamicChatCommands();
+            });
         }
     }
 
@@ -130,53 +134,60 @@ public final class ServerContextScanner {
             }
         } catch (Exception ignored) {}
 
+        // Snapshot command-tree literals & chat commands on the main thread (prevents ConcurrentModificationException)
+        Set<String> chatCmdsSnapshot = null;
         var cmdRoot = conn.getCommands() != null ? conn.getCommands().getRoot() : null;
+        if (cmdRoot != null) {
+            try {
+                for (String cmd : WORLD_COMMANDS) {
+                    CommandNode<?> node = cmdRoot.getChild(cmd);
+                    if (node == null) continue;
+                    for (CommandNode<?> child : node.getChildren()) {
+                        if (child instanceof LiteralCommandNode<?> lit) {
+                            uiTexts.add(lit.getLiteral().replace('_', ' '));
+                        }
+                    }
+                }
+                Set<String> chatCmds = new HashSet<>();
+                for (CommandNode<?> node : cmdRoot.getChildren()) {
+                    if (!(node instanceof LiteralCommandNode<?> lit)) continue;
+                    boolean hasLiteralSub = false;
+                    boolean hasMessageArg = false;
+                    for (CommandNode<?> child : node.getChildren()) {
+                        if (child instanceof LiteralCommandNode<?>) {
+                            hasLiteralSub = true;
+                        } else if (child instanceof ArgumentCommandNode<?, ?> arg) {
+                            if (arg.getType() instanceof MessageArgument) {
+                                hasMessageArg = true;
+                            } else if (arg.getType() instanceof StringArgumentType sat
+                                    && sat.getType() == StringArgumentType.StringType.GREEDY_PHRASE) {
+                                String name = arg.getName().toLowerCase(Locale.ROOT);
+                                if (name.contains("msg") || name.contains("message") || name.contains("chat") || name.contains("nachricht")) {
+                                    hasMessageArg = true;
+                                }
+                            }
+                        }
+                    }
+                    if (hasMessageArg && !hasLiteralSub) {
+                        chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
+                    }
+                }
+                chatCmdsSnapshot = chatCmds;
+            } catch (Exception ignored) {}
+        }
+
         boolean scanPack = (now - lastPackScanMs >= 30_000L);
         if (scanPack) {
             lastPackScanMs = now;
         }
+        final Set<String> finalChatCmds = chatCmdsSnapshot;
 
         BuchstabierbieneClient.runAsyncIo(() -> {
             for (String txt : uiTexts) {
                 engine.observeServerUiText(txt);
             }
-            if (cmdRoot != null) {
-                try {
-                    for (String cmd : WORLD_COMMANDS) {
-                        CommandNode<?> node = cmdRoot.getChild(cmd);
-                        if (node == null) continue;
-                        for (CommandNode<?> child : node.getChildren()) {
-                            if (child instanceof LiteralCommandNode<?> lit) {
-                                engine.observeServerUiText(lit.getLiteral().replace('_', ' '));
-                            }
-                        }
-                    }
-                    Set<String> chatCmds = new HashSet<>();
-                    for (CommandNode<?> node : cmdRoot.getChildren()) {
-                        if (!(node instanceof LiteralCommandNode<?> lit)) continue;
-                        boolean hasLiteralSub = false;
-                        boolean hasMessageArg = false;
-                        for (CommandNode<?> child : node.getChildren()) {
-                            if (child instanceof LiteralCommandNode<?>) {
-                                hasLiteralSub = true;
-                            } else if (child instanceof ArgumentCommandNode<?, ?> arg) {
-                                if (arg.getType() instanceof MessageArgument) {
-                                    hasMessageArg = true;
-                                } else if (arg.getType() instanceof StringArgumentType sat
-                                        && sat.getType() == StringArgumentType.StringType.GREEDY_PHRASE) {
-                                    String name = arg.getName().toLowerCase(Locale.ROOT);
-                                    if (name.contains("msg") || name.contains("message") || name.contains("chat") || name.contains("nachricht")) {
-                                        hasMessageArg = true;
-                                    }
-                                }
-                            }
-                        }
-                        if (hasMessageArg && !hasLiteralSub) {
-                            chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
-                        }
-                    }
-                    TextTokenizer.setDynamicChatCommands(chatCmds);
-                } catch (Exception ignored) {}
+            if (finalChatCmds != null) {
+                TextTokenizer.setDynamicChatCommands(finalChatCmds);
             }
             if (scanPack) {
                 loadResourcePackWords(mc, engine);

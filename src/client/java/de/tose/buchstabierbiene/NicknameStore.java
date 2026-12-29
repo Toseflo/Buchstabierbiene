@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 /**
@@ -87,7 +88,9 @@ public final class NicknameStore {
         BuchstabierbieneClient.runAsyncIo(() -> {
             try {
                 Files.createDirectories(NAMES_PATH.getParent());
-                Files.writeString(NAMES_PATH, snapshot, StandardCharsets.UTF_8);
+                Path tmp = NAMES_PATH.resolveSibling(NAMES_PATH.getFileName() + ".tmp");
+                Files.writeString(tmp, snapshot, StandardCharsets.UTF_8);
+                Files.move(tmp, NAMES_PATH, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/namen.json nicht speichern.", e);
             }

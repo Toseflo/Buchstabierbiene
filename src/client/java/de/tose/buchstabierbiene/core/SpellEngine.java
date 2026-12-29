@@ -62,8 +62,11 @@ public final class SpellEngine {
         "spawn", "warp", "farm", "shop", "clan", "team", "boss", "loot", "raid", "void", "mace", "wirr", "moos"
     );
     private static final Set<String> UPPERCASE_ACRONYMS = Set.of(
-        "tnt", "pvp", "pve", "afk", "fps", "npc", "smp", "vip", "mlg"
+        "tnt", "pvp", "pve", "afk", "fps", "npc", "smp", "vip", "mlg",
+        "xp", "pc", "tv", "op", "id", "ip", "mc", "wc", "wlan"
     );
+    private static final Set<String> SHORT_RIGHT_SPLIT_WORDS = Set.of("du", "es", "da", "so");
+    private static final Set<String> HOL_CLITIC_LEADERS = Set.of("bitte", "komm", "ja", "mal", "los", "ok", "okay");
     private static final java.util.regex.Pattern CASING_WORD_PATTERN = java.util.regex.Pattern.compile(
         "[\\p{L}\\p{N}'’]+", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS
     );
@@ -166,7 +169,7 @@ public final class SpellEngine {
     private boolean isBenignDictionaryOrAllowlistWord(String raw) {
         if (raw == null || raw.isEmpty()) return false;
         String lower = raw.toLowerCase(Locale.GERMAN);
-        if (allowlist.contains(lower) || domainTerms.contains(lower)) return true;
+        if (allowlist.contains(lower) || domainTerms.contains(lower) || nicknameMemory.contains(lower)) return true;
         String cap = capitalize(lower);
         if (deHunspell != null && (deHunspell.spell(raw) || deHunspell.spell(lower) || deHunspell.spell(cap))) return true;
         if (enHunspell != null && (enHunspell.spell(raw) || enHunspell.spell(lower) || enHunspell.spell(cap))) return true;
@@ -727,23 +730,34 @@ public final class SpellEngine {
             String left = lower.substring(0, k);
             String right = lower.substring(k);
 
-            boolean leftValid = isCompoundPartValid(left);
-            boolean rightValid = isCompoundPartValid(right);
+            boolean leftValid = isCompoundPartValid(left, true);
+            boolean rightValid = isCompoundPartValid(right, false);
 
             if (leftValid && !rightValid && right.length() >= 3) {
                 boolean hybridLeft = isHybridCompoundHead(left);
-                for (String rSug : phonetics.suggestPhonetic(right, 6, false)) {
+                LinkedHashSet<String> rightCands = new LinkedHashSet<>(phonetics.suggestPhonetic(right, 6, false));
+                // Kids often drop 'e' in infinitives ("zusammenbaun" -> "zusammenbauen", "rausgehn" -> "rausgehen")
+                if (right.length() >= 4 && right.endsWith("n") && !right.endsWith("en")) {
+                    String withEn = right.substring(0, right.length() - 1) + "en";
+                    String joinedInf = left + withEn;
+                    if (!hybridLeft && deHunspell.spell(joinedInf)) {
+                        return List.of(joinedInf);
+                    }
+                }
+                for (String rSug : rightCands) {
                     String rLow = rSug.toLowerCase(Locale.GERMAN);
                     if (GermanPhonetics.weightedDistance(right, rLow) > 1.35) continue;
-                    String joined = capitalize(left) + rLow;
-                    if (deHunspell.spell(joined) && !found.contains(joined)) {
-                        found.add(joined);
+                    String joinedCap = capitalize(left) + rLow;
+                    String joinedLow = left + rLow;
+                    // Check lowercase compound FIRST for verbs/adjectives ("zusammenbauen", "kaputtmachen") so they aren't mis-capitalized as nouns!
+                    if (!hybridLeft && deHunspell.spell(joinedLow) && !found.contains(joinedLow)) {
+                        found.add(0, joinedLow);
+                    } else if (deHunspell.spell(joinedCap) && !found.contains(joinedCap)) {
+                        found.add(joinedCap);
                     } else if (hybridLeft && rLow.length() >= 4
                             && deHunspell.spell(capitalize(rLow)) && hasUppercaseNounRoot(capitalize(rLow))
-                            && !found.contains(joined)) {
-                        found.add(joined);
-                    } else if (!hybridLeft && deHunspell.spell(left + rLow) && !found.contains(left + rLow)) {
-                        found.add(left + rLow);
+                            && !found.contains(joinedCap)) {
+                        found.add(joinedCap);
                     }
                 }
             } else if (rightValid && !leftValid && left.length() >= 3) {
@@ -751,7 +765,7 @@ public final class SpellEngine {
                 // If left ends with 'z' (= 't' + Fugen-'s', e.g. "geburztag" -> "geburt"+"s"+"tag") or Fugen-'s' ("lieblinksfarbe")
                 if (left.length() >= 5 && left.endsWith("z")) {
                     String stemT = left.substring(0, left.length() - 1) + "t";
-                    if (isCompoundPartValid(stemT)) leftCands.add(capitalize(stemT));
+                    if (isCompoundPartValid(stemT, true)) leftCands.add(capitalize(stemT));
                     leftCands.addAll(phonetics.suggestPhonetic(stemT, 4, false));
                 } else if (left.length() >= 5 && left.endsWith("s")) {
                     String stemNoS = left.substring(0, left.length() - 1);
@@ -760,11 +774,12 @@ public final class SpellEngine {
                 for (String lSug : leftCands) {
                     String lLow = lSug.toLowerCase(Locale.GERMAN);
                     if (GermanPhonetics.weightedDistance(left, lLow) <= 1.35) {
-                        String joined = capitalize(lLow) + right;
-                        if (deHunspell.spell(joined) && !found.contains(joined)) {
-                            found.add(joined);
-                        } else if (deHunspell.spell(lLow + right) && !found.contains(lLow + right)) {
-                            found.add(lLow + right);
+                        String joinedCap = capitalize(lLow) + right;
+                        String joinedLow = lLow + right;
+                        if (deHunspell.spell(joinedLow) && !found.contains(joinedLow)) {
+                            found.add(joinedLow);
+                        } else if (deHunspell.spell(joinedCap) && !found.contains(joinedCap)) {
+                            found.add(joinedCap);
                         }
                     }
                     // German Fugen-s repair on first compound half ("geburztag" -> "Geburtstag", "weihnachzbaum" -> "Weihnachtsbaum")
@@ -792,10 +807,11 @@ public final class SpellEngine {
         Map<String, SplitCandidate> out = new LinkedHashMap<>();
         int len = lower.length();
 
-        // 1. Two-word grammatical phrases
-        for (int k = 2; k <= len - 3; k++) {
+        // 1. Two-word grammatical phrases (including ultra-common kid merges like "hastdu" -> "hast du", "istes" -> "ist es")
+        for (int k = 2; k <= len - 2; k++) {
             String left = lower.substring(0, k);
             String right = lower.substring(k);
+            if (right.length() == 2 && !SHORT_RIGHT_SPLIT_WORDS.contains(right)) continue;
 
             String leftCanon = phonetics.canonicalCasing(left).orElse(null);
             if (leftCanon == null || !deHunspell.spell(leftCanon)) continue;
@@ -806,7 +822,7 @@ public final class SpellEngine {
                 // Only Noun + common infinitive verb ("Bescheid sagen", "Bescheid geben"), NEVER Noun + Noun!
                 if (left.length() < 5 || leftRank >= 16_000 || !right.endsWith("en")) continue;
             } else {
-                int maxLeft = (left.length() == 2) ? 250 : 2_500;
+                int maxLeft = (left.length() == 2) ? 250 : (SHORT_RIGHT_SPLIT_WORDS.contains(right) ? 15_000 : 2_500);
                 if (leftRank >= maxLeft) continue;
             }
 
@@ -840,7 +856,8 @@ public final class SpellEngine {
                 } else if (leftIsNoun) {
                     if (rightRank >= 1_500 || !deHunspell.spell(right)) continue;
                 } else {
-                    if (rightRank >= 4_500 || leftRank >= 900) continue;
+                    int maxLeftOther = SHORT_RIGHT_SPLIT_WORDS.contains(right) ? 15_000 : 900;
+                    if (rightRank >= 4_500 || leftRank >= maxLeftOther) continue;
                 }
                 rightWord = rightCanon;
             }
@@ -870,6 +887,7 @@ public final class SpellEngine {
                     int endRank = phonetics.frequencyRank(end);
                     if (endRank >= 6_000 || !deHunspell.spell(capEnd)) continue;
                     String phrase = prep + " " + mid + " " + capEnd;
+                    if (phonetics.isBlockedSuggestion(phrase)) continue;
                     out.put(phrase, new SplitCandidate(phrase, Math.max(prepRank, Math.max(midRank, endRank)), 2));
                 }
             }
@@ -877,12 +895,12 @@ public final class SpellEngine {
         return out;
     }
 
-    private boolean isCompoundPartValid(String part) {
+    private boolean isCompoundPartValid(String part, boolean isLeft) {
         if (part.length() < 3 || phonetics.isBlockedSuggestion(part)) return false;
         if (deHunspell.spell(part) || deHunspell.spell(capitalize(part))) return true;
-        if (isHybridCompoundHead(part)) return true;
-        // Allow German Fugen-s / Fugen-n on left half (e.g. "geburts" from "Geburt", "fichten" from "Fichte")
-        if (part.length() >= 5 && (part.endsWith("s") || part.endsWith("n"))) {
+        if (isLeft && isHybridCompoundHead(part)) return true;
+        // Allow German Fugen-s / Fugen-n ONLY on the left half (e.g. "geburts" from "Geburt", "fichten" from "Fichte")
+        if (isLeft && part.length() >= 5 && (part.endsWith("s") || part.endsWith("n"))) {
             String stem = part.substring(0, part.length() - 1);
             if (deHunspell.spell(stem) || deHunspell.spell(capitalize(stem))) return true;
         }
@@ -1069,7 +1087,8 @@ public final class SpellEngine {
     }
 
     private static final Set<String> HOL_CLITIC_FOLLOWERS = Set.of(
-        "mir", "dir", "uns", "euch", "ihm", "ihr", "mal", "ma", "kurz", "eben", "gleich", "schnell", "jetzt", "bitte"
+        "mir", "dir", "uns", "euch", "ihm", "ihr", "mal", "ma", "kurz", "eben", "gleich", "schnell",
+        "jetzt", "bitte", "doch", "ab", "raus", "einfach"
     );
 
     private boolean isContextualVerbClitic(List<TextTokenizer.Token> tokens, int idx) {
@@ -1081,11 +1100,13 @@ public final class SpellEngine {
         }
         if (idx + 1 < tokens.size()) {
             String nextLow = tokens.get(idx + 1).text().toLowerCase(Locale.GERMAN);
-            // "hols mir", "hols dir", or imperative at clause start "hols kurz" / "bitte hols mal"
+            // "hols mir", "hols dir", or imperative at clause start / after leader ("hols kurz", "bitte hols mal", "komm hols ab")
             if (nextLow.equals("mir") || nextLow.equals("dir") || nextLow.equals("uns") || nextLow.equals("euch")) {
                 return true;
             }
-            if (idx == 0 && HOL_CLITIC_FOLLOWERS.contains(nextLow)) {
+            boolean clauseStartOrLeader = (idx == 0)
+                || (idx == 1 && HOL_CLITIC_LEADERS.contains(tokens.get(0).text().toLowerCase(Locale.GERMAN)));
+            if (clauseStartOrLeader && HOL_CLITIC_FOLLOWERS.contains(nextLow)) {
                 return true;
             }
         }
@@ -1243,7 +1264,7 @@ public final class SpellEngine {
         while (m.find()) {
             String gap = body.substring(lastEnd, m.start());
             sb.append(gap);
-            if (lastEnd > 0 && (gap.indexOf('.') >= 0 || gap.indexOf('!') >= 0 || gap.indexOf('?') >= 0 || gap.indexOf(':') >= 0)) {
+            if (lastEnd > 0 && isSentenceBoundaryGap(gap)) {
                 sentenceStart = true;
             }
 
@@ -1278,7 +1299,7 @@ public final class SpellEngine {
         if (canon.isPresent()) {
             String c = canon.get();
             if (swissGerman && c.contains("ß")) c = c.replace("ß", "ss");
-            return Character.isUpperCase(c.charAt(0)) ? capitalize(lower) : lower;
+            return c;
         }
         String cap = capitalize(lower);
         boolean lowOk = spellDe(lower);
@@ -1293,6 +1314,19 @@ public final class SpellEngine {
             return cap;
         }
         return lower;
+    }
+
+    /** Avoids false sentence-starts on smileys (":) und") or times ("14:30 bin") by requiring whitespace after . ! ? : */
+    private static boolean isSentenceBoundaryGap(String gap) {
+        for (int i = 0; i < gap.length(); i++) {
+            char c = gap.charAt(i);
+            if (c == '.' || c == '!' || c == '?' || c == ':') {
+                if (i + 1 < gap.length() && Character.isWhitespace(gap.charAt(i + 1))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -1320,13 +1354,15 @@ public final class SpellEngine {
         }
         if (stretchedCount == 0 || stretchedCount > 7) return Optional.empty();
 
-        // Pure 2-sound interjections like "aaaaaaaaaaaaahhhhhhhhhhh" keep a natural gentle "aaah"
+        // Pure 2-sound interjections like "aaaaaaaaaaaaahhhhhhhhhhh" keep a natural gentle "aaah" (or "AAAH" if ALL-CAPS)
         if (runs.size() == 2 && runs.get(1).lower == 'h' && "aeiouäöü".indexOf(runs.get(0).lower) >= 0
                 && (runs.get(0).len >= 5 || runs.get(1).len >= 5)) {
             char v = runs.get(0).origFirst;
             char vLow = runs.get(0).lower;
-            char hChar = Character.isUpperCase(v) && Character.isUpperCase(runs.get(1).origFirst) ? 'H' : 'h';
-            String interj = "" + v + vLow + vLow + hChar;
+            boolean bothUpper = Character.isUpperCase(v) && Character.isUpperCase(runs.get(1).origFirst);
+            char vMid = bothUpper ? v : vLow;
+            char hChar = bothUpper ? 'H' : 'h';
+            String interj = "" + v + vMid + vMid + hChar;
             return Optional.of(interj);
         }
 
@@ -1353,8 +1389,12 @@ public final class SpellEngine {
             String cap = capitalize(candLow);
             boolean validDe = spellDe(candLow) || spellDe(cap);
             boolean validAllow = allowlist.contains(candLow)
+                || nicknameMemory.contains(candLow)
+                || (strictness == Strictness.RELAXED && wordLists.relaxedOnlyColloquial.contains(candLow))
                 || (strictness != Strictness.STRICT && wordLists.strictDisallowedColloquial.contains(candLow));
-            if (!validDe && !validAllow) continue;
+            boolean validEn = enableEnglish && enHunspell != null && candLow.length() >= 4
+                && (enHunspell.spell(candLow) || enHunspell.spell(cap));
+            if (!validDe && !validAllow && !validEn) continue;
 
             int rank = phonetics.frequencyRank(candLow);
             if (bestWord == null || rank < bestRank

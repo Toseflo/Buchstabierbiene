@@ -42,8 +42,9 @@ public final class FamilyFriendlyFilter {
     private static final String WB_START = "(?<![\\p{L}\\p{N}])";
     private static final String WB_END = "(?![\\p{L}\\p{N}])";
     private static final Pattern WORD_TOKEN = Pattern.compile("[\\p{L}\\p{N}]+", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final Pattern HURENSOHN_VARIANT = Pattern.compile("^hu(?:r+|er|en)e?n?(?:s|z|S)oh?n(.*)$");
+    private static final Pattern HURENSOHN_VARIANT = Pattern.compile("^hu(?:r+|er|en)e?n?(?:s|z|sh|sch)oh?n(.*)$");
     private static final Pattern FICK_SKELETON_VERB = Pattern.compile("^(?:ge|fer)?fik(?:en|e|st|t|te|ten)?$");
+    private static final Pattern FUK_SKELETON_ENG = Pattern.compile("^fuk(?:ing|in|er|ers|ed)?$");
 
     private static final Set<String> INSULT_EXACT;
     private static final Pattern INSULT_PREFIXES;
@@ -90,6 +91,8 @@ public final class FamilyFriendlyFilter {
         // Derive safe phonetic skeletons automatically from >= 5-char exact words and simple alpha\p{L}* prefixes
         Set<String> insSkelExact = new HashSet<>();
         for (String w : INSULT_EXACT) {
+            // Skip "titten" from skeleton ("titen" risks colliding with kid typo for "Tinten"/"Titeln")
+            if (w.equals("titten")) continue;
             if (w.length() >= 5 && isAllAsciiLetters(w)) {
                 String sk = swearSkeleton(w);
                 if (sk.length() >= 5) insSkelExact.add(sk);
@@ -102,9 +105,10 @@ public final class FamilyFriendlyFilter {
         for (String w : SWEAR_EXACT) {
             if (w.length() >= 4 && isAllAsciiLetters(w)) {
                 String sk = swearSkeleton(w);
-                // Allow >= 5-char skeletons plus high-precision "kake"/"kaken" & "Sit" ("shit"/"schit", distinct from lowercase 's' in "sit")
-                if (sk.length() >= 5 || sk.equals("kake") || sk.equals("Sit") || sk.equals("Sits") || sk.equals("Sity")) {
+                // Allow >= 5-char skeletons plus high-precision "kake"/"Sit" ("shit"/"schit", distinct from lowercase 's' in "sit")
+                if (sk.length() >= 5 || sk.equals("kake") || sk.equals("Sit") || sk.equals("Sits") || sk.equals("Sitty")) {
                     swSkelExact.add(sk);
+                    if (sk.equals("Sitty")) swSkelExact.add("Sity");
                 }
             }
         }
@@ -198,7 +202,7 @@ public final class FamilyFriendlyFilter {
             if (matchesTier(tok.raw, true)) {
                 return Optional.of(new Warning(
                     startOffset + tok.start, startOffset + tok.end, tok.raw, Category.INSULT,
-                    "Psst — bleib anderen gegenüber bitte freundlich!"
+                    "Psst — bleib bitte nett zu anderen!"
                 ));
             }
         }
@@ -220,19 +224,75 @@ public final class FamilyFriendlyFilter {
 
     private static Optional<Warning> matchCanonicalPhrase(String body, String canonBody, int startOffset) {
         Matcher pm = INSULT_PHRASES.matcher(canonBody);
-        if (!pm.find()) return Optional.empty();
-        // Map canonical indices back to original body indices cleanly
-        int origStart = mapCanonIndexToOrig(body, pm.start(), false);
-        int origEnd = mapCanonIndexToOrig(body, pm.end(), true);
-        origStart = Math.max(0, Math.min(origStart, body.length()));
-        origEnd = Math.max(origStart, Math.min(origEnd, body.length()));
-        return Optional.of(new Warning(
-            startOffset + origStart,
-            startOffset + origEnd,
-            body.substring(origStart, origEnd),
-            Category.INSULT,
-            "Das klingt nicht so nett — sag es lieber freundlich!"
-        ));
+        if (pm.find()) {
+            int origStart = mapCanonIndexToOrig(body, pm.start(), false);
+            int origEnd = mapCanonIndexToOrig(body, pm.end(), true);
+            origStart = Math.max(0, Math.min(origStart, body.length()));
+            origEnd = Math.max(origStart, Math.min(origEnd, body.length()));
+            return Optional.of(new Warning(
+                startOffset + origStart,
+                startOffset + origEnd,
+                body.substring(origStart, origEnd),
+                Category.INSULT,
+                "Das klingt nicht so nett — sag es lieber freundlich!"
+            ));
+        }
+
+        // Also match phrases after normalizing stretched chars, mixed-digit leetspeak, and kid swear spellings
+        // (catches "f1ck dich", "fik dich", "figg dich", "f4ck you", "fck you", "du idioooot", "verpiiiss dich", "k1ll yourself")!
+        String normBody = normalizePhraseBody(body);
+        if (!normBody.equals(canonBody)) {
+            Matcher nm = INSULT_PHRASES.matcher(normBody);
+            if (nm.find()) {
+                return Optional.of(new Warning(
+                    startOffset,
+                    startOffset + body.length(),
+                    body.trim(),
+                    Category.INSULT,
+                    "Das klingt nicht so nett — sag es lieber freundlich!"
+                ));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Normalizes individual tokens inside a phrase for robust bypass-resistant phrase matching. */
+    private static String normalizePhraseBody(String body) {
+        Matcher wm = WORD_TOKEN.matcher(body);
+        StringBuilder sb = new StringBuilder(body.length() + 8);
+        int last = 0;
+        while (wm.find()) {
+            sb.append(canonicalize(body.substring(last, wm.start())));
+            String tok = canonicalize(wm.group());
+            if (hasLetterAndDigit(tok)) {
+                tok = tok.replace('0', 'o').replace('1', 'i').replace('3', 'e')
+                    .replace('5', 's').replace('7', 't');
+                if (tok.indexOf('4') >= 0) {
+                    tok = tok.startsWith("f4c") ? tok.replace('4', 'u') : tok.replace('4', 'a');
+                }
+            }
+            if (tok.length() >= 4) {
+                tok = collapseRuns(tok, false);
+            }
+            // Targeted kid spellings inside insulting phrases ("fik/figg dich", "fck you", "fuk you")
+            if (tok.equals("fik") || tok.equals("figg") || tok.equals("fikt") || tok.equals("figgt")) {
+                tok = tok.endsWith("t") ? "fickt" : "fick";
+            } else if (tok.equals("fck") || tok.equals("fuk")) {
+                tok = "fuck";
+            } else if (tok.equals("verpis")) {
+                tok = "verpiss";
+            } else if (tok.equals("verpist")) {
+                tok = "verpisst";
+            } else if (tok.equals("frese")) {
+                tok = "fresse";
+            } else if (tok.equals("kil")) {
+                tok = "kill";
+            }
+            sb.append(tok);
+            last = wm.end();
+        }
+        sb.append(canonicalize(body.substring(last)));
+        return sb.toString();
     }
 
     private static int mapCanonIndexToOrig(String orig, int targetCanonIdx, boolean isEnd) {
@@ -281,12 +341,16 @@ public final class FamilyFriendlyFilter {
             if (skelExact.contains(sk)) {
                 return true;
             }
-            if (!insultTier && FICK_SKELETON_VERB.matcher(sk).matches()) {
+            if (!insultTier && (FICK_SKELETON_VERB.matcher(sk).matches() || FUK_SKELETON_ENG.matcher(sk).matches())) {
                 return true;
             }
             for (String pref : skelPrefixes) {
-                // Short 3-char skeleton prefixes ("foz", "wix") require raw candidate length >= 5
+                // Short 3-char skeleton prefixes ("foz", "wix") require raw candidate length >= 5;
+                // additionally guard "foz" against kid typo "fozil" (Fossil) by requiring tz/dz/votz/fotz onset!
                 if (pref.length() <= 3 && cand.length() < 5) continue;
+                if (pref.equals("foz") && !(cand.startsWith("fotz") || cand.startsWith("fodz") || cand.startsWith("votz") || cand.startsWith("vodz"))) {
+                    continue;
+                }
                 if (sk.startsWith(pref)) {
                     return true;
                 }
@@ -312,7 +376,6 @@ public final class FamilyFriendlyFilter {
                 addCollapsedForms(forms, leetBase.replace('4', 'u'));
             }
             if (norm.indexOf('0') >= 0) {
-                addCollapsedForms(forms, leetBase.replace('4', 'a').replace('o', 'u'));
                 String zeroToU = norm
                     .replace('0', 'u')
                     .replace('1', 'i')
@@ -422,11 +485,12 @@ public final class FamilyFriendlyFilter {
         if (w.length() >= 5 && w.charAt(0) == 'v' && (w.charAt(1) == 'o' || w.charAt(1) == 'e')) {
             w = "f" + w.substring(1);
         }
-        // Compound-onset variants of arschloch ("ashloch", "arsloch", "arschloc")
-        if (w.startsWith("aSloch") || w.startsWith("arsloch")) {
-            w = "arSloch" + w.substring(w.indexOf("loch") + 4);
-        }
-        if (w.endsWith("arSloc")) {
+        // Compound-onset variants of arschloch ("ashloch", "ashloc", "arsloch", "arschloc")
+        if (w.startsWith("aSloc") || w.startsWith("arsloc")) {
+            int locIdx = w.indexOf("loc");
+            String rest = w.substring(locIdx + 3);
+            w = "arSloch" + (rest.startsWith("h") ? rest.substring(1) : rest);
+        } else if (w.endsWith("arSloc")) {
             w = w + "h";
         }
         // Word-final -rd -> -rt on >= 7-char words ("missgeburd" -> "missgeburt")

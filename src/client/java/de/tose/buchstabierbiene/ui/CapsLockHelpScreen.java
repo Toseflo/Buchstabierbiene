@@ -146,7 +146,7 @@ public final class CapsLockHelpScreen extends Screen {
         int iy = kbY + kbH + 10;
         g.text(this.font, this.font.plainSubstrByWidth("1. Suche die Taste links neben dem „A“ (Pfeil ⇩ / Schloss).", maxW), infoX, iy, INK, false);
         g.text(this.font, this.font.plainSubstrByWidth("2. Drücke sie 1-mal kurz (oft geht ein kleines Licht aus).", maxW), infoX, iy + 13, INK, false);
-        g.text(this.font, this.font.plainSubstrByWidth("3. Schon schreibst du wieder normal klein!", maxW), infoX, iy + 26, 0xFF2E6F40, false);
+        g.text(this.font, this.font.plainSubstrByWidth("3. Schon schreibst du wieder ganz normal!", maxW), infoX, iy + 26, 0xFF2E6F40, false);
 
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }

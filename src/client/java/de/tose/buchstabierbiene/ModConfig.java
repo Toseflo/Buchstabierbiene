@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Persistent client configuration for Buchstabierbiene.
@@ -17,7 +18,7 @@ import java.nio.file.Path;
 public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("config.json");
-    private static ModConfig instance = new ModConfig();
+    private static volatile ModConfig instance = new ModConfig();
 
     /** Master switch for Buchstabierbiene. */
     public boolean enabled = true;
@@ -89,7 +90,9 @@ public final class ModConfig {
         BuchstabierbieneClient.runAsyncIo(() -> {
             try {
                 Files.createDirectories(CONFIG_PATH.getParent());
-                Files.writeString(CONFIG_PATH, snapshot, StandardCharsets.UTF_8);
+                Path tmp = CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".tmp");
+                Files.writeString(tmp, snapshot, StandardCharsets.UTF_8);
+                Files.move(tmp, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 BuchstabierbieneClient.LOGGER.warn("Konnte buchstabierbiene/config.json nicht speichern.", e);
             }
