@@ -75,7 +75,7 @@ Reihenfolge in `isAccepted(word, playerNames)`:
      - *Umgangssprachliche Kurzpräfixe (nicht in `Streng`, `>= 6` Zeichen):* `raus-`, `rein-`, `runter-`, `rauf-`, `rüber-`, `rum-` → `heraus-`/`herein-…` (`rausgenommen`).
    - **1.-Person-/Imperativ-Verb ohne `-e` (nicht in `Streng`):** `freu`, `bekomm`, `vergess` + `ess`, `geb`, `les`, `seh`.
    - **Verb-Klitika:** `-s` (`machs`, `verstehs` — `Locker` & `Normal`, mit Override-Guard) sowie `-ste` (`willste`, `brauchste` — nur `Locker`).
-   - **Englisch-Schutz (`en_US.dic`):** Ohne Kontext nur ab **`>= 5` Buchstaben** (oder mit Apostroph `I'm`, `don't`). Kurze 2–4-Buchstaben-Englischwörter (`dine`, `bite`, `ale`, `jab`) sind außerhalb von `allowlist.txt` nur erlaubt, wenn `isEnglishWordInEnglishContext` einen echten englischen Phrasen-/Satzkontext nachweist (`"Sea of Thieves"`, `"want to dine"`, `"that is so gross"`).
+   - **Englisch-Schutz (`en_US.dic`):** Ohne Kontext nur ab **`>= 5` Buchstaben** (oder mit Apostroph `I'm`, `don't`). Kurze 2–4-Buchstaben-Englischwörter (`dine`, `bite`, `ale`, `jab`) sind außerhalb von `allowlist_english_short.txt` nur erlaubt, wenn `isEnglishWordInEnglishContext` einen echten englischen Phrasen-/Satzkontext nachweist (`"Sea of Thieves"`, `"want to dine"`, `"that is so gross"`).
 5. **Satzebene & laschere Filterung bei kurzen 1–2-Wort-Nachrichten (`checkMessage` & `isHighConfidenceShortMsgTypo`):**
    - Vor dem Einzelwort-Vorschlag prüft `checkMessage` nacheinander: 2-Wort-Zusammenziehung (`tryJoinCompound`: `fer schlafen → verschlafen`, unter Schutz echter englischer Satzkontexte), kontextabhängige Verb-Klitika (`isContextualVerbClitic`: *„ich hols kurz“* / *„hols mir“* = *hole es* frei in *Locker/Normal*, während *„gib mir hols“* auf `Holz` zeigt), `FamilyFriendlyFilter`-Vorrang, Englisch-Satzkontext (`isEnglishWordInEnglishContext`) und Gruß-Spitznamen (`isLikelyAddressedNickname`: `Hi Mila`).
    - **Lascherer Filter für 1–2 Wörter (`tokens.size() <= 2`):** Kurze Nachrichten mit nur 1 oder 2 Token sind im Spiel oft kurze Rufe, Insider oder Kosenamen (*„Yeet“*, *„Stüß“*, *„Beeber“*). Bei `tokens.size() <= 2` meldet `checkMessage` ein unbekanntes Wort nur dann, wenn `isHighConfidenceShortMsgTypo(typed, sugs)` einen sehr eindeutigen Alltags-Tippfehler bestätigt:
@@ -121,7 +121,7 @@ Da `de_word_frequency.txt` komplett kleingeschrieben ist und hunderte Nomen (`ho
      - `fus` + `ball` ✓ → `Fußball`
 4. **Fast-Path, Scoring & Abstention:**
    - Liegt bereits ein Split-, Kompositum- oder starker Phonetik-Treffer (`samePKey && dist <= 0.90` bzw. `dist <= 0.80` bei `Rang < 25.000`) vor, wird Hunspells FST-Fallback übersprungen.
-   - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **83 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
+   - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **84,3 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
 
 ---
 
