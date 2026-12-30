@@ -87,6 +87,9 @@ public final class BeeChatBar {
     private String selfTypeNudge = null;
     private long selfTypeNudgeUntilMs = 0L;
 
+    private String pendingInsultConfirmText = null;
+    private long pendingInsultConfirmUntilMs = 0L;
+
     private int beeX, beeY, beeW, beeH;
     private int capsConvertBtnX, capsConvertBtnY, capsConvertBtnW, capsConvertBtnH;
     private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
@@ -292,15 +295,21 @@ public final class BeeChatBar {
 
         // 5. Speech bubble right next to the bee (as if the bee is saying it!):
         // Friendly-language reminder takes priority over praise, while keeping spelling columns visible on the left!
+        if (pendingInsultConfirmText != null && (!text.equals(pendingInsultConfirmText) || now >= pendingInsultConfirmUntilMs)) {
+            pendingInsultConfirmText = null;
+        }
+        boolean awaitingInsultConfirm = pendingInsultConfirmText != null;
         int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
-        boolean hasFriendlyWarn = visibleWarn.isPresent();
+        boolean hasFriendlyWarn = visibleWarn.isPresent() || awaitingInsultConfirm;
         if (hasFriendlyWarn || celebrating) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int freeSpace = bubbleRight - colsRightEdge - 8;
-            String bubbleMsg = hasFriendlyWarn ? visibleWarn.get().message() : praiseText;
+            String bubbleMsg = awaitingInsultConfirm
+                ? "Wirklich so senden? Das könnte verletzen — nochmal Enter sendet trotzdem."
+                : (visibleWarn.isPresent() ? visibleWarn.get().message() : praiseText);
             int bBg = hasFriendlyWarn ? WARN_BG : PRAISE_BG;
-            int bBorder = hasFriendlyWarn ? WARN_BORDER : PRAISE_BORDER;
-            int bText = hasFriendlyWarn ? WARN_TEXT : 0xFFBBF7D0;
+            int bBorder = awaitingInsultConfirm ? 0xFFFB923C : (hasFriendlyWarn ? WARN_BORDER : PRAISE_BORDER);
+            int bText = awaitingInsultConfirm ? 0xFFFEF08A : (hasFriendlyWarn ? WARN_TEXT : 0xFFBBF7D0);
 
             // Always show friendly warning (even if space is tight, place above columns if needed); praise only if free space fits
             if (freeSpace >= 55 || hasFriendlyWarn) {
@@ -692,6 +701,26 @@ public final class BeeChatBar {
                 }
             }
         }
+        if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
+            ModConfig cfg = ModConfig.get();
+            if (cfg.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF) {
+                int bodyStart = TextTokenizer.extractChatBodyStart(text);
+                if (bodyStart >= 0 && bodyStart < text.length()) {
+                    String body = (bodyStart == 0) ? text : text.substring(bodyStart);
+                    Optional<FamilyFriendlyFilter.Warning> warn = FamilyFriendlyFilter.check(body, cfg.safeFamilyFriendlyMode());
+                    if (warn.isPresent() && warn.get().category() == FamilyFriendlyFilter.Category.INSULT) {
+                        long now = System.currentTimeMillis();
+                        if (!text.equals(pendingInsultConfirmText) || now >= pendingInsultConfirmUntilMs) {
+                            pendingInsultConfirmText = text;
+                            pendingInsultConfirmUntilMs = now + 10_000L;
+                            return true; // Gentle 1-pause breath on direct insults; 2nd Enter sends normally
+                        }
+                        pendingInsultConfirmText = null;
+                    }
+                }
+            }
+            return false;
+        }
         boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
         if (ctrl && keyCode == InputConstants.KEY_PERIOD) {
             SpellEngine.Issue active = pickActiveIssue();
@@ -704,6 +733,7 @@ public final class BeeChatBar {
     }
 
     public void onMessageSent(String message) {
+        pendingInsultConfirmText = null;
         if (!ModConfig.get().enabled || message == null) return;
         int bodyStart = TextTokenizer.extractChatBodyStart(message);
         if (bodyStart < 0) return;
