@@ -508,14 +508,14 @@ public final class SpellEngine {
             }
         }
 
-        // Only invoke slow Hunspell FST traversal (~150-250 ms) when our <1 ms phonetic/compound engine found no confident match!
+        // Only invoke slow Hunspell FST traversal when our <1 ms phonetic/compound engine found no confident match!
         if (!hasStrongFastMatch) {
             List<String> hunspellSugs = new ArrayList<>();
             try {
-                hunspellSugs.addAll(deSuggester.suggestWithTimeout(lower, 45, () -> {}));
+                hunspellSugs.addAll(deSuggester.suggestWithTimeout(lower, 80, () -> {}));
                 if (hunspellSugs.size() < 4) {
                     String cap = capitalize(lower);
-                    for (String s : deSuggester.suggestWithTimeout(cap, 30, () -> {})) {
+                    for (String s : deSuggester.suggestWithTimeout(cap, 50, () -> {})) {
                         if (!hunspellSugs.contains(s)) hunspellSugs.add(s);
                     }
                 }
