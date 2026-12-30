@@ -749,8 +749,8 @@ public final class SpellEngine {
             int rank = phonetics.frequencyRank(canon);
             if (schConsonant && rank < 40_000) {
                 out.put(canon, 0.55);
-            } else if (vowel && rank < 5_000) {
-                out.put(canon, 0.78);
+            } else if (vowel && rank < 20_000) {
+                out.put(canon, 0.82);
             }
         }
         // Also catch a minor second typo after sl-/sm-/sn-/sr-/sw- (e.g. "sraiben" -> "schreiben", "slafn" -> "schlafen")
