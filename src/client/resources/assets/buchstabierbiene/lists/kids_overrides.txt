@@ -42,6 +42,7 @@ se = sie
 seks = sechs
 su = zu
 tüs = Tschüss
+wat = was
 wi = wie, wir
 
 # 2. Extreme Grundschul-Lautschreibungen (Edit-Distanz > 2 / Sonderkürzungen)

@@ -24,6 +24,7 @@ simma
 stehn
 tschuldigung
 wärn
+wat
 weisste
 
 # [strict_disallowed]: Im Alltag ("Locker" & "Normal") erlaubt, aber im
