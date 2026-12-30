@@ -229,7 +229,11 @@ public final class GermanPhonetics {
      * sound confusions into canonical sound classes.
      */
     public static String grundschulKey(String word) {
-        String s = normalizeInitialSchpScht(word.toLowerCase(Locale.GERMAN));
+        String s = word.toLowerCase(Locale.GERMAN);
+        // Fold schp -> sp and scht (before vowel/r) -> st globally, incl. compounds ("Bauschtein"->"Baustein", "Brettschpiel"->"Brettspiel")
+        s = s.replace("schp", "sp").replaceAll("scht(?=[aeiouäöür])", "st");
+        // Unify German "-tion" / "-zion" endings ("Funkzion"->"Funktion", "Stazion"->"Station")
+        s = s.replace("tion", "sion");
         // Unify German "-ig" / "-ich" endings (e.g. heslig/hässlich, fertich/fertig, richtich/richtig)
         s = s.replaceAll("ig(?=$|e$|en$|er$|es$|em$|st$|t$)", "iX");
         // Unify German vocalized "-er" / "-ern" / "-ers" endings with "-a" (e.g. hunga/Hunger, gestan/gestern, andas/anders)
@@ -239,6 +243,12 @@ public final class GermanPhonetics {
             s = s.substring(0, s.length() - 3) + "an";
         } else if (s.length() >= 5 && s.endsWith("ers")) {
             s = s.substring(0, s.length() - 3) + "as";
+        }
+        // Vocalized postvocalic 'r' in syllable coda ("tuam"->"Turm", "wuast"->"Wurst", "duach"->"durch", "poatal"->"Portal")
+        s = s.replaceAll("(?<=[aeiouäöü])r(?=$|[^aeiouäöüyr])", "a");
+        // Dropped schwa 'e' before final -n/-l ("habn"->"haben", "spieln"->"spielen", "baun"->"bauen", "kugl"->"Kugel")
+        if (s.length() >= 4) {
+            s = s.replaceAll("(?<=[bcdfghjklmnpqrstvwxzßu])e(?=[nl]$)", "");
         }
         s = s.replace("tsch", "X")
              .replace("sch", "X")
@@ -362,16 +372,28 @@ public final class GermanPhonetics {
             for (int j = 1; j <= n; j++) {
                 char cb = b.charAt(j - 1);
                 double subCost = (ca == cb) ? 0.0 : substitutionCost(ca, cb);
+                // Context-sensitive vocalized postvocalic r <-> a ("tuam"<->"Turm", "doaf"<->"Dorf", "featig"<->"fertig")
+                if (subCost > 0.25 && ((ca == 'r' && cb == 'a' && i > 1 && isVowel(a.charAt(i - 2)) && (i == m || !isVowel(a.charAt(i))))
+                        || (cb == 'r' && ca == 'a' && j > 1 && isVowel(b.charAt(j - 2)) && (j == n || !isVowel(b.charAt(j)))))) {
+                    subCost = 0.25;
+                }
+                // Context-sensitive -tion <-> -zion/-sion ("Funkzion"<->"Funktion", "Stazion"<->"Station")
+                if (subCost > 0.20 && ((ca == 't' && (cb == 'z' || cb == 's') && a.startsWith("ion", i))
+                        || (cb == 't' && (ca == 'z' || ca == 's') && b.startsWith("ion", j)))) {
+                    subCost = 0.20;
+                }
                 double delCost = (i > 1 && ca == a.charAt(i - 2)) ? 0.20
                     : (ca == 't' && i + 2 <= m && a.charAt(i) == 's' && (a.charAt(i + 1) == 'c' || a.charAt(i + 1) == 'h')) ? 0.25
                     : (ca == 'e' && i > 1 && a.charAt(i - 2) == 'h' && i < m && (a.charAt(i) == 'r' || a.charAt(i) == 't')) ? 0.18
                     : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
-                        || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30 : 1.0;
+                        || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30
+                    : isClusterDroppedTd(a, i - 1) ? 0.35 : 1.0;
                 double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
                     : (cb == 't' && j + 2 <= n && b.charAt(j) == 's' && (b.charAt(j + 1) == 'c' || b.charAt(j + 1) == 'h')) ? 0.25
                     : (cb == 'e' && j > 1 && b.charAt(j - 2) == 'h' && j < n && (b.charAt(j) == 'r' || b.charAt(j) == 't')) ? 0.18
                     : ((cb == 'h' && j > 1 && isVowel(b.charAt(j - 2)))
-                        || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.30 : 1.0;
+                        || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.30
+                    : isClusterDroppedTd(b, j - 1) ? 0.35 : 1.0;
 
                 double best = Math.min(
                     dp[i - 1][j - 1] + subCost,
@@ -415,12 +437,12 @@ public final class GermanPhonetics {
                     best = Math.min(best, dp[i - 1][j - 3] + 0.30);
                 }
                 if (i >= 3 && a.charAt(i - 3) == 's' && a.charAt(i - 2) == 'c' && ca == 'h' && cb == 's'
-                        && i < m && (a.charAt(i) == 'p' || a.charAt(i) == 't') && isOnsetSchPosition(a, i - 3)) {
-                    best = Math.min(best, dp[i - 3][j - 1] + 0.20);
+                        && i < m && (a.charAt(i) == 'p' || (a.charAt(i) == 't' && i + 1 < m && (isVowel(a.charAt(i + 1)) || a.charAt(i + 1) == 'r')))) {
+                    best = Math.min(best, dp[i - 3][j - 1] + (isOnsetSchPosition(a, i - 3) ? 0.20 : 0.25));
                 }
                 if (j >= 3 && b.charAt(j - 3) == 's' && b.charAt(j - 2) == 'c' && cb == 'h' && ca == 's'
-                        && j < n && (b.charAt(j) == 'p' || b.charAt(j) == 't') && isOnsetSchPosition(b, j - 3)) {
-                    best = Math.min(best, dp[i - 1][j - 3] + 0.20);
+                        && j < n && (b.charAt(j) == 'p' || (b.charAt(j) == 't' && j + 1 < n && (isVowel(b.charAt(j + 1)) || b.charAt(j + 1) == 'r')))) {
+                    best = Math.min(best, dp[i - 1][j - 3] + (isOnsetSchPosition(b, j - 3) ? 0.20 : 0.25));
                 }
 
                 dp[i][j] = best;
@@ -443,13 +465,26 @@ public final class GermanPhonetics {
         if (p1 == 't' && p2 == 'h' && (single == 't' || single == 'd')) return (single == 't') ? 0.25 : 0.35;
         if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
         if (p1 == 'e' && p2 == 'l' && single == 'l' && beforeP1 != 0 && !isVowel(beforeP1)) return 0.30;
+        if (p1 == 'e' && p2 == 'n' && single == 'n' && beforeP1 != 0 && (!isVowel(beforeP1) || beforeP1 == 'u')) return 0.28;
+        if (p1 == 'n' && p2 == 'g' && single == 'n') return 0.30;
         if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
         if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
         if (p1 == 'c' && p2 == 'h' && single == 'c') return 0.25;
         if (p1 == 'e' && p2 == 'r' && single == 'a') return 0.30;
         if ((p1 == 'k' || p1 == 'g') && p2 == 's' && single == 'x') return 0.30;
-        if (isVowel(p1) && p2 == 'r' && single == p1) return 0.45;
+        if (isVowel(p1) && p2 == 'r' && single == p1) return 0.30;
         return 10.0;
+    }
+
+    /** Dropped 't' after s/z/h/f or 'd' after n at word end or before consonant ("vielleich", "selbs", "fensa", "jeman", "abens"). */
+    private static boolean isClusterDroppedTd(String s, int idx) {
+        if (idx <= 0) return false;
+        char c = s.charAt(idx);
+        char prev = s.charAt(idx - 1);
+        boolean endOrCons = (idx + 1 == s.length()) || !isVowel(s.charAt(idx + 1));
+        if (!endOrCons) return false;
+        if (c == 't' && (prev == 's' || prev == 'z' || prev == 'h' || prev == 'f')) return true;
+        return c == 'd' && prev == 'n';
     }
 
     private static double multigraph2to2(char a1, char a2, char b1, char b2) {

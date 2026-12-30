@@ -397,7 +397,7 @@ public final class SpellEngine {
         if (customWords.contains(lower) || resourcePackWords.contains(lower)) return true;
         if (learnServerWords && serverVocabMemory.contains(lower)) return true;
         if (strictness == Strictness.RELAXED && wordLists.relaxedOnlyColloquial.contains(lower)) return true;
-        if (strictness == Strictness.STRICT && wordLists.strictDisallowedColloquial.contains(lower)) return false;
+        if (strictness == Strictness.STRICT && (wordLists.strictDisallowedColloquial.contains(lower) || PREP_ARTICLE_CONTRACTIONS.containsKey(lower))) return false;
         if (isForceFlagged(lower)) return false;
         if (strictness != Strictness.STRICT && wordLists.strictDisallowedColloquial.contains(lower)) return true;
         if (allowlist.contains(lower) || domainTerms.contains(lower) || isInflectedAllowlistVerb(lower)) return true;
@@ -485,7 +485,9 @@ public final class SpellEngine {
         candidatePool.addAll(splitCandidates.keySet());
 
         // Elementary-school "s-" for "sch-" onset reduction ("sule"->"Schule", "slafen"->"schlafen", "snell"->"schnell", "swert"->"Schwert")
-        Map<String, Double> schOnsetCandidates = trySchOnsetCandidates(lower);
+        // plus spoken "i-" -> "irgend-" ("iwann", "iwas", "iwer", "iwi", "iwie", "iwo") and dropped-e verb infinitives ("gehn", "baun", "schaun")
+        Map<String, Double> schOnsetCandidates = new LinkedHashMap<>(trySchOnsetCandidates(lower));
+        addColloquialSingleWordCandidates(lower, schOnsetCandidates);
         candidatePool.addAll(schOnsetCandidates.keySet());
 
         String pKeyInput = GermanPhonetics.grundschulKey(lower);
@@ -696,11 +698,11 @@ public final class SpellEngine {
         if (!sameFirst) {
             return false;
         }
-        if (samePKey) {
-            return dist <= 0.65 && ratio <= 0.12;
-        }
         if (len >= 9 && Math.abs(len - candidate.length()) == 1 && dist <= 1.0 && ratio <= 0.12) {
             return true;
+        }
+        if (samePKey) {
+            return dist <= 0.65 && ratio <= 0.12;
         }
         return dist <= 0.72 && ratio <= 0.12;
     }
@@ -915,9 +917,14 @@ public final class SpellEngine {
      * separable-verb splits.
      */
     private Map<String, SplitCandidate> trySplitMergedWords(String lower) {
-        if (deHunspell == null || lower.length() < 5 || lower.length() > 22) return Map.of();
+        if (deHunspell == null || lower.length() < 3 || lower.length() > 22) return Map.of();
         Map<String, SplitCandidate> out = new LinkedHashMap<>();
         int len = lower.length();
+
+        if (len < 5) {
+            addColloquialContractionSplits(lower, out);
+            return out;
+        }
 
         // 1. Two-word grammatical phrases (including ultra-common kid merges like "hastdu" -> "hast du", "istes" -> "ist es")
         for (int k = 2; k <= len - 2; k++) {
@@ -1016,8 +1023,101 @@ public final class SpellEngine {
         return out;
     }
 
+    private static final Map<String, String> PREP_ARTICLE_CONTRACTIONS = Map.ofEntries(
+        Map.entry("mitm", "mit dem"),
+        Map.entry("ausm", "aus dem"),
+        Map.entry("aufm", "auf dem"),
+        Map.entry("nachm", "nach dem"),
+        Map.entry("vorm", "vor dem"),
+        Map.entry("unterm", "unter dem"),
+        Map.entry("überm", "über dem"),
+        Map.entry("hinterm", "hinter dem"),
+        Map.entry("fürn", "für einen"),
+        Map.entry("aufn", "auf den"),
+        Map.entry("durchn", "durch den"),
+        Map.entry("übern", "über den"),
+        Map.entry("untern", "unter den"),
+        Map.entry("vorn", "vor den")
+    );
+
+    private static final Map<String, String> IRGEND_SHORTFORMS = Map.of(
+        "iwann", "irgendwann",
+        "iwas", "irgendwas",
+        "iwer", "irgendwer",
+        "iwi", "irgendwie",
+        "iwie", "irgendwie",
+        "iwo", "irgendwo"
+    );
+
+    private void addColloquialSingleWordCandidates(String lower, Map<String, Double> out) {
+        String irgend = IRGEND_SHORTFORMS.get(lower);
+        if (irgend != null) {
+            out.put(irgend, 0.12);
+            return;
+        }
+        // Spoken dropped 'e' before final -n in verbs ("gehn"->"gehen", "baun"->"bauen", "schaun"->"schauen", "wärn"->"wären")
+        int len = lower.length();
+        if (len >= 4 && lower.endsWith("n") && !lower.endsWith("en")) {
+            char beforeN = lower.charAt(len - 2);
+            if ("aeiouäöühr".indexOf(beforeN) >= 0) {
+                String expanded = lower.substring(0, len - 1) + "en";
+                if (deHunspell.spell(expanded) && !phonetics.isBlockedSuggestion(expanded)) {
+                    String canon = phonetics.canonicalCasing(expanded).orElse(expanded);
+                    if (Character.isLowerCase(canon.charAt(0)) && bestWordOrRootRank(expanded) < 35_000) {
+                        out.put(expanded, 0.18);
+                    }
+                }
+            }
+        }
+    }
+
     private void addColloquialContractionSplits(String lower, Map<String, SplitCandidate> out) {
         int len = lower.length();
+        if (len < 3) return;
+
+        // 3e. Preposition + fused article ("mitm"->"mit dem", "ausm"->"aus dem", "aufm"->"auf dem", "fürn"->"für einen")
+        String prepPhrase = PREP_ARTICLE_CONTRACTIONS.get(lower);
+        if (prepPhrase != null) {
+            out.put(prepPhrase, new SplitCandidate(prepPhrase, 300, 1, 0.12));
+        }
+
+        // 3d. Spoken -s clitics ("habs"->"habe es", "gehts"->"geht es", "gibts"->"gibt es", "machs"->"mache es", "dus"->"du es")
+        if (lower.endsWith("s") && !isForceFlagged(lower) && !lower.endsWith("ss")) {
+            String stem = lower.substring(0, len - 1);
+            if (stem.equals("du") || stem.equals("ob") || stem.equals("wir") || stem.equals("wenn") || stem.equals("weil") || stem.equals("dass")) {
+                String phrase = stem + " es";
+                out.put(phrase, new SplitCandidate(phrase, 300, 1, 0.12));
+            } else if (stem.length() >= 3) {
+                boolean isVerbRoot = deHunspell.spell(stem + "en") || stem.equals("ist") || stem.equals("war")
+                    || stem.equals("gibt") || stem.equals("nimmt") || stem.equals("hat") || stem.equals("kann")
+                    || stem.equals("will") || stem.equals("mag") || stem.equals("muss") || stem.equals("weiß");
+                boolean isVerb3Sg = stem.endsWith("t") && deHunspell.spell(stem) && !stem.equals("herb")
+                    && (deHunspell.spell(stem.substring(0, stem.length() - 1) + "en") || isVerbRoot);
+                boolean isBare1Sg = !isVerb3Sg && isVerbRoot && deHunspell.spell(stem + "e")
+                    && !stem.equals("war") && !stem.equals("kann") && !stem.equals("will") && !stem.equals("mag") && !stem.equals("muss");
+                if (isBare1Sg) {
+                    String full = stem + "e";
+                    String canon = phonetics.canonicalCasing(full).orElse(full);
+                    int rank = bestWordOrRootRank(full);
+                    if (Character.isLowerCase(canon.charAt(0)) && rank < 20_000) {
+                        String phrase = full + " es";
+                        if (!phonetics.isBlockedSuggestion(phrase)) {
+                            out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.15));
+                        }
+                    }
+                } else if (isVerb3Sg || (isVerbRoot && deHunspell.spell(stem))) {
+                    String canon = phonetics.canonicalCasing(stem).orElse(stem);
+                    int rank = bestWordOrRootRank(stem);
+                    if (Character.isLowerCase(canon.charAt(0)) && rank < 20_000) {
+                        String phrase = stem + " es";
+                        if (!phonetics.isBlockedSuggestion(phrase)) {
+                            out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.15));
+                        }
+                    }
+                }
+            }
+        }
+
         if (len < 5) return;
 
         // 3a. "-ma" -> "<stem> mal"
@@ -1045,8 +1145,10 @@ public final class SpellEngine {
             }
         }
 
-        // 3b. "-ste" / "-ßte" -> "<verb> du"
-        if (lower.endsWith("ste") || lower.endsWith("ßte")) {
+        // 3b. "-ste" / "-ßte" -> "<verb> du"  AND  3c. "-stn" / "-ßtn" -> "<verb> du denn"
+        boolean isSte = lower.endsWith("ste") || lower.endsWith("ßte");
+        boolean isStn = !isSte && (lower.endsWith("stn") || lower.endsWith("ßtn"));
+        if (isSte || isStn) {
             String verb = null;
             String v1 = lower.substring(0, len - 1);
             if (deHunspell.spell(v1)) {
@@ -1057,7 +1159,7 @@ public final class SpellEngine {
                     verb = withEszett;
                 }
             }
-            if (verb == null && lower.endsWith("ste")) {
+            if (verb == null && (lower.endsWith("ste") || lower.endsWith("stn"))) {
                 String v2 = lower.substring(0, len - 3) + "est";
                 if (deHunspell.spell(v2)) {
                     verb = v2;
@@ -1067,9 +1169,9 @@ public final class SpellEngine {
                 String canon = phonetics.canonicalCasing(verb).orElse(verb);
                 int rank = bestWordOrRootRank(verb);
                 if (Character.isLowerCase(canon.charAt(0)) && rank < 35_000) {
-                    String phrase = verb + " du";
+                    String phrase = verb + (isStn ? " du denn" : " du");
                     if (!phonetics.isBlockedSuggestion(phrase)) {
-                        out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.12));
+                        out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), isStn ? 2 : 1, 0.12));
                     }
                 }
             }

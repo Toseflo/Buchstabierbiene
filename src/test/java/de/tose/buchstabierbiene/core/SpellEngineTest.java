@@ -56,7 +56,13 @@ class SpellEngineTest {
             {"vielendank", "vielen Dank"}, {"zuspät", "zu spät"}, {"nichtmehr", "nicht mehr"},
             {"ambesten", "am besten"}, {"zumbeispiel", "zum Beispiel"}, {"aufkeinenfall", "auf keinen Fall"},
             {"hastdu", "hast du"}, {"bistdu", "bist du"}, {"willstdu", "willst du"}, {"istes", "ist es"},
-            {"tüs", "Tschüss"}, {"shüs", "tschüss"}, {"shüss", "tschüss"}, {"schüs", "tschüss"}, {"deusch", "deutsch"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}, {"wat", "was"}
+            {"tüs", "Tschüss"}, {"shüs", "tschüss"}, {"shüss", "tschüss"}, {"schüs", "tschüss"}, {"deusch", "deutsch"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}, {"wat", "was"},
+            // New general elementary-school phonetic rules (vocalized r->a, schwa -en/-el, compound schp/scht, cluster t/d, -tion/-zion, ng->n)
+            {"tuam", "Turm"}, {"wuast", "Wurst"}, {"duach", "durch"}, {"doaf", "Dorf"}, {"fead", "Pferd"},
+            {"habn", "haben"}, {"baun", "bauen"}, {"kugl", "Kugel"},
+            {"bauschtein", "Baustein"}, {"brettschpiel", "Brettspiel"},
+            {"vielleich", "vielleicht"}, {"selbs", "selbst"}, {"fensa", "Fenster"},
+            {"funkzion", "Funktion"}, {"stazion", "Station"}, {"finer", "Finger"}
         };
         for (String[] pair : cases) {
             List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
@@ -230,7 +236,11 @@ class SpellEngineTest {
                 {"garnix", "gar nichts"}, {"naja", "na ja"}, {"nagut", "na gut"},
                 {"hamwa", "haben wir"}, {"simma", "sind wir"},
                 {"isser", "ist er"}, {"isses", "ist es"}, {"isso", "ist so"},
-                {"habs", "habe es"}, {"gehts", "geht's"}, {"gibts", "gibt's"}, {"funst", "funktioniert"},
+                {"habs", "habe es"}, {"gehts", "geht es"}, {"gibts", "gibt es"}, {"machs", "mache es"}, {"sehs", "sehe es"}, {"funst", "funktioniert"},
+                {"dus", "du es"}, {"obs", "ob es"}, {"wirs", "wir es"},
+                // General "-stn" / "-ßtn" -> "<verb> du denn" & preposition+article contractions
+                {"bistn", "bist du denn"}, {"hastn", "hast du denn"}, {"willstn", "willst du denn"}, {"machstn", "machst du denn"}, {"kennstn", "kennst du denn"},
+                {"mitm", "mit dem"}, {"aufm", "auf dem"}, {"ausm", "aus dem"}, {"fürn", "für einen"}, {"aufn", "auf den"},
                 // General "-ma" -> "<stem> mal" contractions
                 {"gibma", "gib mal"}, {"guckma", "guck mal"}, {"kuckma", "guck mal"},
                 {"machma", "mach mal"}, {"sagma", "sag mal"}, {"lassma", "lass mal"},
