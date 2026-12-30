@@ -480,8 +480,12 @@ public final class SpellEngine {
         Map<String, SplitCandidate> splitCandidates = trySplitMergedWords(lower);
         candidatePool.addAll(splitCandidates.keySet());
 
+        // Elementary-school "s-" for "sch-" onset reduction ("sule"->"Schule", "slafen"->"schlafen", "snell"->"schnell", "swert"->"Schwert")
+        Map<String, Double> schOnsetCandidates = trySchOnsetCandidates(lower);
+        candidatePool.addAll(schOnsetCandidates.keySet());
+
         String pKeyInput = GermanPhonetics.grundschulKey(lower);
-        boolean hasStrongFastMatch = !splitCandidates.isEmpty();
+        boolean hasStrongFastMatch = !splitCandidates.isEmpty() || !schOnsetCandidates.isEmpty();
         for (String cand : phonetics.suggestPhonetic(lower, 8)) {
             if (!phonetics.isBlockedSuggestion(cand)) {
                 candidatePool.add(cand);
@@ -558,6 +562,11 @@ public final class SpellEngine {
                 if (isVowellessSingleVowelDrop(lower, cLow)) {
                     dist = Math.min(dist, 0.68);
                     phoneticBonus = Math.min(phoneticBonus, -0.15);
+                }
+                Double schDist = schOnsetCandidates.get(cand);
+                if (schDist != null) {
+                    dist = Math.min(dist, schDist);
+                    phoneticBonus = Math.min(phoneticBonus, -0.10);
                 }
                 // Strongly prefer exact ss->ß counterparts ("weisst" -> "weißt" over "weist", "gross" -> "groß")
                 if (!swissGerman && lower.contains("ss") && cLow.contains("ß") && cLow.replace("ß", "ss").equals(lower)) {
@@ -707,6 +716,49 @@ public final class SpellEngine {
             return j == candLower.length() - 1 && "aeiouäöü".indexOf(candLower.charAt(j)) >= 0;
         }
         return j == candLower.length();
+    }
+
+    /**
+     * Elementary-school German "s-" for "sch-" onset reduction:
+     * - Before German sch-consonants (l, m, n, r, w): native German words almost never start with sl-/sm-/sn-/sr-/sw-,
+     *   so "slafen" -> "schlafen", "snell" -> "schnell", "sreiben" -> "schreiben", "swert" -> "Schwert", "snee" -> "Schnee".
+     * - Before vowels (a, e, i, o, u, ä, ö, ü): only accept high-frequency everyday words (top 5,000),
+     *   e.g. "sule" -> "Schule", "sön" -> "schön", without hijacking ordinary 1-char s-typos ("sone" -> "Sonne").
+     */
+    private Map<String, Double> trySchOnsetCandidates(String lower) {
+        if (lower.length() < 3 || !lower.startsWith("s") || lower.startsWith("sch") || lower.startsWith("sh")) {
+            return Map.of();
+        }
+        char second = lower.charAt(1);
+        boolean schConsonant = "lmnrw".indexOf(second) >= 0;
+        boolean vowel = "aeiouäöü".indexOf(second) >= 0;
+        if (!schConsonant && !vowel) {
+            return Map.of();
+        }
+        String withSch = "sch" + lower.substring(1);
+        Map<String, Double> out = new LinkedHashMap<>();
+        String canon = phonetics.canonicalCasing(withSch).orElseGet(() -> resolveCanonicalGerman(withSch));
+        if (canon != null && !phonetics.isBlockedSuggestion(canon)) {
+            int rank = phonetics.frequencyRank(canon);
+            if (schConsonant && rank < 40_000) {
+                out.put(canon, 0.55);
+            } else if (vowel && rank < 5_000) {
+                out.put(canon, 0.78);
+            }
+        }
+        // Also catch a minor second typo after sl-/sm-/sn-/sr-/sw- (e.g. "sraiben" -> "schreiben", "slafn" -> "schlafen")
+        if (out.isEmpty() && schConsonant && withSch.length() >= 6) {
+            for (String cand : phonetics.suggestPhonetic(withSch, 2, false)) {
+                if (phonetics.isBlockedSuggestion(cand)) continue;
+                String cLow = cand.toLowerCase(Locale.GERMAN);
+                if (!cLow.startsWith("sch")) continue;
+                double d = GermanPhonetics.weightedDistance(withSch, cLow);
+                if (d <= 0.75 && phonetics.frequencyRank(cand) < 15_000) {
+                    out.put(cand, 0.65 + d * 0.5);
+                }
+            }
+        }
+        return out;
     }
 
     /**

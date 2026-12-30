@@ -90,6 +90,17 @@ class SpellEngineTest {
         assertFalse(tstSugs.contains("zu"), () -> "'tst' must never suggest unrelated 'zu', got " + tstSugs);
         assertTrue(engine.suggest("btt").stream().map(SpellEngine.Suggestion::word).toList().contains("Bett"));
         assertTrue(engine.suggest("brg").stream().map(SpellEngine.Suggestion::word).toList().contains("Berg"));
+
+        // Elementary-school "s-" for "sch-" onset reduction
+        String[][] schCases = {
+            {"sule", "Schule"}, {"sön", "schön"}, {"slafen", "schlafen"},
+            {"snell", "schnell"}, {"sreiben", "schreiben"}, {"swert", "Schwert"}, {"snee", "Schnee"}
+        };
+        for (String[] pair : schCases) {
+            List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
+            assertTrue(sugs.contains(pair[1]), () -> "'" + pair[0] + "' expected '" + pair[1] + "', got " + sugs);
+        }
+        assertEquals("Sonne", engine.suggest("sone").get(0).word(), "'sone' must still rank 'Sonne' #1");
     }
 
     @Test
