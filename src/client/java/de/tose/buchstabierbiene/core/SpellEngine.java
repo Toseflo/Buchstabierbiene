@@ -596,8 +596,8 @@ public final class SpellEngine {
                 chosen.add(best.word);
                 for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
                     ScoredCand sc = sorted.get(i);
-                    // Reject low-similarity high-frequency hitchhikers (e.g. "tst" -> "zu", dist 1.25 / len 3 = 0.42)
-                    if (!sc.samePKey && !sc.word.contains(" ") && sc.dist / Math.max(1, lower.length()) > 0.34) continue;
+                    // Reject distant short-word high-frequency hitchhikers (e.g. "tst" -> "zu", len 3, dist 1.25)
+                    if (!sc.samePKey && !sc.word.contains(" ") && lower.length() <= 4 && sc.dist > 1.05) continue;
                     int rank = sc.word.contains(" ") ? 1_000 : phonetics.frequencyRank(sc.word);
                     int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
                     if (rank >= maxRank) continue;
