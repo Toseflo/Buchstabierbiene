@@ -244,8 +244,8 @@ public final class GermanPhonetics {
         } else if (s.length() >= 5 && s.endsWith("ers")) {
             s = s.substring(0, s.length() - 3) + "as";
         }
-        // Vocalized postvocalic 'r' in syllable coda ("tuam"->"Turm", "wuast"->"Wurst", "duach"->"durch", "poatal"->"Portal")
-        s = s.replaceAll("(?<=[aeiouäöü])r(?=$|[^aeiouäöüyr])", "a");
+        // Vocalized postvocalic 'r' (also after silent 'h': "gefa"->"Gefahr", "lebensgefa"->"Lebensgefahr", "mea"->"mehr", "tuam"->"Turm")
+        s = s.replaceAll("(?<=[aeiouäöü])h?r(?=$|[^aeiouäöüyr])", "a");
         // Dropped schwa 'e' before final -n/-l ("habn"->"haben", "spieln"->"spielen", "baun"->"bauen", "kugl"->"Kugel")
         if (s.length() >= 4) {
             s = s.replaceAll("(?<=[bcdfghjklmnpqrstvwxzßu])e(?=[nl]$)", "");
@@ -386,12 +386,14 @@ public final class GermanPhonetics {
                     : (ca == 't' && i + 2 <= m && a.charAt(i) == 's' && (a.charAt(i + 1) == 'c' || a.charAt(i + 1) == 'h')) ? 0.25
                     : (ca == 'e' && i > 1 && a.charAt(i - 2) == 'h' && i < m && (a.charAt(i) == 'r' || a.charAt(i) == 't')) ? 0.18
                     : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
+                        || (ca == 'r' && i > 2 && a.charAt(i - 2) == 'h' && isVowel(a.charAt(i - 3)) && (i == m || !isVowel(a.charAt(i))))
                         || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30
                     : isClusterDroppedTd(a, i - 1) ? 0.35 : 1.0;
                 double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
                     : (cb == 't' && j + 2 <= n && b.charAt(j) == 's' && (b.charAt(j + 1) == 'c' || b.charAt(j + 1) == 'h')) ? 0.25
                     : (cb == 'e' && j > 1 && b.charAt(j - 2) == 'h' && j < n && (b.charAt(j) == 'r' || b.charAt(j) == 't')) ? 0.18
                     : ((cb == 'h' && j > 1 && isVowel(b.charAt(j - 2)))
+                        || (cb == 'r' && j > 2 && b.charAt(j - 2) == 'h' && isVowel(b.charAt(j - 3)) && (j == n || !isVowel(b.charAt(j))))
                         || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.30
                     : isClusterDroppedTd(b, j - 1) ? 0.35 : 1.0;
 

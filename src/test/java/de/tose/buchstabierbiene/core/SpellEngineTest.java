@@ -58,7 +58,7 @@ class SpellEngineTest {
             {"hastdu", "hast du"}, {"bistdu", "bist du"}, {"willstdu", "willst du"}, {"istes", "ist es"},
             {"tüs", "Tschüss"}, {"shüs", "tschüss"}, {"shüss", "tschüss"}, {"schüs", "tschüss"}, {"deusch", "deutsch"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}, {"wat", "was"},
             // New general elementary-school phonetic rules (vocalized r->a, schwa -en/-el, compound schp/scht, cluster t/d, -tion/-zion, ng->n)
-            {"tuam", "Turm"}, {"wuast", "Wurst"}, {"duach", "durch"}, {"doaf", "Dorf"}, {"fead", "Pferd"},
+            {"tuam", "Turm"}, {"wuast", "Wurst"}, {"duach", "durch"}, {"doaf", "Dorf"}, {"fead", "Pferd"}, {"gefa", "Gefahr"}, {"lebensgefa", "Lebensgefahr"},
             {"habn", "haben"}, {"baun", "bauen"}, {"kugl", "Kugel"},
             {"bauschtein", "Baustein"}, {"brettschpiel", "Brettspiel"},
             {"vielleich", "vielleicht"}, {"selbs", "selbst"}, {"fensa", "Fenster"},
