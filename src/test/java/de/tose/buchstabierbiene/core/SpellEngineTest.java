@@ -56,7 +56,7 @@ class SpellEngineTest {
             {"vielendank", "vielen Dank"}, {"zuspät", "zu spät"}, {"nichtmehr", "nicht mehr"},
             {"ambesten", "am besten"}, {"zumbeispiel", "zum Beispiel"}, {"aufkeinenfall", "auf keinen Fall"},
             {"hastdu", "hast du"}, {"bistdu", "bist du"}, {"willstdu", "willst du"}, {"istes", "ist es"},
-            {"tüs", "Tschüss"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}, {"wat", "was"}
+            {"tüs", "Tschüss"}, {"shüs", "tschüss"}, {"ersmal", "erstmal"}, {"smaragte", "Smaragde"}, {"wat", "was"}
         };
         for (String[] pair : cases) {
             List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
