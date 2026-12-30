@@ -553,6 +553,12 @@ public final class SpellEngine {
                 samePKey = !pKeyInput.isEmpty() && pKeyInput.equals(GermanPhonetics.grundschulKey(cLow));
                 phoneticBonus = samePKey ? -0.25
                     : (!cKeyInput.isEmpty() && cKeyInput.equals(GermanPhonetics.cologneCode(cLow)) ? -0.10 : 0.0);
+                // Consonant-skeleton vowel drop (e.g. "tst" -> "Test", "btt" -> "Bett", "brg" -> "Berg"):
+                // kids & fast typists frequently drop a single vowel while keeping every consonant intact.
+                if (isVowellessSingleVowelDrop(lower, cLow)) {
+                    dist = Math.min(dist, 0.68);
+                    phoneticBonus = Math.min(phoneticBonus, -0.15);
+                }
                 // Strongly prefer exact ss->ß counterparts ("weisst" -> "weißt" over "weist", "gross" -> "groß")
                 if (!swissGerman && lower.contains("ss") && cLow.contains("ß") && cLow.replace("ß", "ss").equals(lower)) {
                     phoneticBonus -= 0.30;
@@ -581,6 +587,8 @@ public final class SpellEngine {
                 chosen.add(best.word);
                 for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
                     ScoredCand sc = sorted.get(i);
+                    // Reject low-similarity high-frequency hitchhikers (e.g. "tst" -> "zu", dist 1.25 / len 3 = 0.42)
+                    if (!sc.samePKey && !sc.word.contains(" ") && sc.dist / Math.max(1, lower.length()) > 0.34) continue;
                     int rank = sc.word.contains(" ") ? 1_000 : phonetics.frequencyRank(sc.word);
                     int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
                     if (rank >= maxRank) continue;
@@ -669,6 +677,36 @@ public final class SpellEngine {
             return true;
         }
         return dist <= 0.75 && ratio <= 0.14;
+    }
+
+    /**
+     * Returns true when a short vowelless input (3..5 letters, e.g. "tst", "btt", "brg", "hnd")
+     * matches a candidate formed by inserting exactly one vowel without changing any consonant.
+     */
+    private static boolean isVowellessSingleVowelDrop(String lower, String candLower) {
+        int len = lower.length();
+        if (len < 3 || len > 5 || candLower.length() != len + 1) return false;
+        for (int i = 0; i < len; i++) {
+            if ("aeiouäöüy".indexOf(lower.charAt(i)) >= 0) return false;
+        }
+        int i = 0, j = 0;
+        boolean insertedVowel = false;
+        while (i < len && j < candLower.length()) {
+            if (lower.charAt(i) == candLower.charAt(j)) {
+                i++;
+                j++;
+            } else if (!insertedVowel && "aeiouäöü".indexOf(candLower.charAt(j)) >= 0) {
+                insertedVowel = true;
+                j++;
+            } else {
+                return false;
+            }
+        }
+        if (i != len) return false;
+        if (!insertedVowel) {
+            return j == candLower.length() - 1 && "aeiouäöü".indexOf(candLower.charAt(j)) >= 0;
+        }
+        return j == candLower.length();
     }
 
     /**

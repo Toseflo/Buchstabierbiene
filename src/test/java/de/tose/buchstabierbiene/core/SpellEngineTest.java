@@ -83,6 +83,13 @@ class SpellEngineTest {
 
         assertEquals("weißt", engine.suggest("weisst").get(0).word(), "'weisst' must rank 'weißt' #1");
         assertEquals("mehr", engine.suggest("meher").get(0).word(), "'meher' must rank 'mehr' #1");
+
+        // Consonant-skeleton vowel drops & secondary-candidate confidence guard
+        List<String> tstSugs = engine.suggest("tst").stream().map(SpellEngine.Suggestion::word).toList();
+        assertTrue(tstSugs.contains("Test"), () -> "'tst' must include 'Test', got " + tstSugs);
+        assertFalse(tstSugs.contains("zu"), () -> "'tst' must never suggest unrelated 'zu', got " + tstSugs);
+        assertTrue(engine.suggest("btt").stream().map(SpellEngine.Suggestion::word).toList().contains("Bett"));
+        assertTrue(engine.suggest("brg").stream().map(SpellEngine.Suggestion::word).toList().contains("Berg"));
     }
 
     @Test
