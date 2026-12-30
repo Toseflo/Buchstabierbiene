@@ -214,6 +214,7 @@ thx
 todo
 tpen
 tryharden
+Tschüss
 tschüssi
 tschüssie
 tüssi

@@ -158,10 +158,10 @@ public final class SpellEngine {
             }
         }
 
-        // 5. Index curated capitalized Minecraft/gaming nouns (e.g. Nether, Redstone, Parkour, Spectator, Obsidian)
+        // 5. Index curated capitalized Minecraft/gaming/chat nouns (boost book-rare everyday words like Tschüss, Parkour, Axolotl)
         this.suggestableHeadSet.clear();
         for (String term : this.wordLists.suggestableAllowlistTerms) {
-            phonetics.addWord(term, 14_000);
+            phonetics.addOrBoostWord(term, 14_000);
             this.suggestableHeadSet.add(term.toLowerCase(Locale.GERMAN));
         }
 

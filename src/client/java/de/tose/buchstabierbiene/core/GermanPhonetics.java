@@ -35,6 +35,29 @@ public final class GermanPhonetics {
         this.blockedSuggestionContains = lists != null ? lists.blockedSuggestionContains : List.of();
     }
 
+    public void addOrBoostWord(String word, int rank) {
+        if (word == null || word.length() < 2) return;
+        String lower = word.toLowerCase(Locale.GERMAN);
+        if (isBlockedSuggestion(lower)) return;
+        FreqWord existing = byLower.get(lower);
+        if (existing == null) {
+            addWord(word, rank);
+        } else if (rank < existing.rank) {
+            FreqWord boosted = new FreqWord(existing.word, lower, rank);
+            byLower.put(lower, boosted);
+            String pKey = grundschulKey(lower);
+            List<FreqWord> pb = phoneticBuckets.get(pKey);
+            if (pb != null) {
+                pb.replaceAll(fw -> fw.lower.equals(lower) ? boosted : fw);
+            }
+            String cKey = cologneCode(lower);
+            List<FreqWord> cb = cologneBuckets.get(cKey);
+            if (cb != null) {
+                cb.replaceAll(fw -> fw.lower.equals(lower) ? boosted : fw);
+            }
+        }
+    }
+
     public void addWord(String word, int rank) {
         if (word == null || word.length() < 2) return;
         String lower = word.toLowerCase(Locale.GERMAN);
@@ -217,7 +240,8 @@ public final class GermanPhonetics {
         } else if (s.length() >= 5 && s.endsWith("ers")) {
             s = s.substring(0, s.length() - 3) + "as";
         }
-        s = s.replace("sch", "X")
+        s = s.replace("tsch", "X")
+             .replace("sch", "X")
              .replace("chs", "x")
              .replace("ch", "X")
              .replace("sh", "X")
@@ -324,8 +348,14 @@ public final class GermanPhonetics {
         int m = a.length();
         int n = b.length();
         double[][] dp = new double[m + 1][n + 1];
-        for (int i = 1; i <= m; i++) dp[i][0] = i;
-        for (int j = 1; j <= n; j++) dp[0][j] = j;
+        for (int i = 1; i <= m; i++) {
+            double c = (i == 1 && a.startsWith("tsch")) ? 0.25 : 1.0;
+            dp[i][0] = dp[i - 1][0] + c;
+        }
+        for (int j = 1; j <= n; j++) {
+            double c = (j == 1 && b.startsWith("tsch")) ? 0.25 : 1.0;
+            dp[0][j] = dp[0][j - 1] + c;
+        }
 
         for (int i = 1; i <= m; i++) {
             char ca = a.charAt(i - 1);
@@ -333,10 +363,12 @@ public final class GermanPhonetics {
                 char cb = b.charAt(j - 1);
                 double subCost = (ca == cb) ? 0.0 : substitutionCost(ca, cb);
                 double delCost = (i > 1 && ca == a.charAt(i - 2)) ? 0.20
+                    : (ca == 't' && i + 2 <= m && a.charAt(i) == 's' && (a.charAt(i + 1) == 'c' || a.charAt(i + 1) == 'h')) ? 0.25
                     : (ca == 'e' && i > 1 && a.charAt(i - 2) == 'h' && i < m && (a.charAt(i) == 'r' || a.charAt(i) == 't')) ? 0.18
                     : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
                         || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30 : 1.0;
                 double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
+                    : (cb == 't' && j + 2 <= n && b.charAt(j) == 's' && (b.charAt(j + 1) == 'c' || b.charAt(j + 1) == 'h')) ? 0.25
                     : (cb == 'e' && j > 1 && b.charAt(j - 2) == 'h' && j < n && (b.charAt(j) == 'r' || b.charAt(j) == 't')) ? 0.18
                     : ((cb == 'h' && j > 1 && isVowel(b.charAt(j - 2)))
                         || (cb == 'e' && j > 1 && b.charAt(j - 2) == 'i' && !(j > 2 && b.charAt(j - 3) == 'e'))) ? 0.30 : 1.0;
