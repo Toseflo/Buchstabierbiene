@@ -1120,11 +1120,16 @@ public final class SpellEngine {
 
         if (len < 5) return;
 
-        // 3a. "-ma" -> "<stem> mal"
-        if (lower.endsWith("ma")) {
-            String stem = lower.substring(0, len - 2);
-            if (stem.equals("kuck")) {
+        // 3a. "-ma" / "-mal" -> "<stem> mal" ("guckma"/"kuckmal"/"kukmal"/"kokmal" -> "guck mal", "sagmal" -> "sag mal", "kommal" -> "komm mal")
+        boolean endsMal = lower.endsWith("mal") && len >= 6;
+        if (endsMal || lower.endsWith("ma")) {
+            String stem = lower.substring(0, len - (endsMal ? 3 : 2));
+            if (endsMal && MAL_NOUN_MODIFIERS.contains(stem)) {
+                // Keep capitalized "erste Mal", "jedes Mal", "letzte Mal" from step 1
+            } else if (stem.equals("kuck") || stem.equals("kuk") || stem.equals("guk") || stem.equals("kok")) {
                 out.put("guck mal", new SplitCandidate("guck mal", 400, 1, 0.12));
+            } else if (stem.equals("kom")) {
+                out.put("komm mal", new SplitCandidate("komm mal", 400, 1, 0.12));
             } else if (stem.equals("wart")) {
                 out.put("warte mal", new SplitCandidate("warte mal", 400, 1, 0.12));
             } else if (stem.length() >= 3) {

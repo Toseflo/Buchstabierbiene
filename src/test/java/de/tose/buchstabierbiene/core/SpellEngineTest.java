@@ -241,8 +241,10 @@ class SpellEngineTest {
                 // General "-stn" / "-ßtn" -> "<verb> du denn" & preposition+article contractions
                 {"bistn", "bist du denn"}, {"hastn", "hast du denn"}, {"willstn", "willst du denn"}, {"machstn", "machst du denn"}, {"kennstn", "kennst du denn"},
                 {"mitm", "mit dem"}, {"aufm", "auf dem"}, {"ausm", "aus dem"}, {"fürn", "für einen"}, {"aufn", "auf den"},
-                // General "-ma" -> "<stem> mal" contractions
+                // General "-ma" / "-mal" -> "<stem> mal" contractions
                 {"gibma", "gib mal"}, {"guckma", "guck mal"}, {"kuckma", "guck mal"},
+                {"kuckmal", "guck mal"}, {"kukmal", "guck mal"}, {"kokmal", "guck mal"},
+                {"sagmal", "sag mal"}, {"wartmal", "warte mal"}, {"kommal", "komm mal"},
                 {"machma", "mach mal"}, {"sagma", "sag mal"}, {"lassma", "lass mal"},
                 {"wartma", "warte mal"}, {"zeigma", "zeig mal"}, {"nochma", "noch mal"}, {"schonma", "schon mal"},
                 {"gehma", "geh mal"}, {"holma", "hol mal"}, {"fragma", "frag mal"}, {"bleibma", "bleib mal"},
