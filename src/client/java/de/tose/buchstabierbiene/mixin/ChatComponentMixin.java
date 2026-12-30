@@ -4,6 +4,7 @@ import de.tose.buchstabierbiene.BuchstabierbieneClient;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.NicknameStore;
 import de.tose.buchstabierbiene.ServerContextScanner;
+import de.tose.buchstabierbiene.ui.BeeChatBar;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -30,6 +31,7 @@ public abstract class ChatComponentMixin {
         ServerContextScanner.ensureSessionCurrent();
         String raw = message.getString();
         if (raw == null || raw.isBlank()) return;
+        BeeChatBar.observeIncomingChat(raw);
         var onlineSnapshot = ServerContextScanner.getOnlinePlayerNames();
         BuchstabierbieneClient.runAsyncIo(() -> {
             for (String learned : engine.observeIncomingChat(raw, onlineSnapshot)) {

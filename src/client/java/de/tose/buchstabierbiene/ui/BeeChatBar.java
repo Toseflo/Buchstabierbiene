@@ -100,8 +100,11 @@ public final class BeeChatBar {
 
     private record SentRecord(String normalizedBody, long timestampMs) {}
     private static final Deque<SentRecord> RECENT_SENT = new ArrayDeque<>();
+    private static volatile long lastOtherChatMs = 0L;
     private static final long REPEAT_SPAM_WINDOW_MS = 180_000L; // 3 min across intervening messages (e.g. "wo bleib...?", "???", "wo bleib...?")
+    private static final long PATIENCE_WINDOW_MS = 90_000L;     // 90s patience window for "?" / "???" pings with no reply yet
     private static final long BURST_SPAM_WINDOW_MS = 10_000L;   // >= 3 messages sent within 10s
+    private static final java.util.regex.Pattern QUESTION_PING_PATTERN = java.util.regex.Pattern.compile("^[?!.\\s]+$");
     private static final java.util.regex.Pattern PAIR_FLOOD_PATTERN = java.util.regex.Pattern.compile(
         "(?iu)([\\p{L}]{2})\\1{4,}"
     );
@@ -1075,15 +1078,58 @@ public final class BeeChatBar {
     }
 
     /**
-     * Gentle multi-message spam awareness:
-     * 1) Repeating the same >= 8-char message within 3 minutes (even across intervening messages like "???"), OR
-     * 2) Rapid-fire bursting (>= 3 messages sent within the last 10 seconds) while already typing another one.
+     * Records incoming chat activity from other players so the patience reminder resets
+     * as soon as someone else writes in chat. Ignores the echo of our own just-sent message.
+     */
+    public static void observeIncomingChat(String rawMessage) {
+        if (rawMessage == null || rawMessage.isBlank()) return;
+        Minecraft mc = Minecraft.getInstance();
+        String selfName = (mc != null && mc.player != null) ? mc.player.getGameProfile().name() : null;
+        if (selfName != null && !selfName.isEmpty()) {
+            String lowRaw = rawMessage.toLowerCase(Locale.GERMAN);
+            String lowSelf = selfName.toLowerCase(Locale.GERMAN);
+            if (lowRaw.contains(lowSelf + ":") || lowRaw.contains("<" + lowSelf + ">")) {
+                return;
+            }
+        }
+        SentRecord lastOwn = RECENT_SENT.peekLast();
+        long now = System.currentTimeMillis();
+        if (lastOwn != null && now - lastOwn.timestampMs < 2_500L
+                && rawMessage.toLowerCase(Locale.GERMAN).contains(lastOwn.normalizedBody)) {
+            return;
+        }
+        lastOtherChatMs = now;
+    }
+
+    /**
+     * Gentle multi-message spam & patience awareness:
+     * 1) Impatient "?" / "???" ping within 90s of own unanswered message (only when prev ended with "?" or >= 2 "?",
+     *    so fixing a forgotten "?" stays 100% quiet), OR
+     * 2) Repeating the same >= 8-char message within 3 minutes (even across intervening messages like "???"), OR
+     * 3) Rapid-fire bursting (>= 3 messages sent within the last 10 seconds) while already typing another one.
      */
     private static String detectMultiMessageSpamHint(String text, long now) {
         if (RECENT_SENT.isEmpty()) return null;
         int start = TextTokenizer.extractChatBodyStart(text);
         if (start < 0 || start >= text.length()) return null;
         String norm = text.substring(start).trim().replaceAll("\\s+", " ").toLowerCase(Locale.GERMAN);
+        if (norm.isEmpty()) return null;
+
+        if (norm.indexOf('?') >= 0 && QUESTION_PING_PATTERN.matcher(norm).matches()) {
+            SentRecord lastOwn = RECENT_SENT.peekLast();
+            if (lastOwn != null && now - lastOwn.timestampMs <= PATIENCE_WINDOW_MS
+                    && lastOtherChatMs < lastOwn.timestampMs) {
+                int qCount = 0;
+                for (int i = 0; i < norm.length(); i++) {
+                    if (norm.charAt(i) == '?') qCount++;
+                }
+                if (qCount >= 2 || lastOwn.normalizedBody.endsWith("?")) {
+                    return "Hab kurz Geduld — andere tippen oder lesen vielleicht gerade!";
+                }
+            }
+            return null;
+        }
+
         if (norm.length() < 2) return null;
 
         if (norm.length() >= 8) {

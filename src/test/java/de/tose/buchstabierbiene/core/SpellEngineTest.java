@@ -90,6 +90,7 @@ class SpellEngineTest {
         assertFalse(tstSugs.contains("zu"), () -> "'tst' must never suggest unrelated 'zu', got " + tstSugs);
         assertTrue(engine.suggest("btt").stream().map(SpellEngine.Suggestion::word).toList().contains("Bett"));
         assertTrue(engine.suggest("brg").stream().map(SpellEngine.Suggestion::word).toList().contains("Berg"));
+        assertTrue(engine.suggest("abgehot").stream().map(SpellEngine.Suggestion::word).toList().contains("abgeholt"));
 
         // Elementary-school "s-" for "sch-" onset reduction
         String[][] schCases = {
@@ -145,7 +146,7 @@ class SpellEngineTest {
 
     @Test
     void twoTierFamilyFriendlyFilterAndZeroFalsePositives() {
-        String[] swears = {"oh fuck bin in Lava", "wtf war das", "scheise mein Haus", "schaise", "fiken", "figgen", "kake", "schit", "f4ck", "sh1t", "shity", "fuking"};
+        String[] swears = {"oh fuck bin in Lava", "wtf war das", "scheise mein Haus", "schaise", "fiken", "figgen", "kake", "der kak regen", "schit", "f4ck", "sh1t", "shity", "fuking"};
         for (String s : swears) {
             var allHit = FamilyFriendlyFilter.check(s, FamilyFriendlyFilter.FilterMode.ALL);
             assertTrue(allHit.isPresent() && allHit.get().category() == FamilyFriendlyFilter.Category.SWEAR, () -> "ALL must catch SWEAR: " + s);

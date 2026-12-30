@@ -119,16 +119,18 @@ Da `de_word_frequency.txt` komplett kleingeschrieben ist und hunderte Nomen (`ho
      - `Nether` ✓ + `potal` → `Netherportal`
      - `geburz` + `tag` ✓ → `Geburtstag`
      - `fus` + `ball` ✓ → `Fußball`
-4. **Fast-Path, Scoring & Abstention:**
-   - Liegt bereits ein Split-, Kompositum- oder starker Phonetik-Treffer (`samePKey && dist <= 0.90` bzw. `dist <= 0.80` bei `Rang < 25.000`) vor, wird Hunspells FST-Fallback übersprungen.
-   - `score = dist + phoneticBonus + freqPen`; `isConfidentSuggestion` hält **83,7 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
+4. **Fast-Path, Einmal-Timeout, Scoring & Abstention:**
+   - Liegt bereits ein Split-, Kompositum-, `s- → sch-`-Anlaut- (`trySchOnsetCandidates`: `sule → Schule`, `slafen → schlafen`, `swert → Schwert`) oder starker Phonetik-Treffer (`samePKey && dist <= 0.90` bzw. `dist <= 0.80` bei `Rang < 25.000`) vor, wird Hunspells FST-Fallback komplett übersprungen (**< 1 ms**, ~95 % aller Fälle).
+   - Nur bei den verbleibenden ~5 % läuft Hunspell einmalig im Hintergrund mit einem `80 / 50 ms`-Timeout mit; das fertige Ergebnis landet im `suggestionCache` (bis 10.000 Einträge) und wird **einmalig flackerfrei** angezeigt — kein nachträgliches Umspringen.
+   - `score = dist + phoneticBonus + freqPen`; vokallose Konsonantenskelette (`isVowellessSingleVowelDrop`: `tst → Test`, `btt → Bett`, `brg → Berg`) erhalten einen gezielten Vokal-Auslassungs-Bonus; bei 1-Edit-Wörtern ≥ 6 Zeichen (`abgehot → abgeholt`) sind auch Top-50k-Partizipien als Zweit-/Drittvorschlag freigeschaltet, während weit entfernte Kurzwort-Trittbrettfahrer (`len <= 4 && dist > 1.05`, z. B. `tst → zu`) ausgefiltert werden.
+   - `isConfidentSuggestion` hält **83,7 %** unbekannter Phantasienamen (`Valoria`, `Sternenpfad`) komplett ruhig (`[]`).
 
 ---
 
 ## 6. Stufe 5: Dynamisches Tipp-Timing & sanfte Chat-Helfer (`AsyncSpellTracker.java` & `BeeChatBar.java`)
 
 - **Asynchrone Prüfung & adaptive Tipp-Pause (`AsyncSpellTracker.java`):**
-  - Chat (`BeeChatBar`) und Schilder (`BeeSignBar`) teilen sich einen Daemon-Thread mit `DEBOUNCE_MS = 35 ms` (0 ms Render-Thread-Lag).
+  - Chat (`BeeChatBar`), Schilder (`BeeSignBar`), Bücher (`BeeBookBar`) und Amboss (`BeeAnvilBar`) teilen sich einen Daemon-Thread mit `DEBOUNCE_MS = 35 ms` (0 ms Render-Thread-Lag).
   - Bei jedem Einzelzeichen-Tastendruck im Bereich `40..1.500 ms` aktualisiert `onTextChanged` den gleitenden Durchschnitt des Tipptempos (`avgKeystrokeMs = avgKeystrokeMs * 0.8 + dt * 0.2`, Startwert `450 ms`).
   - `currentTypingPauseMs() = Math.min(1_000L, Math.round(avgKeystrokeMs * 1.5))` wartet beim aktuell getippten Wort unter dem Cursor das **1,5-Fache der eigenen Tippgeschwindigkeit** ab — nach oben gedeckelt auf **`MAX_TYPING_PAUSE_MS = 1.000 ms`** und ohne künstliches Unterlimit. Sowohl Rechtschreib-Popups/Unterstreichungen (`isActivelyTyping`) als auch der Freundlichkeits-Hinweis (`visibleWarning`) erscheinen erst nach einem Leer-/Satzzeichen oder nach Ablauf dieser individuellen Tipp-Pause.
 - **Caps-Lock-Helfer mit natürlicher Groß-/Kleinschreibung (`BeeChatBar.isAccidentalCapsLock` & `SpellEngine.restoreNaturalCasing`):**
@@ -138,7 +140,10 @@ Da `de_word_frequency.txt` komplett kleingeschrieben ist und hunderte Nomen (`ho
 - **Zeichenflut- & Doppel-Nachrichten-Helfer (`isCharacterFlood`, `shortenCharacterFlood`, `isDuplicateRecentSend`):**
   - Greift ab **`>= 6` identischen Nicht-Leerzeichen am Stück** (`??????????`, `aaaaaaaaaaaaahhhhhhhhhhh`), bei **mehrfach gedehnten Wörtern** (ab `>= 4` überzähligen Wiederholungszeichen in Läufen `run >= 3`, sodass auch `hhhhhaaaaaaallllllooooooo` erkannt wird) sowie bei wiederholten Buchstabenpaaren und zeigt eine ruhige Bienen-Sprechblase mit **`[Kürzen]`**-Knopf + Live-**Hover-Vorschau** (kurze Gefühls-Dehnungen wie `soooo` oder `neiiin` bleiben unberührt).
   - **`[Kürzen]` mit Wörterbuch-Entdehnung:** Führt überdehnte Wörter per Wörterbuch-Abgleich direkt auf das echte Wort zurück (`hhhhhaaaaaaallllllooooooo` → `hallo`, `biiiiitttteeee!!!!!` → `bitte!!`) und kürzt reine Laut-/Satzzeichenfluten natürlich ein (`aaaaaaaaaaaaahhhhhhhhhhh` → `aaah`, `??????????` → `??`).
-  - Wird dieselbe Nachricht (`>= 8` Zeichen) innerhalb von `15 s` erneut getippt, erscheint ein ruhiger Doppel-Sende-Hinweis.
+  - **Mehrfach-Spam & Gedulds-Hinweis (`detectMultiMessageSpamHint` + `ChatComponentMixin`):**
+    - *Wiederholung:* Dieselbe Nachricht (`>= 8` Zeichen) innerhalb von **3 Minuten** (auch über dazwischenliegende `???` hinweg) → ruhiger Hinweis.
+    - *Schnellfeuer:* `>= 3` gesendete Nachrichten innerhalb von **10 Sekunden** → ruhiger Hinweis.
+    - *Geduld bei `?`/`???`:* Tippt das Kind innerhalb von **90 Sekunden** nach der eigenen letzten Nachricht (und **bevor ein anderer Spieler geantwortet hat**) ein `??`/`???` oder nach einer bereits mit `?` endenden Frage ein weiteres `?`, erinnert die Biene freundlich: *„Hab kurz Geduld — andere tippen oder lesen vielleicht gerade!“* (Ein vergessenes `?` nach einer Frage ohne `?` bleibt bewusst ruhig.)
 
 ---
 

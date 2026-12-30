@@ -600,13 +600,20 @@ public final class SpellEngine {
                     if (!sc.samePKey && !sc.word.contains(" ") && lower.length() <= 4 && sc.dist > 1.05) continue;
                     int rank = sc.word.contains(" ") ? 1_000 : phonetics.frequencyRank(sc.word);
                     int maxRank = (chosen.size() == 1) ? 20_000 : 8_000;
+                    // Allow 1-edit inflected/compound words (e.g. "abgehot" -> "abgeholt", rank ~24k) up to top 50k on >= 6-char inputs
+                    if (lower.length() >= 6 && sc.dist <= 1.05) {
+                        maxRank = Math.max(maxRank, 50_000);
+                    }
                     if (rank >= maxRank) continue;
 
                     double allowedGap;
+                    int bestRank = best.word.contains(" ") ? 1_000 : phonetics.frequencyRank(best.word);
                     if (best.samePKey && sc.samePKey) {
                         allowedGap = 0.45; // Genuine Grundschul homophones (seid/seit, fällt/fehlt, war/wahr)
-                    } else if (best.dist <= 0.25 && best.samePKey) {
-                        allowedGap = 0.25; // Very confident #1
+                    } else if (best.dist <= 0.25 && best.samePKey && bestRank < 50_000) {
+                        allowedGap = 0.25; // Very confident #1 (only for everyday words, not obscure Hunspell compounds like "Packkur")
+                    } else if (bestRank >= 50_000) {
+                        allowedGap = 0.60; // Obscure #1: keep common everyday / Minecraft alternatives visible!
                     } else if (best.dist > 0.60) {
                         allowedGap = 0.45; // Uncertain heavy typo: offer helpful alternatives
                     } else {
