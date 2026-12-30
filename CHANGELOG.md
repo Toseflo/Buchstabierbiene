@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an **Buchstabierbiene** werden hier dokumentiert.
 
+## [1.0.0-beta.3+mc26.3] — 2026-12-30
+
+### Hinzugefügt
+- **Gedulds-Hinweis im Chat** (`BeeChatBar` + `ChatComponentMixin`): Erinnert ruhig (*„Hab kurz Geduld — andere tippen oder lesen vielleicht gerade!“*), wenn ein Kind innerhalb von 90 s nach einer unbeantworteten eigenen Frage nochmal `?` oder `??`/`???` tippt — setzt sich automatisch zurück, sobald ein anderer Spieler schreibt, und bleibt bei vergessenen `?` am Satzende komplett still.
+- **Allgemeine Grundschul-Phonetik ausgebaut** (`SpellEngine`):
+  - **Konsonantenskelett mit fehlendem Vokal** (`tst → Test`, `btt → Bett`, `brg → Berg/Burg`, `hnd → Hand/Hund`, `knd → Kind`).
+  - **`s- → sch-`-Anlaut-Reduktion** (`sule → Schule`, `slafen → schlafen`, `snell → schnell`, `sreiben → schreiben`, `swert → Schwert`, `snee → Schnee`, `sön → schön`; Top-3 im blinden `s-→sch-`-Benchmark auf **88,0 %** gesteigert).
+  - **Top-50k-Freigabe für 1-Edit-Partizipien & Komposita** (`abgehot → abgeholt`, `lagerfeur → Lagerfeuer`; 2.445-Wörter-Blind-Benchmark Top-3 auf **98,1 %**).
+- **Wortlisten & Filter aus dem 1-Jahres-Log-Mining ergänzt**: `Villagern`, `Endermans`, `resetten`, `resettet`, `porten`, `ingame`, `Hytale`, `ChatGPT`, `big`, `game`, `jump` in den Allowlists; `letzen → letzten` in `colloquial_modes.txt [force_flag]`; `kak` in `unfriendly_filter.txt [swear_exact]` (Stufe *STRENG*).
+- **`Cube-Nation`** neben `Tose` als offiziellen Autor in `fabric.mod.json` eingetragen.
+
+### Behoben & Verbessert
+- **Bessere Abstention & Zweitvorschlag-Filterung**: Entfernte Kurzwort-Trittbrettfahrer (`tst → zu`) und seltene Geister-Komposita bei Phantasienamen (`Nebelreich → Hebelreich`, `Funkelreich → Dunkelreich`, `Westeria → Westeier`) werden zuverlässig ausgefiltert (**85,3 %** Ruhe-Quote auf 300 Phantasienamen).
+- **Deterministisches Hunspell-Fallback (`80/50 ms`) & `allowedGap`-Schutz**: Seltene Hunspell-Wörter (> Top 50k, z. B. `Packkur`) verdrängen keine echten Minecraft-/Alltagswörter (`Parkour`) mehr; vollständiges JUnit-Fehlerlogging in `build.gradle`.
+
 ## [1.0.0-beta.2+mc26.3] — 2026-12-29
 
 ### Hinzugefügt

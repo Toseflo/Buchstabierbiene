@@ -137,6 +137,7 @@ Ender
 Enderauge
 Enderchest
 Enderman
+Endermans
 Endermen
 Endermite
 Enderperle
@@ -250,6 +251,7 @@ Icicles
 Illager
 Impaling
 Infinity
+ingame
 insta
 invi
 Island
@@ -373,6 +375,7 @@ plots
 Plotwelt
 Plugin
 Plugins
+porten
 Prismarin
 Prismarinziegel
 protection
@@ -389,6 +392,8 @@ Redstone
 Redstonefackel
 redstoner
 repeater
+resetten
+resettet
 Resourcepack
 Resourcepacks
 Respawn
@@ -501,6 +506,7 @@ Verdorrung
 Verweiltrank
 Verwüster
 Villager
+Villagern
 vote
 Warden
 warp

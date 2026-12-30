@@ -91,6 +91,8 @@ class SpellEngineTest {
         assertTrue(engine.suggest("btt").stream().map(SpellEngine.Suggestion::word).toList().contains("Bett"));
         assertTrue(engine.suggest("brg").stream().map(SpellEngine.Suggestion::word).toList().contains("Berg"));
         assertTrue(engine.suggest("abgehot").stream().map(SpellEngine.Suggestion::word).toList().contains("abgeholt"));
+        assertTrue(engine.suggest("lagerfeur").stream().map(SpellEngine.Suggestion::word).toList().contains("Lagerfeuer"));
+        assertTrue(engine.suggest("letzen").stream().map(SpellEngine.Suggestion::word).toList().contains("letzten"));
 
         // Elementary-school "s-" for "sch-" onset reduction
         String[][] schCases = {
@@ -134,6 +136,7 @@ class SpellEngineTest {
             "Erfrorener", "Frostbite", "Packeisziegel", "Schneeziegel", "Kalzitsäule", "Kalzitziegel", "Flurry",
             "wc", "tv", "öm", "äm", "bzw", "usw", "lapis", "enderchest",
             "farme", "farmst", "crafte", "craftet", "sneake", "sneakt", "tradet", "lootet",
+            "Villagern", "Endermans", "resetten", "resettet", "porten", "ingame", "Hytale", "ChatGPT", "big", "game", "jump",
             "Bedwars", "Roblox", "Capybara", "hundi", "pferdi"
         };
         for (String w : accepted) {

@@ -685,14 +685,20 @@ public final class SpellEngine {
         if (rank < 50_000) {
             return dist <= 1.35 && ratio <= 0.22;
         }
-        // Rare / non-top-50k word (e.g. "Blickbude", "Obstdia", "Diakonik"):
-        // allow tiny phonetic slips OR single missing/extra letter on long compounds with matching first letter ("lagerfeur"->"Lagerfeuer")
+        // Rare / non-top-50k word (e.g. "Blickbude", "Westeier", "Hebelreich", "Frostgrad"):
+        // require matching initial letter so fantasy names with different onset ("Nebelreich"->"Hebelreich") stay quiet!
         boolean sameFirst = !lower.isEmpty() && !candidate.isEmpty()
             && lower.charAt(0) == Character.toLowerCase(candidate.charAt(0));
-        if (sameFirst && len >= 9 && Math.abs(len - candidate.length()) == 1 && dist <= 1.0 && ratio <= 0.12) {
+        if (!sameFirst) {
+            return false;
+        }
+        if (samePKey) {
+            return dist <= 0.65 && ratio <= 0.12;
+        }
+        if (len >= 9 && Math.abs(len - candidate.length()) == 1 && dist <= 1.0 && ratio <= 0.12) {
             return true;
         }
-        return dist <= 0.75 && ratio <= 0.14;
+        return dist <= 0.72 && ratio <= 0.12;
     }
 
     /**

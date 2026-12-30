@@ -6,6 +6,7 @@ aqua
 back
 bee
 best
+big
 book
 bot
 buff
@@ -34,6 +35,7 @@ fox
 free
 full
 fun
+game
 gem
 gold
 good
@@ -44,6 +46,7 @@ hero
 holy
 iron
 joke
+jump
 king
 lava
 lets
