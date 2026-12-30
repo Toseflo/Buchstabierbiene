@@ -209,4 +209,49 @@ class SpellEngineTest {
         assertFalse(diff.get(2).changed());
         assertEquals("hule", diff.get(2).text());
     }
+
+    @Test
+    void colloquialAndDialectCorrectionsInStrictMode() {
+        SpellEngine.Strictness prev = engine.getStrictness();
+        try {
+            engine.setStrictness(SpellEngine.Strictness.STRICT);
+            String[][] cases = {
+                // Ultrashort dialect & everyday forms
+                {"dat", "das"}, {"det", "das"}, {"dit", "das"}, {"wat", "was"},
+                {"ick", "ich"}, {"icke", "ich"}, {"ik", "ich"},
+                {"ham", "haben"}, {"hab", "habe"}, {"ma", "mal"}, {"nix", "nichts"}, {"un", "und"},
+                {"nem", "einem"}, {"nen", "einen"}, {"ner", "einer"}, {"nh", "eine"},
+                {"wär", "wäre"}, {"wärn", "wären"}, {"gehn", "gehen"}, {"schaun", "schauen"},
+                // Colloquial abbreviations & clitics
+                {"bissel", "bisschen"}, {"bissl", "bisschen"}, {"eigl", "eigentlich"},
+                {"trz", "trotzdem"}, {"trzd", "trotzdem"}, {"tzd", "trotzdem"},
+                {"iwas", "irgendwas"}, {"iwi", "irgendwie"}, {"iwie", "irgendwie"},
+                {"iwo", "irgendwo"}, {"iwann", "irgendwann"}, {"iwer", "irgendwer"},
+                {"garnix", "gar nichts"}, {"naja", "na ja"}, {"nagut", "na gut"},
+                {"hamwa", "haben wir"}, {"simma", "sind wir"},
+                {"isser", "ist er"}, {"isses", "ist es"}, {"isso", "ist so"},
+                {"habs", "habe es"}, {"gehts", "geht's"}, {"gibts", "gibt's"}, {"funst", "funktioniert"},
+                // General "-ma" -> "<stem> mal" contractions
+                {"gibma", "gib mal"}, {"guckma", "guck mal"}, {"kuckma", "guck mal"},
+                {"machma", "mach mal"}, {"sagma", "sag mal"}, {"lassma", "lass mal"},
+                {"wartma", "warte mal"}, {"zeigma", "zeig mal"}, {"nochma", "noch mal"}, {"schonma", "schon mal"},
+                {"gehma", "geh mal"}, {"holma", "hol mal"}, {"fragma", "frag mal"}, {"bleibma", "bleib mal"},
+                // General "-ste" / "-ßte" -> "<verb> du" contractions
+                {"biste", "bist du"}, {"haste", "hast du"}, {"gehste", "gehst du"},
+                {"machste", "machst du"}, {"sagste", "sagst du"}, {"kannste", "kannst du"},
+                {"kommste", "kommst du"}, {"willste", "willst du"}, {"siehste", "siehst du"},
+                {"brauchste", "brauchst du"}, {"denkste", "denkst du"}, {"findste", "findest du"},
+                {"glaubste", "glaubst du"}, {"bekommste", "bekommst du"}, {"kriegste", "kriegst du"},
+                {"weisste", "weißt du"}, {"weißte", "weißt du"}, {"guckste", "guckst du"}, {"hörste", "hörst du"}
+            };
+            for (String[] pair : cases) {
+                assertFalse(engine.isAccepted(pair[0], Set.of()), () -> "STRICT must flag '" + pair[0] + "'");
+                List<String> sugs = engine.suggest(pair[0]).stream().map(SpellEngine.Suggestion::word).toList();
+                assertFalse(sugs.isEmpty(), () -> "'" + pair[0] + "' returned empty suggestions");
+                assertEquals(pair[1], sugs.get(0), () -> "'" + pair[0] + "' expected Top-1 '" + pair[1] + "', got " + sugs);
+            }
+        } finally {
+            engine.setStrictness(prev);
+        }
+    }
 }

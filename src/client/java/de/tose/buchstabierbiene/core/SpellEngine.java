@@ -72,7 +72,11 @@ public final class SpellEngine {
         "[\\p{L}\\p{N}'’]+", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS
     );
 
-    private record SplitCandidate(String phrase, int worstRank, int spaces) {}
+    private static final Set<String> NON_VERB_ST_STEMS = Set.of(
+        "erst", "letzt", "meist", "nächst", "fest", "fast", "rest", "test", "gast", "kost", "lust", "mist", "post", "rost", "west", "ost"
+    );
+
+    private record SplitCandidate(String phrase, int worstRank, int spaces, double dist) {}
 
     private volatile Hunspell deHunspell;
     private volatile Suggester deSuggester;
@@ -548,7 +552,7 @@ public final class SpellEngine {
             double phoneticBonus;
             int rank;
             if (split != null) {
-                dist = (split.spaces() == 1) ? 0.52 : 0.72;
+                dist = split.dist();
                 samePKey = false;
                 phoneticBonus = 0.0;
                 rank = split.worstRank();
@@ -976,7 +980,7 @@ public final class SpellEngine {
 
             String phrase = leftCanon + " " + rightWord;
             if (phonetics.isBlockedSuggestion(phrase)) continue;
-            out.put(phrase, new SplitCandidate(phrase, Math.max(leftRank, rightRank), 1));
+            out.put(phrase, new SplitCandidate(phrase, Math.max(leftRank, rightRank), 1, 0.52));
         }
 
         // 2. Three-word prepositional phrases ("aufjedenfall" -> "auf jeden Fall", "aufkeinenfall" -> "auf keinen Fall")
@@ -1000,11 +1004,88 @@ public final class SpellEngine {
                     if (endRank >= 6_000 || !deHunspell.spell(capEnd)) continue;
                     String phrase = prep + " " + mid + " " + capEnd;
                     if (phonetics.isBlockedSuggestion(phrase)) continue;
-                    out.put(phrase, new SplitCandidate(phrase, Math.max(prepRank, Math.max(midRank, endRank)), 2));
+                    out.put(phrase, new SplitCandidate(phrase, Math.max(prepRank, Math.max(midRank, endRank)), 2, 0.72));
                 }
             }
         }
+
+        // 3. Spoken German colloquial contractions:
+        //    a) "-ma" -> "<imperative/adverb> mal" ("guckma" -> "guck mal", "machma" -> "mach mal", "schonma" -> "schon mal")
+        //    b) "-ste" / "-ßte" -> "<2nd-sg-verb> du" ("biste" -> "bist du", "haste" -> "hast du", "gehste" -> "gehst du", "weisste" -> "weißt du")
+        addColloquialContractionSplits(lower, out);
         return out;
+    }
+
+    private void addColloquialContractionSplits(String lower, Map<String, SplitCandidate> out) {
+        int len = lower.length();
+        if (len < 5) return;
+
+        // 3a. "-ma" -> "<stem> mal"
+        if (lower.endsWith("ma")) {
+            String stem = lower.substring(0, len - 2);
+            if (stem.equals("kuck")) {
+                out.put("guck mal", new SplitCandidate("guck mal", 400, 1, 0.12));
+            } else if (stem.equals("wart")) {
+                out.put("warte mal", new SplitCandidate("warte mal", 400, 1, 0.12));
+            } else if (stem.length() >= 3) {
+                boolean stemOk = deHunspell.spell(stem);
+                boolean stemEOk = !stemOk && deHunspell.spell(stem + "e");
+                if (stemOk || stemEOk) {
+                    String lookup = stemOk ? stem : (stem + "e");
+                    String canon = phonetics.canonicalCasing(lookup).orElse(lookup);
+                    boolean lowerWord = Character.isLowerCase(canon.charAt(0));
+                    int rank = Math.min(bestWordOrRootRank(lookup), phonetics.frequencyRank(stem + "en"));
+                    if ((lowerWord || deHunspell.spell(stem + "en")) && rank < 35_000) {
+                        String phrase = stem + " mal";
+                        if (!phonetics.isBlockedSuggestion(phrase)) {
+                            out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.12));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3b. "-ste" / "-ßte" -> "<verb> du"
+        if (lower.endsWith("ste") || lower.endsWith("ßte")) {
+            String verb = null;
+            String v1 = lower.substring(0, len - 1);
+            if (deHunspell.spell(v1)) {
+                verb = v1;
+            } else if (v1.contains("ss")) {
+                String withEszett = v1.replace("ss", "ß");
+                if (deHunspell.spell(withEszett)) {
+                    verb = withEszett;
+                }
+            }
+            if (verb == null && lower.endsWith("ste")) {
+                String v2 = lower.substring(0, len - 3) + "est";
+                if (deHunspell.spell(v2)) {
+                    verb = v2;
+                }
+            }
+            if (verb != null && !NON_VERB_ST_STEMS.contains(verb)) {
+                String canon = phonetics.canonicalCasing(verb).orElse(verb);
+                int rank = bestWordOrRootRank(verb);
+                if (Character.isLowerCase(canon.charAt(0)) && rank < 35_000) {
+                    String phrase = verb + " du";
+                    if (!phonetics.isBlockedSuggestion(phrase)) {
+                        out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.12));
+                    }
+                }
+            }
+        }
+    }
+
+    private int bestWordOrRootRank(String lowerWord) {
+        int best = phonetics.frequencyRank(lowerWord);
+        try {
+            for (String root : deHunspell.getRoots(lowerWord)) {
+                if (!root.isEmpty() && Character.isLowerCase(root.charAt(0))) {
+                    best = Math.min(best, phonetics.frequencyRank(root));
+                }
+            }
+        } catch (Exception ignored) {}
+        return best;
     }
 
     /**
