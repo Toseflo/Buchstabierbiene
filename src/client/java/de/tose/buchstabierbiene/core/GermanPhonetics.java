@@ -372,10 +372,11 @@ public final class GermanPhonetics {
             for (int j = 1; j <= n; j++) {
                 char cb = b.charAt(j - 1);
                 double subCost = (ca == cb) ? 0.0 : substitutionCost(ca, cb);
-                // Context-sensitive vocalized postvocalic r <-> a ("tuam"<->"Turm", "doaf"<->"Dorf", "featig"<->"fertig")
-                if (subCost > 0.25 && ((ca == 'r' && cb == 'a' && i > 1 && isVowel(a.charAt(i - 2)) && (i == m || !isVowel(a.charAt(i))))
-                        || (cb == 'r' && ca == 'a' && j > 1 && isVowel(b.charAt(j - 2)) && (j == n || !isVowel(b.charAt(j)))))) {
+                // Directional vocalized postvocalic r -> a: kid writes 'a' for 'r' ("tuam"->"Turm", "doaf"->"Dorf", "featig"->"fertig")
+                if (subCost > 0.25 && cb == 'r' && ca == 'a' && j > 1 && isVowel(b.charAt(j - 2)) && (j == n || !isVowel(b.charAt(j)))) {
                     subCost = 0.25;
+                } else if (subCost > 0.65 && ca == 'r' && cb == 'a' && i > 1 && isVowel(a.charAt(i - 2)) && (i == m || !isVowel(a.charAt(i)))) {
+                    subCost = 0.65;
                 }
                 // Context-sensitive -tion <-> -zion/-sion ("Funkzion"<->"Funktion", "Stazion"<->"Station")
                 if (subCost > 0.20 && ((ca == 't' && (cb == 'z' || cb == 's') && a.startsWith("ion", i))
@@ -388,7 +389,7 @@ public final class GermanPhonetics {
                     : ((ca == 'h' && i > 1 && isVowel(a.charAt(i - 2)))
                         || (ca == 'r' && i > 2 && a.charAt(i - 2) == 'h' && isVowel(a.charAt(i - 3)) && (i == m || !isVowel(a.charAt(i))))
                         || (ca == 'e' && i > 1 && a.charAt(i - 2) == 'i' && !(i > 2 && a.charAt(i - 3) == 'e'))) ? 0.30
-                    : isClusterDroppedTd(a, i - 1) ? 0.35 : 1.0;
+                    : 1.0;
                 double insCost = (j > 1 && cb == b.charAt(j - 2)) ? 0.20
                     : (cb == 't' && j + 2 <= n && b.charAt(j) == 's' && (b.charAt(j + 1) == 'c' || b.charAt(j + 1) == 'h')) ? 0.25
                     : (cb == 'e' && j > 1 && b.charAt(j - 2) == 'h' && j < n && (b.charAt(j) == 'r' || b.charAt(j) == 't')) ? 0.18
@@ -407,14 +408,14 @@ public final class GermanPhonetics {
                     best = Math.min(best, dp[i - 2][j - 2] + 0.5);
                 }
 
-                // 2-to-1 multigraph (a[i-2..i] <-> b[j-1])
+                // 2-to-1 multigraph (typed 2 chars -> cand 1 char; kidReduction=false)
                 if (i >= 2) {
-                    double c21 = multigraph2to1(a.charAt(i - 2), ca, cb, i > 2 ? a.charAt(i - 3) : 0);
+                    double c21 = multigraph2to1(a.charAt(i - 2), ca, cb, i > 2 ? a.charAt(i - 3) : 0, false);
                     if (c21 < 9.0) best = Math.min(best, dp[i - 2][j - 1] + c21);
                 }
-                // 1-to-2 multigraph (a[i-1] <-> b[j-2..j])
+                // 1-to-2 multigraph (typed 1 char -> cand 2 chars; kidReduction=true)
                 if (j >= 2) {
-                    double c12 = multigraph2to1(b.charAt(j - 2), cb, ca, j > 2 ? b.charAt(j - 3) : 0);
+                    double c12 = multigraph2to1(b.charAt(j - 2), cb, ca, j > 2 ? b.charAt(j - 3) : 0, true);
                     if (c12 < 9.0) best = Math.min(best, dp[i - 1][j - 2] + c12);
                 }
                 // 2-to-2 multigraph (a[i-2..i] <-> b[j-2..j])
@@ -453,11 +454,11 @@ public final class GermanPhonetics {
         return dp[m][n];
     }
 
-    private static double multigraph2to1(char p1, char p2, char single, char beforeP1) {
+    private static double multigraph2to1(char p1, char p2, char single, char beforeP1, boolean kidReduction) {
         if (p1 == 's' && p2 == 's' && single == 'ß') return 0.15;
         if (p1 == 'c' && p2 == 'k' && single == 'k') return 0.20;
         if (p1 == 't' && p2 == 'z' && single == 'z') return 0.20;
-        if (p1 == 'i' && p2 == 'e' && single == 'i') return 0.20;
+        if (p1 == 'i' && p2 == 'e' && single == 'i' && beforeP1 != 'e' && beforeP1 != 'a') return 0.20;
         if (p1 == 'o' && p2 == 'u' && single == 'u') return 0.25;
         if (isVowel(p1) && p2 == 'h' && single == p1) return 0.20;
         if (p1 == 't' && p2 == 's' && single == 'z') return 0.25;
@@ -466,15 +467,15 @@ public final class GermanPhonetics {
         if (p1 == 'p' && p2 == 'h' && single == 'f') return 0.25;
         if (p1 == 't' && p2 == 'h' && (single == 't' || single == 'd')) return (single == 't') ? 0.25 : 0.35;
         if (p1 == 'd' && p2 == 't' && single == 't') return 0.25;
-        if (p1 == 'e' && p2 == 'l' && single == 'l' && beforeP1 != 0 && !isVowel(beforeP1)) return 0.30;
-        if (p1 == 'e' && p2 == 'n' && single == 'n' && beforeP1 != 0 && (!isVowel(beforeP1) || beforeP1 == 'u')) return 0.28;
-        if (p1 == 'n' && p2 == 'g' && single == 'n') return 0.30;
+        if (p1 == 'e' && p2 == 'l' && single == 'l' && beforeP1 != 0 && !isVowel(beforeP1)) return kidReduction ? 0.30 : 0.35;
+        if (p1 == 'e' && p2 == 'n' && single == 'n' && beforeP1 != 0 && (!isVowel(beforeP1) || beforeP1 == 'u')) return kidReduction ? 0.28 : 10.0;
+        if (p1 == 'n' && p2 == 'g' && single == 'n') return kidReduction ? 0.30 : 10.0;
         if (p1 == 'c' && p2 == 'h' && single == 'g') return (beforeP1 == 'i') ? 0.25 : 0.40;
         if (p1 == 'c' && p2 == 'h' && single == 'h') return 0.30;
         if (p1 == 'c' && p2 == 'h' && single == 'c') return 0.25;
         if (p1 == 'e' && p2 == 'r' && single == 'a') return 0.30;
         if ((p1 == 'k' || p1 == 'g') && p2 == 's' && single == 'x') return 0.30;
-        if (isVowel(p1) && p2 == 'r' && single == p1) return 0.30;
+        if (isVowel(p1) && p2 == 'r' && single == p1) return kidReduction ? 0.35 : 10.0;
         return 10.0;
     }
 

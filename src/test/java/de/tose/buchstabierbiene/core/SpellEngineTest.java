@@ -266,4 +266,88 @@ class SpellEngineTest {
             engine.setStrictness(prev);
         }
     }
+
+    @Test
+    void contextualGrammarAndValidCompoundJoining() {
+        // 1a. "du" + 2nd-person verb congruence
+        String[][] ctxFixes = {
+            {"wat macht du da", "machst"},
+            {"du macht das gut", "machst"},
+            {"du spielt minecraft", "spielst"},
+            {"wo bis du", "bist"},
+            {"was spiel du", "spielst"},
+            {"du ist nett", "bist"},
+            {"du hat recht", "hast"},
+            {"hat du zeit", "hast"},
+            // 1b. "seid" <-> "seit"
+            {"wo seit ihr", "seid"},
+            {"ihr seit cool", "seid"},
+            {"seit ihr da", "seid"},
+            {"ich bin seid gestern da", "seit"},
+            {"seid 2 stunden", "seit"},
+            {"seid zwei tagen", "seit"},
+            {"ich bin seid heute hier", "seit"}
+        };
+        for (String[] tc : ctxFixes) {
+            List<SpellEngine.Issue> issues = engine.checkMessage(tc[0], Set.of());
+            assertTrue(issues.stream().anyMatch(iss -> iss.suggestions().stream().anyMatch(s -> s.word().equalsIgnoreCase(tc[1]))),
+                () -> "Context check failed for '" + tc[0] + "' expected '" + tc[1] + "', got " + issues);
+        }
+
+        // Zero false positives on valid sentences
+        String[] validSentences = {
+            "hast du bestellt",
+            "bist du verwirrt",
+            "du gut",
+            "nicht du",
+            "er kommt du auch",
+            "das stimmt du hast recht",
+            "ich warte bis du kommst",
+            "Mach du das!",
+            "du bis morgen",
+            "seit ihr da seid macht es Spaß",
+            "ich helfe ihr seit gestern",
+            "ihr seid gestern gekommen",
+            "Seid heute pünktlich!",
+            // Valid non-compound noun/verb pairs
+            "ein glas wasser",
+            "ein block holz",
+            "heute abend essen",
+            "ein haus bauen",
+            "ich brauche holz stein und eisen",
+            "gut nacht",
+            "viel spaß"
+        };
+        for (String s : validSentences) {
+            List<SpellEngine.Issue> issues = engine.checkMessage(s, Set.of());
+            assertTrue(issues.isEmpty(), () -> "False positive on valid sentence '" + s + "': " + issues);
+        }
+
+        // 2. Valid split-compound joining ("ein baum haus" -> "Baumhaus", "auf dem spiel platz" -> "Spielplatz")
+        String[][] compoundJoins = {
+            {"ein baum haus", "Baumhaus"},
+            {"auf dem spiel platz", "Spielplatz"},
+            {"mein diamant schwert", "Diamantschwert"},
+            {"das nether portal", "Netherportal"}
+        };
+        for (String[] tc : compoundJoins) {
+            List<SpellEngine.Issue> issues = engine.checkMessage(tc[0], Set.of());
+            assertTrue(issues.stream().anyMatch(iss -> iss.joinedCompound()
+                    && !iss.suggestions().isEmpty() && iss.suggestions().get(0).word().equals(tc[1])),
+                () -> "Split-compound join failed for '" + tc[0] + "' expected '" + tc[1] + "', got " + issues);
+        }
+
+        // 3. Morphological "-e" -> "-en" plural ("Papageie" -> "Papageien", "Diamante" -> "Diamanten")
+        String[][] plurals = {
+            {"Papageie", "Papageien"},
+            {"Diamante", "Diamanten"},
+            {"Elefante", "Elefanten"},
+            {"Pirate", "Piraten"}
+        };
+        for (String[] tc : plurals) {
+            List<String> sugs = engine.suggest(tc[0]).stream().map(SpellEngine.Suggestion::word).toList();
+            assertFalse(sugs.isEmpty(), () -> "'" + tc[0] + "' returned empty suggestions");
+            assertEquals(tc[1], sugs.get(0), () -> "'" + tc[0] + "' expected Top-1 '" + tc[1] + "', got " + sugs);
+        }
+    }
 }

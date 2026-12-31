@@ -308,7 +308,7 @@ public final class SpellEngine {
                 boolean tokNeedsFix = !tokOk && !isEnglishWordInEnglishContext(tokens, i);
                 boolean nextNeedsFix = !nextOk && !isEnglishWordInEnglishContext(tokens, i + 1);
                 // Only consider joining if separated by a single space and at least one token is genuinely misspelled
-                if ((tokNeedsFix || nextNeedsFix) && next.start() - tok.end() == 1) {
+                if ((tokNeedsFix || nextNeedsFix) && next.start() - tok.end() == 1 && text.charAt(tok.end()) == ' ') {
                     Optional<String> joined = tryJoinCompound(tok.text(), next.text());
                     if (joined.isPresent()) {
                         String corr = joined.get();
@@ -321,10 +321,34 @@ public final class SpellEngine {
                         i += 2;
                         continue;
                     }
+                } else if (tokOk && nextOk && strictness != Strictness.RELAXED
+                        && next.start() - tok.end() == 1 && text.charAt(tok.end()) == ' ') {
+                    Optional<String> joinedValid = tryJoinValidCompound(tokens, i, text, playerNames);
+                    if (joinedValid.isPresent()) {
+                        String corr = joinedValid.get();
+                        String typedPair = text.substring(tok.start(), next.end());
+                        Suggestion sug = new Suggestion(
+                            corr,
+                            WordDiff.diff(typedPair, corr)
+                        );
+                        issues.add(new Issue(tok.start(), next.end(), typedPair, true, List.of(sug)));
+                        i += 2;
+                        continue;
+                    }
                 }
             }
 
-            if (!tokOk) {
+            if (tokOk) {
+                Optional<String> ctxFix = tryContextualWordFix(tokens, i, text);
+                if (ctxFix.isPresent()) {
+                    String corr = ctxFix.get();
+                    Suggestion baseSug = new Suggestion(corr, WordDiff.diff(tok.text().toLowerCase(Locale.GERMAN), corr));
+                    List<Suggestion> cased = applyInputCase(tok.text(), List.of(baseSug));
+                    if (!cased.isEmpty() && !cased.get(0).word().equals(tok.text())) {
+                        issues.add(new Issue(tok.start(), tok.end(), tok.text(), false, cased));
+                    }
+                }
+            } else {
                 // Context-aware colloquial verb+clitic acceptance ("ich hols", "hols mir", "hols kurz" = "hole es",
                 // whereas "kein hols" / "gib mir hols" flags "hols" -> "Holz")
                 if (isContextualVerbClitic(tokens, i)) {
@@ -460,7 +484,10 @@ public final class SpellEngine {
     public List<Suggestion> suggest(String word) {
         if (!ready || word == null || word.isBlank()) return List.of();
         String lower = word.toLowerCase(Locale.GERMAN);
-        List<Suggestion> cached = suggestionCache.get(lower);
+        boolean inputTitleCase = Character.isUpperCase(word.charAt(0))
+            && (word.length() < 3 || !word.equals(word.toUpperCase(Locale.GERMAN)));
+        String cacheKey = (inputTitleCase ? "T:" : "L:") + lower;
+        List<Suggestion> cached = suggestionCache.get(cacheKey);
         if (cached != null) return applyInputCase(word, cached);
 
         // 1. Curated Grundschul overrides (highest priority — if unambiguous, return ONLY the clear override(s)!)
@@ -474,20 +501,20 @@ public final class SpellEngine {
                 .map(w -> new Suggestion(w, WordDiff.diff(lower, w)))
                 .toList();
             if (suggestionCache.size() < 10_000) {
-                suggestionCache.put(lower, direct);
+                suggestionCache.put(cacheKey, direct);
             }
             return applyInputCase(word, direct);
         }
 
         // 2. Gather deduplicated candidates from German phonetic index, merged-word splitter, compound splitter, and (only if needed!) Hunspell
         LinkedHashSet<String> candidatePool = new LinkedHashSet<>();
-        Map<String, SplitCandidate> splitCandidates = trySplitMergedWords(lower);
+        Map<String, SplitCandidate> splitCandidates = trySplitMergedWords(lower, inputTitleCase);
         candidatePool.addAll(splitCandidates.keySet());
 
         // Elementary-school "s-" for "sch-" onset reduction ("sule"->"Schule", "slafen"->"schlafen", "snell"->"schnell", "swert"->"Schwert")
         // plus spoken "i-" -> "irgend-" ("iwann", "iwas", "iwer", "iwi", "iwie", "iwo") and dropped-e verb infinitives ("gehn", "baun", "schaun")
-        Map<String, Double> schOnsetCandidates = new LinkedHashMap<>(trySchOnsetCandidates(lower));
-        addColloquialSingleWordCandidates(lower, schOnsetCandidates);
+        Map<String, Double> schOnsetCandidates = new LinkedHashMap<>(trySchOnsetCandidates(lower, inputTitleCase));
+        addColloquialSingleWordCandidates(lower, inputTitleCase, schOnsetCandidates);
         candidatePool.addAll(schOnsetCandidates.keySet());
 
         String pKeyInput = GermanPhonetics.grundschulKey(lower);
@@ -598,7 +625,7 @@ public final class SpellEngine {
         List<String> chosen = new ArrayList<>();
         if (!sorted.isEmpty()) {
             ScoredCand best = sorted.get(0);
-            if (isConfidentSuggestion(lower, best.word, best.dist, best.samePKey)) {
+            if (isConfidentSuggestion(lower, inputTitleCase, best.word, best.dist, best.samePKey)) {
                 chosen.add(best.word);
                 for (int i = 1; i < sorted.size() && chosen.size() < 3; i++) {
                     ScoredCand sc = sorted.get(i);
@@ -640,7 +667,7 @@ public final class SpellEngine {
             .toList();
 
         if (suggestionCache.size() < 10_000) {
-            suggestionCache.put(lower, result);
+            suggestionCache.put(cacheKey, result);
         }
         return applyInputCase(word, result);
     }
@@ -670,31 +697,68 @@ public final class SpellEngine {
      * server worlds, or unknown proper nouns (e.g. "Minera" -> "meiner", "Craftopia" -> "Topograf",
      * "Klickbude" -> "Blickbude"). Better to stay quiet than suggest nonsense!
      */
-    private boolean isConfidentSuggestion(String lower, String candidate, double dist, boolean samePKey) {
+    private boolean isConfidentSuggestion(String lower, boolean inputTitleCase, String candidate, double dist, boolean samePKey) {
         if (candidate.contains(" ")) {
             return true;
         }
         int rank = phonetics.frequencyRank(candidate);
         int len = Math.max(1, lower.length());
         double ratio = dist / len;
-        if (samePKey && dist <= 1.60 && rank < 50_000) {
-            return true;
+        boolean candCapitalized = !candidate.isEmpty() && Character.isUpperCase(candidate.charAt(0));
+        boolean sameFirst = !lower.isEmpty() && !candidate.isEmpty()
+            && lower.charAt(0) == Character.toLowerCase(candidate.charAt(0));
+        boolean samePhoneticOnset = !lower.isEmpty() && !candidate.isEmpty()
+            && isPhoneticOnsetPair(lower.charAt(0), Character.toLowerCase(candidate.charAt(0)));
+
+        // 1. TitleCase input with non-German / fantasy-name morphology (-ia, -is, -us, -os, -on, -or, -ar, -an, -ir, -ax/ix/ox/ex)
+        if (inputTitleCase && hasFantasyNameEnding(lower)) {
+            if (!samePhoneticOnset) return false;
+            if (samePKey) {
+                return rank < 15_000 && dist <= 0.85 && ratio <= 0.18;
+            }
+            if (rank < 10_000) return dist <= 0.95 && ratio <= 0.18;
+            if (rank < 50_000) return dist <= 0.75 && ratio <= 0.14;
+            return sameFirst && dist <= 0.65 && ratio <= 0.12;
         }
-        // Very short typos of top-1000 everyday words ("ws"->"was", "ds"->"das", "ic"->"ich"):
-        // 1-char edit has high ratio (1.0/2 = 0.50), so allow dist <= 1.0 directly for short words!
+
+        // 2. TitleCase input matching a lowercase German word (sentence-start typo vs. fantasy name colliding with verb/adj/adv)
+        if (inputTitleCase && !candCapitalized) {
+            if (samePKey) {
+                return rank < 15_000 && dist <= 1.15 && (len <= 5 ? dist <= 0.85 : ratio <= 0.24);
+            }
+            if (!samePhoneticOnset) return false;
+            if (rank < 10_000) return dist <= 1.25 && ratio <= 0.22;
+            if (rank < 50_000) return dist <= 0.90 && ratio <= 0.16;
+            return false;
+        }
+
+        // 3. Same Grundschul phonetic key (with length/ratio guard so reverse-direction collapses like Targ->Tag, Soren->Zorn fail)
+        if (samePKey) {
+            double maxSamePKeyDist = (len >= 7) ? 1.50 : (len <= 5 ? 0.90 : 1.25);
+            if (rank < 15_000 && dist <= maxSamePKeyDist && (len <= 5 || ratio <= 0.24)) {
+                return true;
+            }
+            if (rank < 50_000 && dist <= 0.95 && ratio <= 0.18) {
+                return true;
+            }
+        }
+
+        // 4. Very short typos of top-1000 everyday words ("ws"->"was", "ds"->"das", "ic"->"ich")
         if (rank < 1_000 && len <= 4 && dist <= 1.0) {
             return true;
         }
+
+        // 5. TitleCase input with unrelated onset & !samePKey (blocks 2-error wrong-onset guesses on proper names)
+        if (inputTitleCase && !samePhoneticOnset) {
+            return rank < 10_000 && dist <= 1.05 && ratio <= 0.20;
+        }
+
         if (rank < 10_000) {
             return dist <= 1.85 && ratio <= 0.31;
         }
         if (rank < 50_000) {
             return dist <= 1.35 && ratio <= 0.22;
         }
-        // Rare / non-top-50k word (e.g. "Blickbude", "Westeier", "Hebelreich", "Frostgrad"):
-        // require matching initial letter so fantasy names with different onset ("Nebelreich"->"Hebelreich") stay quiet!
-        boolean sameFirst = !lower.isEmpty() && !candidate.isEmpty()
-            && lower.charAt(0) == Character.toLowerCase(candidate.charAt(0));
         if (!sameFirst) {
             return false;
         }
@@ -705,6 +769,48 @@ public final class SpellEngine {
             return dist <= 0.65 && ratio <= 0.12;
         }
         return dist <= 0.72 && ratio <= 0.12;
+    }
+
+    private static boolean isPhoneticOnsetPair(char a, char b) {
+        if (a == b) return true;
+        return switch (a) {
+            case 'f', 'v', 'w' -> b == 'f' || b == 'v' || b == 'w';
+            case 'b', 'p' -> b == 'b' || b == 'p';
+            case 'd', 't' -> b == 'd' || b == 't';
+            case 'g', 'k' -> b == 'g' || b == 'k' || b == 'c';
+            case 'c' -> b == 'k' || b == 'g' || b == 'z' || b == 's';
+            case 's', 'z' -> b == 's' || b == 'z';
+            case 'a' -> b == 'ä';
+            case 'ä' -> b == 'a' || b == 'e';
+            case 'e' -> b == 'ä';
+            case 'o', 'ö' -> b == 'o' || b == 'ö';
+            case 'u', 'ü' -> b == 'u' || b == 'ü';
+            case 'i', 'y' -> b == 'i' || b == 'y';
+            case 'j' -> b == 'y' || b == 'g';
+            default -> false;
+        };
+    }
+
+    private static boolean hasFantasyNameEnding(String lower) {
+        int len = lower.length();
+        if (len < 5) return false;
+        if (lower.endsWith("ia") || lower.endsWith("ir") || lower.endsWith("ax")
+                || lower.endsWith("ix") || lower.endsWith("ox") || lower.endsWith("ex")) {
+            return true;
+        }
+        if (lower.endsWith("is") && !lower.endsWith("nis") && !lower.endsWith("eis") && !lower.endsWith("ais")) {
+            return true;
+        }
+        if (lower.endsWith("us") && !lower.endsWith("aus") && !lower.endsWith("eus") && !lower.endsWith("uss")) {
+            return true;
+        }
+        if (lower.endsWith("os") && !lower.endsWith("los")) {
+            return true;
+        }
+        if (lower.endsWith("on") && !lower.endsWith("tion") && !lower.endsWith("sion") && !lower.endsWith("zion")) {
+            return true;
+        }
+        return lower.endsWith("or") || lower.endsWith("ar") || lower.endsWith("an");
     }
 
     /**
@@ -744,7 +850,7 @@ public final class SpellEngine {
      * - Before vowels (a, e, i, o, u, ä, ö, ü): only accept high-frequency everyday words (top 5,000),
      *   e.g. "sule" -> "Schule", "sön" -> "schön", without hijacking ordinary 1-char s-typos ("sone" -> "Sonne").
      */
-    private Map<String, Double> trySchOnsetCandidates(String lower) {
+    private Map<String, Double> trySchOnsetCandidates(String lower, boolean inputTitleCase) {
         if (lower.length() < 3 || !lower.startsWith("s") || lower.startsWith("sch") || lower.startsWith("sh")) {
             return Map.of();
         }
@@ -759,10 +865,13 @@ public final class SpellEngine {
         String canon = phonetics.canonicalCasing(withSch).orElseGet(() -> resolveCanonicalGerman(withSch));
         if (canon != null && !phonetics.isBlockedSuggestion(canon)) {
             int rank = phonetics.frequencyRank(canon);
-            if (schConsonant && rank < 40_000) {
+            if (schConsonant && rank < 25_000) {
                 out.put(canon, 0.55);
-            } else if (vowel && rank < 20_000) {
-                out.put(canon, 0.82);
+            } else if (vowel) {
+                int maxRank = (inputTitleCase && Character.isLowerCase(canon.charAt(0))) ? 3_000 : 15_000;
+                if (rank < maxRank) {
+                    out.put(canon, 0.82);
+                }
             }
         }
         // Also catch a minor second typo after sl-/sm-/sn-/sr-/sw- (e.g. "sraiben" -> "schreiben", "slafn" -> "schlafen")
@@ -916,13 +1025,13 @@ public final class SpellEngine {
      * "bescheidsagen" -> "Bescheid sagen"). Strictly prevents Noun+Noun "Deppenleerzeichen" and
      * separable-verb splits.
      */
-    private Map<String, SplitCandidate> trySplitMergedWords(String lower) {
+    private Map<String, SplitCandidate> trySplitMergedWords(String lower, boolean inputTitleCase) {
         if (deHunspell == null || lower.length() < 3 || lower.length() > 22) return Map.of();
         Map<String, SplitCandidate> out = new LinkedHashMap<>();
         int len = lower.length();
 
         if (len < 5) {
-            addColloquialContractionSplits(lower, out);
+            addColloquialContractionSplits(lower, inputTitleCase, out);
             return out;
         }
 
@@ -1019,8 +1128,421 @@ public final class SpellEngine {
         // 3. Spoken German colloquial contractions:
         //    a) "-ma" -> "<imperative/adverb> mal" ("guckma" -> "guck mal", "machma" -> "mach mal", "schonma" -> "schon mal")
         //    b) "-ste" / "-ßte" -> "<2nd-sg-verb> du" ("biste" -> "bist du", "haste" -> "hast du", "gehste" -> "gehst du", "weisste" -> "weißt du")
-        addColloquialContractionSplits(lower, out);
+        addColloquialContractionSplits(lower, inputTitleCase, out);
         return out;
+    }
+
+    // ==================== Rule-based 2-Word Context & Valid-Compound Joining ====================
+
+    private static final Map<String, String> IRREGULAR_3SG_TO_2SG = Map.ofEntries(
+        Map.entry("ist", "bist"),
+        Map.entry("hat", "hast"),
+        Map.entry("wird", "wirst"),
+        Map.entry("war", "warst"),
+        Map.entry("kann", "kannst"),
+        Map.entry("will", "willst"),
+        Map.entry("muss", "musst"),
+        Map.entry("darf", "darfst"),
+        Map.entry("soll", "sollst"),
+        Map.entry("mag", "magst"),
+        Map.entry("weiß", "weißt"),
+        Map.entry("tut", "tust")
+    );
+
+    private static final Set<String> W_QUESTION_WORDS = Set.of(
+        "was", "wo", "wie", "wann", "warum", "wieso", "weshalb", "wohin", "woher", "wer", "wen", "wem"
+    );
+
+    private static final Set<String> THIRD_SG_SUBJECTS = Set.of(
+        "er", "sie", "es", "man", "das", "dies", "alles", "nichts", "etwas", "jemand", "niemand"
+    );
+
+    private static final Set<String> AUXILIARY_2SG_OR_INF = Set.of(
+        "hast", "bist", "wirst", "warst", "hattest", "wurdest", "hättest", "wärst", "wärest", "würdest",
+        "sein", "haben", "werden"
+    );
+
+    private static final String[] INSEPARABLE_VERB_PREFIXES = {
+        "be", "emp", "ent", "er", "ge", "miss", "ver", "zer", "über", "unter", "durch", "um"
+    };
+
+    private static final Set<String> BIS_PREPOSITION_FOLLOWERS = Set.of(
+        "morgen", "später", "gleich", "bald", "dann", "nachher", "dahin", "jetzt", "heute",
+        "zum", "zur", "nach", "in", "zu", "auf", "an", "vor", "über", "unter"
+    );
+
+    private static final Set<String> CLAUSE_OPENERS = Set.of(
+        "hi", "hey", "hallo", "moin", "leute", "und", "aber", "oder", "weil", "wenn", "dass", "ob", "denn"
+    );
+
+    private static final Set<String> SEIT_UNAMBIGUOUS_FOLLOWERS = Set.of(
+        "wann", "gestern", "vorgestern", "damals", "langem", "kurzem", "längerem", "jeher", "ewigkeiten",
+        "anfang", "beginn", "dem", "einem", "einer", "diesem", "dieser", "letztem", "letzter", "letzten",
+        "vorigem", "voriger"
+    );
+
+    private static final Set<String> TIME_UNITS_DATIVE_PL = Set.of(
+        "sekunden", "minuten", "stunden", "tagen", "wochen", "monaten", "jahren"
+    );
+
+    private static final Set<String> CALENDAR_WORDS = Set.of(
+        "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
+        "januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"
+    );
+
+    private static final Set<String> TIME_QUANTIFIERS = Set.of(
+        "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn",
+        "vielen", "einigen", "mehreren", "wenigen", "paar", "etlichen", "halben"
+    );
+
+    private static final Set<String> MEASURE_CONTAINER_NOUNS = Set.of(
+        "glas", "stück", "eimer", "tasse", "flasche", "kiste", "truhe", "stack", "block", "blöcke",
+        "paar", "menge", "haufen", "sack", "korb", "liter", "kilo", "meter"
+    );
+
+    private static final Set<String> COMPOUND_DETERMINERS_PREPS = Set.of(
+        "der", "die", "das", "den", "dem", "des",
+        "ein", "eine", "einen", "einem", "einer", "eines",
+        "kein", "keine", "keinen", "keinem", "keiner", "keines",
+        "mein", "meine", "meinen", "meinem", "meiner", "meines",
+        "dein", "deine", "deinen", "deinem", "deiner", "deines",
+        "sein", "seine", "seinen", "seinem", "seiner", "seines",
+        "unser", "unsere", "unseren", "unserem", "unserer",
+        "euer", "eure", "euren", "eurem", "eurer",
+        "dieser", "diese", "dieses", "diesen", "diesem",
+        "im", "am", "zum", "zur", "beim", "vom", "ans", "ins", "ums", "fürs",
+        "auf", "in", "an", "mit", "für", "von", "bei", "aus", "vor", "nach", "über", "unter"
+    );
+
+    private static final Set<String> TIME_ADVERB_NOUNS = Set.of(
+        "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
+        "morgen", "abend", "nacht", "tag", "mittag", "vormittag", "nachmittag"
+    );
+
+    private static boolean isPureWhitespaceGap(String text, int start, int end) {
+        if (end <= start) return false;
+        for (int k = start; k < end; k++) {
+            if (!Character.isWhitespace(text.charAt(k))) return false;
+        }
+        return true;
+    }
+
+    private boolean isLikely2sgVerb(String lower) {
+        if (AUXILIARY_2SG_OR_INF.contains(lower)) return true;
+        return lower.length() >= 4
+            && (lower.endsWith("st") || lower.endsWith("ßt") || lower.endsWith("zt") || lower.endsWith("xt"))
+            && deHunspell.spell(lower);
+    }
+
+    private boolean hasSharedLowercaseRoot(String w1, String w2) {
+        try {
+            List<String> r1 = deHunspell.getRoots(w1);
+            List<String> r2 = deHunspell.getRoots(w2);
+            for (String a : r1) {
+                if (!a.isEmpty() && Character.isLowerCase(a.charAt(0)) && r2.contains(a)) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /**
+     * Purely morphological check: converts a German 3rd-person singular verb ("macht", "spielt", "ist", "hat")
+     * into its 2nd-person singular counterpart ("machst", "spielst", "bist", "hast") using Hunspell roots
+     * and adjective/participle filtering ("w + em").
+     */
+    private Optional<String> to2ndPersonSingular(String wLow) {
+        String irr = IRREGULAR_3SG_TO_2SG.get(wLow);
+        if (irr != null) return Optional.of(irr);
+        if (wLow.length() < 4 || !wLow.endsWith("t")) return Optional.empty();
+        if (wLow.endsWith("st") || wLow.endsWith("ßt") || wLow.endsWith("zt") || wLow.endsWith("xt")) {
+            return Optional.empty();
+        }
+        // Reject all declinable adjectives ("gut", "echt", "nett", "kalt") & transitive past participles ("bestellt", "verwirrt")
+        if (deHunspell.spell(wLow + "em")) {
+            return Optional.empty();
+        }
+        String stem = wLow.substring(0, wLow.length() - 1);
+        String cand2sg = stem + "st";
+        if (!deHunspell.spell(cand2sg)) return Optional.empty();
+        if (!hasSharedLowercaseRoot(wLow, cand2sg)) return Optional.empty();
+        if (bestWordOrRootRank(cand2sg) >= 50_000) return Optional.empty();
+        return Optional.of(cand2sg);
+    }
+
+    private boolean isParticipleLikeVerb(String wLow) {
+        if (wLow.endsWith("iert")) return true;
+        for (String p : INSEPARABLE_VERB_PREFIXES) {
+            if (wLow.startsWith(p) && wLow.length() >= p.length() + 3) return true;
+        }
+        return false;
+    }
+
+    private boolean hasAuxInSameClause(List<TextTokenizer.Token> tokens, int idx, String text) {
+        for (int k = idx - 1; k >= 0; k--) {
+            if (!isPureWhitespaceGap(text, tokens.get(k).end(), tokens.get(k + 1).start())) break;
+            if (AUXILIARY_2SG_OR_INF.contains(tokens.get(k).text().toLowerCase(Locale.GERMAN))) return true;
+        }
+        for (int k = idx + 1; k < tokens.size(); k++) {
+            if (!isPureWhitespaceGap(text, tokens.get(k - 1).end(), tokens.get(k).start())) break;
+            if (AUXILIARY_2SG_OR_INF.contains(tokens.get(k).text().toLowerCase(Locale.GERMAN))) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Rule-based 2-word contextual checker for individually valid words that are wrong in context:
+     * 1a) "du" + 3rd-person verb congruence ("du macht" -> "machst", "macht du" -> "machst", "was spiel du" -> "spielst", "wo bis du" -> "bist")
+     * 1b) "seid" <-> "seit" grammatical context ("ihr seit" -> "seid", "wo seit ihr" -> "seid", "seid gestern / 2 stunden" -> "seit")
+     */
+    private Optional<String> tryContextualWordFix(List<TextTokenizer.Token> tokens, int i, String text) {
+        if (deHunspell == null) return Optional.empty();
+        TextTokenizer.Token tok = tokens.get(i);
+        String w = tok.text();
+        String wLow = w.toLowerCase(Locale.GERMAN);
+        if (isEnglishWordInEnglishContext(tokens, i)) return Optional.empty();
+
+        // --- 1b. "seit" <-> "seid" ---
+        if (wLow.equals("seit")) {
+            boolean hasPrev = i > 0 && isPureWhitespaceGap(text, tokens.get(i - 1).end(), tok.start());
+            boolean hasNext = i + 1 < tokens.size() && isPureWhitespaceGap(text, tok.end(), tokens.get(i + 1).start());
+            String prevLow = hasPrev ? tokens.get(i - 1).text().toLowerCase(Locale.GERMAN) : null;
+            String nextLow = hasNext ? tokens.get(i + 1).text().toLowerCase(Locale.GERMAN) : null;
+
+            // Rule 1: "<W-word> seit ihr" -> "seid"
+            if (prevLow != null && "ihr".equals(nextLow) && W_QUESTION_WORDS.contains(prevLow)) {
+                return Optional.of("seid");
+            }
+            // Rule 2: clause-initial "seit ihr" without a later finite 2nd-pl verb or "seid"
+            if ("ihr".equals(nextLow) && (!hasPrev || CLAUSE_OPENERS.contains(prevLow))) {
+                boolean hasLaterFinite2Pl = false;
+                for (int k = i + 2; k < tokens.size(); k++) {
+                    if (!isPureWhitespaceGap(text, tokens.get(k - 1).end(), tokens.get(k).start())) break;
+                    String tLow = tokens.get(k).text().toLowerCase(Locale.GERMAN);
+                    if (tLow.equals("seid") || tLow.equals("habt") || (tLow.endsWith("t") && to2ndPersonSingular(tLow).isPresent())) {
+                        hasLaterFinite2Pl = true;
+                        break;
+                    }
+                }
+                if (!hasLaterFinite2Pl) return Optional.of("seid");
+            }
+            // Rule 3: "ihr seit" (only when "ihr" is subject, not dative singular after a finite verb like "ich helfe ihr seit gestern")
+            if ("ihr".equals(prevLow) && !isTemporalFollowerAfterSeitSeid(tokens, i, text)) {
+                boolean hasPrev2 = i > 1 && isPureWhitespaceGap(text, tokens.get(i - 2).end(), tokens.get(i - 1).start());
+                String prev2Low = hasPrev2 ? tokens.get(i - 2).text().toLowerCase(Locale.GERMAN) : null;
+                if (!hasPrev2 || CLAUSE_OPENERS.contains(prev2Low) || W_QUESTION_WORDS.contains(prev2Low)) {
+                    return Optional.of("seid");
+                }
+            }
+            return Optional.empty();
+        }
+
+        if (wLow.equals("seid")) {
+            boolean hasPrev = i > 0 && isPureWhitespaceGap(text, tokens.get(i - 1).end(), tok.start());
+            boolean hasNext = i + 1 < tokens.size() && isPureWhitespaceGap(text, tok.end(), tokens.get(i + 1).start());
+            String prevLow = hasPrev ? tokens.get(i - 1).text().toLowerCase(Locale.GERMAN) : null;
+            String nextLow = hasNext ? tokens.get(i + 1).text().toLowerCase(Locale.GERMAN) : null;
+            // Master guard: never rewrite "ihr seid ..." or "seid ihr ..."
+            if ("ihr".equals(prevLow) || "ihr".equals(nextLow)) return Optional.empty();
+            if (isTemporalFollowerAfterSeitSeid(tokens, i, text)) {
+                return Optional.of("seit");
+            }
+            // Non-initial "seid heute" / "seid morgen" (protects imperative "Seid heute pünktlich!")
+            if (("heute".equals(nextLow) || "morgen".equals(nextLow))
+                    && hasPrev && !prevLow.equals("bitte") && !CLAUSE_OPENERS.contains(prevLow)) {
+                return Optional.of("seit");
+            }
+            return Optional.empty();
+        }
+
+        // --- 1a. "du" + Verb congruence ---
+        // Case A: "du <w>" (e.g. "du macht" -> "machst", "du ist" -> "bist", "du bis" -> "bist")
+        if (i > 0 && isPureWhitespaceGap(text, tokens.get(i - 1).end(), tok.start())
+                && tokens.get(i - 1).text().equalsIgnoreCase("du")
+                && Character.isLowerCase(w.charAt(0))) {
+            boolean prev2Is2Sg = i > 1 && isPureWhitespaceGap(text, tokens.get(i - 2).end(), tokens.get(i - 1).start())
+                && isLikely2sgVerb(tokens.get(i - 2).text().toLowerCase(Locale.GERMAN));
+            if (!prev2Is2Sg) {
+                if (wLow.equals("bis")) {
+                    if (i + 1 < tokens.size() && isPureWhitespaceGap(text, tok.end(), tokens.get(i + 1).start())) {
+                        String afterLow = tokens.get(i + 1).text().toLowerCase(Locale.GERMAN);
+                        if (!BIS_PREPOSITION_FOLLOWERS.contains(afterLow)) {
+                            return Optional.of("bist");
+                        }
+                    }
+                    return Optional.empty();
+                }
+                Optional<String> fixed = to2ndPersonSingular(wLow);
+                if (fixed.isPresent() && (!isParticipleLikeVerb(wLow) || !hasAuxInSameClause(tokens, i, text))) {
+                    return fixed;
+                }
+            }
+        }
+
+        // Case B: "<w> du" (e.g. "macht du" -> "machst", "hat du" -> "hast", "wo bis du" -> "bist", "was spiel du" -> "spielst")
+        if (i + 1 < tokens.size() && isPureWhitespaceGap(text, tok.end(), tokens.get(i + 1).start())
+                && tokens.get(i + 1).text().equalsIgnoreCase("du")) {
+            boolean hasPrev = i > 0 && isPureWhitespaceGap(text, tokens.get(i - 1).end(), tok.start());
+            String prevLow = hasPrev ? tokens.get(i - 1).text().toLowerCase(Locale.GERMAN) : null;
+            // Capitalized <w> only allowed at clause start
+            if (Character.isUpperCase(w.charAt(0)) && hasPrev) return Optional.empty();
+            // Left-guard: protect comma-less 3rd-person clause ("er kommt du auch", "das reicht du nervst")
+            if (prevLow != null && THIRD_SG_SUBJECTS.contains(prevLow)) return Optional.empty();
+            // Right-guard: protect comma-less next clause ("das stimmt du hast recht")
+            if (i + 2 < tokens.size() && isPureWhitespaceGap(text, tokens.get(i + 1).end(), tokens.get(i + 2).start())
+                    && isLikely2sgVerb(tokens.get(i + 2).text().toLowerCase(Locale.GERMAN))) {
+                return Optional.empty();
+            }
+            if (wLow.equals("bis")) {
+                if (prevLow != null && W_QUESTION_WORDS.contains(prevLow)) {
+                    return Optional.of("bist");
+                }
+                return Optional.empty();
+            }
+            Optional<String> fixed = to2ndPersonSingular(wLow);
+            if (fixed.isPresent()) {
+                return fixed;
+            }
+            // Bare verb stem only after W-question word ("was spiel du" -> "spielst", protects imperative "Mach du das!")
+            if (prevLow != null && W_QUESTION_WORDS.contains(prevLow) && Character.isLowerCase(w.charAt(0))
+                    && wLow.length() >= 3 && !isLikely2sgVerb(wLow)
+                    && !wLow.endsWith("s") && !wLow.endsWith("ß") && !wLow.endsWith("z") && !wLow.endsWith("x")
+                    && !deHunspell.spell(wLow + "em") && deHunspell.spell(wLow + "en")) {
+                String cand = (wLow.endsWith("t") || wLow.endsWith("d")) ? (wLow + "est") : (wLow + "st");
+                if (deHunspell.spell(cand) && hasSharedLowercaseRoot(wLow + "en", cand)) {
+                    return Optional.of(cand);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private boolean isTemporalFollowerAfterSeitSeid(List<TextTokenizer.Token> tokens, int i, String text) {
+        TextTokenizer.Token tok = tokens.get(i);
+        // Raw-text digit after "seid"/"seit" (TextTokenizer skips numbers, e.g. "seid 2 stunden", "seid 2024")
+        int p = tok.end();
+        int spaces = 0;
+        while (p < text.length() && Character.isWhitespace(text.charAt(p))) { p++; spaces++; }
+        if (spaces > 0 && p < text.length() && Character.isDigit(text.charAt(p))) {
+            return true;
+        }
+        if (i + 1 >= tokens.size() || !isPureWhitespaceGap(text, tok.end(), tokens.get(i + 1).start())) {
+            return false;
+        }
+        String nextLow = tokens.get(i + 1).text().toLowerCase(Locale.GERMAN);
+        if (SEIT_UNAMBIGUOUS_FOLLOWERS.contains(nextLow)
+                || TIME_UNITS_DATIVE_PL.contains(nextLow)
+                || CALENDAR_WORDS.contains(nextLow)) {
+            return true;
+        }
+        if (TIME_QUANTIFIERS.contains(nextLow) && i + 2 < tokens.size()
+                && isPureWhitespaceGap(text, tokens.get(i + 1).end(), tokens.get(i + 2).start())) {
+            String next2Low = tokens.get(i + 2).text().toLowerCase(Locale.GERMAN);
+            return TIME_UNITS_DATIVE_PL.contains(next2Low);
+        }
+        return false;
+    }
+
+    /**
+     * Rule-based joining of two individually valid German nouns mistakenly split by a space
+     * ("ein baum haus" -> "Baumhaus", "auf dem spiel platz" -> "Spielplatz", "mein diamant schwert" -> "Diamantschwert").
+     * Strictly filters out verb infinitives, adjectives, measure nouns, and comma-less item lists.
+     */
+    private Optional<String> tryJoinValidCompound(List<TextTokenizer.Token> tokens, int i, String text, Set<String> playerNames) {
+        if (deHunspell == null || i + 1 >= tokens.size()) return Optional.empty();
+        TextTokenizer.Token t1 = tokens.get(i);
+        TextTokenizer.Token t2 = tokens.get(i + 1);
+        String w1 = t1.text();
+        String w2 = t2.text();
+        String w1Low = w1.toLowerCase(Locale.GERMAN);
+        String w2Low = w2.toLowerCase(Locale.GERMAN);
+        if (w1Low.length() < 3 || w2Low.length() < 3 || w1Low.length() + w2Low.length() < 7) return Optional.empty();
+        if (playerNames.contains(w1Low) || playerNames.contains(w2Low)
+                || nicknameMemory.contains(w1Low) || nicknameMemory.contains(w2Low)) {
+            return Optional.empty();
+        }
+        // Two-tier context guard (compute determiner anchor early so "auf dem spiel platz" & "das nether portal" work cleanly)
+        boolean hasPrev = i > 0 && isPureWhitespaceGap(text, tokens.get(i - 1).end(), t1.start());
+        String prevLow = hasPrev ? tokens.get(i - 1).text().toLowerCase(Locale.GERMAN) : null;
+        boolean hasDeterminerAnchor = prevLow != null && COMPOUND_DETERMINERS_PREPS.contains(prevLow);
+        if (!hasDeterminerAnchor && hasPrev && i > 1
+                && isPureWhitespaceGap(text, tokens.get(i - 2).end(), tokens.get(i - 1).start())
+                && COMPOUND_DETERMINERS_PREPS.contains(tokens.get(i - 2).text().toLowerCase(Locale.GERMAN))
+                && deHunspell.spell(prevLow) && !hasUppercaseNounRoot(capitalize(prevLow))) {
+            hasDeterminerAnchor = true;
+        }
+
+        boolean hybridHead = isHybridCompoundHead(w1Low);
+        if (!(hybridHead && hasDeterminerAnchor)
+                && (isEnglishWordInEnglishContext(tokens, i) || isEnglishWordInEnglishContext(tokens, i + 1))) {
+            return Optional.empty();
+        }
+
+        // Strict noun check on w2: must be a pure Hunspell noun, or a noun whose lowercase form is NOT a lowercase lemma
+        // (allows "Platz" [root "platzen"], while blocking adverbs/particles "weg/mal/links/bitte/dank" and verbs "macht/essen/farmen")
+        String w2Cap = capitalize(w2Low);
+        if (!deHunspell.spell(w2Cap) || !hasUppercaseNounRoot(w2Cap)) return Optional.empty();
+        if (deHunspell.spell(w2Low)) {
+            boolean rareImperativeOnly = !w2Low.endsWith("en") && !w2Low.endsWith("eln") && !w2Low.endsWith("ern")
+                && !wordLists.strictDisallowedColloquial.contains(w2Low)
+                && to2ndPersonSingular(w2Low).isEmpty()
+                && !deHunspell.getRoots(w2Low).contains(w2Low)
+                && phonetics.canonicalCasing(w2Low).map(c -> Character.isUpperCase(c.charAt(0))).orElse(false);
+            if (!rareImperativeOnly) return Optional.empty();
+        }
+        if (wordLists.strictDisallowedColloquial.contains(w2Low)) return Optional.empty();
+        if (allowlist.contains(w2Low) && w2Low.endsWith("en")) return Optional.empty();
+        if (deHunspell.spell(w2Low + "em")) return Optional.empty();
+
+        // Strict noun or hybrid-MC-head check on w1 (blocks numerals "zwei", invariable prefixes "extra/mini/top", verbs "macht", measure nouns)
+        if (!hybridHead) {
+            if (MEASURE_CONTAINER_NOUNS.contains(w1Low)) return Optional.empty();
+            String w1Cap = capitalize(w1Low);
+            if (!deHunspell.spell(w1Cap) || !hasUppercaseNounRoot(w1Cap)) return Optional.empty();
+            if (deHunspell.spell(w1Low + "em")) return Optional.empty();
+            if (deHunspell.spell(w1Low)) {
+                boolean rareImperativeWithDet = hasDeterminerAnchor
+                    && !w1Low.endsWith("en") && !w1Low.endsWith("eln") && !w1Low.endsWith("ern")
+                    && to2ndPersonSingular(w1Low).isEmpty()
+                    && !deHunspell.getRoots(w1Low).contains(w1Low);
+                if (!rareImperativeWithDet) return Optional.empty();
+            }
+        }
+
+        // Validate joined compound
+        String direct = w1Low + w2Low;
+        String joinedCap = capitalize(direct);
+        if (phonetics.isBlockedSuggestion(joinedCap)) return Optional.empty();
+        boolean validHunspellNoun = deHunspell.spell(joinedCap) && !deHunspell.spell(direct);
+        boolean validHybridOrAllow = allowlist.contains(direct) || isValidHybridCompound(direct);
+        if (!validHunspellNoun && !validHybridOrAllow) return Optional.empty();
+
+        if (hasDeterminerAnchor) {
+            return Optional.of(joinedCap);
+        }
+
+        // Tier 2 (no determiner before pair): block list contexts and time-adverb nouns
+        if (TIME_ADVERB_NOUNS.contains(w1Low)) return Optional.empty();
+        if (i + 2 < tokens.size() && isPureWhitespaceGap(text, t2.end(), tokens.get(i + 2).start())) {
+            String afterLow = tokens.get(i + 2).text().toLowerCase(Locale.GERMAN);
+            if (afterLow.equals("und") || afterLow.equals("oder")) return Optional.empty();
+        }
+        if (prevLow != null && !deHunspell.spell(prevLow) && deHunspell.spell(capitalize(prevLow))) {
+            return Optional.empty(); // Preceded by another pure noun ("eisen holz stein")
+        }
+        if (deHunspell.spell(w1Low)) {
+            if (prevLow != null && (prevLow.equals("ich") || prevLow.equals("wir") || prevLow.equals("du"))) {
+                return Optional.empty();
+            }
+            if (!hasPrev && w1Low.equals("bau")) return Optional.empty(); // Imperative "bau haus"
+        }
+
+        boolean tier2Qualified = validHybridOrAllow
+            || phonetics.frequencyRank(joinedCap) < 50_000
+            || tokens.size() == 2
+            || (hasPrev && Character.isUpperCase(w1.charAt(0)) && Character.isLowerCase(w2.charAt(0)));
+        return tier2Qualified ? Optional.of(joinedCap) : Optional.empty();
     }
 
     private static final Map<String, String> PREP_ARTICLE_CONTRACTIONS = Map.ofEntries(
@@ -1049,29 +1571,39 @@ public final class SpellEngine {
         "iwo", "irgendwo"
     );
 
-    private void addColloquialSingleWordCandidates(String lower, Map<String, Double> out) {
+    private void addColloquialSingleWordCandidates(String lower, boolean inputTitleCase, Map<String, Double> out) {
         String irgend = IRGEND_SHORTFORMS.get(lower);
         if (irgend != null) {
             out.put(irgend, 0.12);
             return;
         }
-        // Spoken dropped 'e' before final -n in verbs ("gehn"->"gehen", "baun"->"bauen", "schaun"->"schauen", "wärn"->"wären")
         int len = lower.length();
+        // Morphological German plural "-e" -> "-en" ("Papageie"->"Papageien", "Diamante"->"Diamanten", "Elefante"->"Elefanten", "Pirate"->"Piraten")
+        if (len >= 5 && lower.endsWith("e") && !lower.endsWith("ee") && (!lower.endsWith("ie") || lower.endsWith("eie"))) {
+            String singularCap = capitalize(lower.substring(0, len - 1));
+            String pluralCap = capitalize(lower + "n");
+            if (deHunspell.spell(singularCap) && hasUppercaseNounRoot(singularCap)
+                    && deHunspell.spell(pluralCap) && !phonetics.isBlockedSuggestion(pluralCap)) {
+                out.put(pluralCap, 0.45);
+            }
+        }
+        // Spoken dropped 'e' before final -n in verbs ("gehn"->"gehen", "baun"->"bauen", "schaun"->"schauen", "wärn"->"wären")
         if (len >= 4 && lower.endsWith("n") && !lower.endsWith("en")) {
             char beforeN = lower.charAt(len - 2);
-            if ("aeiouäöühr".indexOf(beforeN) >= 0) {
+            if ("huiäöür".indexOf(beforeN) >= 0) {
                 String expanded = lower.substring(0, len - 1) + "en";
                 if (deHunspell.spell(expanded) && !phonetics.isBlockedSuggestion(expanded)) {
                     String canon = phonetics.canonicalCasing(expanded).orElse(expanded);
-                    if (Character.isLowerCase(canon.charAt(0)) && bestWordOrRootRank(expanded) < 35_000) {
-                        out.put(expanded, 0.18);
+                    int maxRank = inputTitleCase ? 1_500 : 8_000;
+                    if (Character.isLowerCase(canon.charAt(0)) && bestWordOrRootRank(expanded) < maxRank) {
+                        out.put(expanded, 0.30);
                     }
                 }
             }
         }
     }
 
-    private void addColloquialContractionSplits(String lower, Map<String, SplitCandidate> out) {
+    private void addColloquialContractionSplits(String lower, boolean inputTitleCase, Map<String, SplitCandidate> out) {
         int len = lower.length();
         if (len < 3) return;
 
@@ -1095,11 +1627,14 @@ public final class SpellEngine {
                     && (deHunspell.spell(stem.substring(0, stem.length() - 1) + "en") || isVerbRoot);
                 boolean isBare1Sg = !isVerb3Sg && isVerbRoot && deHunspell.spell(stem + "e")
                     && !stem.equals("war") && !stem.equals("kann") && !stem.equals("will") && !stem.equals("mag") && !stem.equals("muss");
+                int maxCliticRank = inputTitleCase ? 1_000 : 3_000;
                 if (isBare1Sg) {
                     String full = stem + "e";
                     String canon = phonetics.canonicalCasing(full).orElse(full);
                     int rank = bestWordOrRootRank(full);
-                    if (Character.isLowerCase(canon.charAt(0)) && rank < 20_000) {
+                    boolean commonNounHomograph = deHunspell.spell(capitalize(stem))
+                        && phonetics.frequencyRank(capitalize(stem)) < rank;
+                    if (!commonNounHomograph && Character.isLowerCase(canon.charAt(0)) && rank < maxCliticRank) {
                         String phrase = full + " es";
                         if (!phonetics.isBlockedSuggestion(phrase)) {
                             out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.15));
@@ -1108,7 +1643,7 @@ public final class SpellEngine {
                 } else if (isVerb3Sg || (isVerbRoot && deHunspell.spell(stem))) {
                     String canon = phonetics.canonicalCasing(stem).orElse(stem);
                     int rank = bestWordOrRootRank(stem);
-                    if (Character.isLowerCase(canon.charAt(0)) && rank < 20_000) {
+                    if (Character.isLowerCase(canon.charAt(0)) && rank < maxCliticRank) {
                         String phrase = stem + " es";
                         if (!phonetics.isBlockedSuggestion(phrase)) {
                             out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.15));
@@ -1140,7 +1675,8 @@ public final class SpellEngine {
                     String canon = phonetics.canonicalCasing(lookup).orElse(lookup);
                     boolean lowerWord = Character.isLowerCase(canon.charAt(0));
                     int rank = Math.min(bestWordOrRootRank(lookup), phonetics.frequencyRank(stem + "en"));
-                    if ((lowerWord || deHunspell.spell(stem + "en")) && rank < 35_000) {
+                    int maxMalRank = inputTitleCase ? 1_500 : 35_000;
+                    if ((lowerWord || deHunspell.spell(stem + "en")) && rank < maxMalRank) {
                         String phrase = stem + " mal";
                         if (!phonetics.isBlockedSuggestion(phrase)) {
                             out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), 1, 0.12));
@@ -1173,7 +1709,8 @@ public final class SpellEngine {
             if (verb != null && !NON_VERB_ST_STEMS.contains(verb)) {
                 String canon = phonetics.canonicalCasing(verb).orElse(verb);
                 int rank = bestWordOrRootRank(verb);
-                if (Character.isLowerCase(canon.charAt(0)) && rank < 35_000) {
+                int maxSteRank = inputTitleCase ? 3_000 : 35_000;
+                if (Character.isLowerCase(canon.charAt(0)) && rank < maxSteRank) {
                     String phrase = verb + (isStn ? " du denn" : " du");
                     if (!phonetics.isBlockedSuggestion(phrase)) {
                         out.put(phrase, new SplitCandidate(phrase, Math.min(rank, 500), isStn ? 2 : 1, 0.12));
