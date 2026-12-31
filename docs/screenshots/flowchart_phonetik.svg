@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 364" width="880" height="364" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif">
+  <rect width="880" height="364" rx="12" fill="#FFFDF8" stroke="#EAD8B5" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="20" y="27" font-size="14" font-weight="800" fill="#5C2D0C">2a. Im Klang- &amp; Distanzraum — Faltung, alle Kostenstufen &amp; Score</text>
+  <line x1="20" y1="36" x2="860" y2="36" stroke="#EFE0C0" stroke-width="1.5"/>
+
+  <defs>
+    <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#B45309"/>
+    </marker>
+    <marker id="arr3g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2E6F40"/>
+    </marker>
+  </defs>
+
+  <!-- PANEL A: Klang-Faltung (x=20..236, w=216) -->
+  <rect x="20" y="48" width="216" height="240" rx="9" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.4"/>
+  <text x="128" y="68" text-anchor="middle" font-size="11.4" font-weight="800" fill="#4A2508">A · Klang-Faltung (&lt; 1 ms)</text>
+  <text x="128" y="83" text-anchor="middle" font-size="9.3" fill="#6B5B4B">Hörgleiche Wörter → gleicher Topf</text>
+
+  <rect x="32" y="98" width="84" height="24" rx="5" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+  <text x="74" y="114" text-anchor="middle" font-size="10.8" font-weight="800" fill="#78350F">heuser</text>
+
+  <rect x="140" y="98" width="84" height="24" rx="5" fill="#EDF7EE" stroke="#86C596" stroke-width="1.2"/>
+  <text x="182" y="114" text-anchor="middle" font-size="10.8" font-weight="800" fill="#165229">Häuser</text>
+
+  <path d="M 74 122 L 106 146" fill="none" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr3)"/>
+  <path d="M 182 122 L 150 146" fill="none" stroke="#2E6F40" stroke-width="1.5" marker-end="url(#arr3g)"/>
+
+  <rect x="44" y="149" width="168" height="44" rx="7" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="128" y="167" text-anchor="middle" font-size="12.2" font-weight="800" fill="#92400E">Laut-Topf: /hɔɪsa/</text>
+  <text x="128" y="183" text-anchor="middle" font-size="8.8" fill="#7A634A">eu/äu → /ɔɪ/ · -er → /a/  (Code: hOsa)</text>
+
+  <rect x="32" y="206" width="192" height="70" rx="6" fill="#FFFFFF" stroke="#E5D1A8" stroke-width="1.1"/>
+  <text x="128" y="222" text-anchor="middle" font-size="9.4" font-weight="800" fill="#5C2D0C">Gleicher Topf = Bonus −0,25</text>
+  <text x="128" y="236" text-anchor="middle" font-size="8.8" fill="#6B5B4B">(zieht 0,25 vom Score ab!)</text>
+  <line x1="46" y1="244" x2="210" y2="244" stroke="#EFE0C0" stroke-width="1"/>
+  <text x="128" y="257" text-anchor="middle" font-size="8.6" fill="#6B5B4B">Fallback: Kölner Phonetik</text>
+  <text x="128" y="269" text-anchor="middle" font-size="8.3" fill="#7A634A">(Klang-Ziffern −0,10) &amp; 1-Lösch-Index</text>
+
+  <line x1="236" y1="168" x2="252" y2="168" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr3)"/>
+
+  <!-- PANEL B: Alle 7 Kostenstufen im Laut- & Tastaturraum (x=256..594, w=338) -->
+  <rect x="256" y="48" width="338" height="240" rx="9" fill="#FFFFFF" stroke="#EAD8B5" stroke-width="1.4"/>
+  <text x="425" y="68" text-anchor="middle" font-size="11.4" font-weight="800" fill="#4A2508">B · Alle 7 Kostenstufen (kleiner = ähnlicher ↓)</text>
+  <text x="425" y="83" text-anchor="middle" font-size="9.2" fill="#6B5B4B">Jede Buchstaben-Änderung zählt nach Grundschul-Ähnlichkeit</text>
+
+  <!-- Row 1: 0,15 -->
+  <text x="268" y="102" font-size="9.0" font-weight="800" fill="#4A2508">Klingt genau gleich</text>
+  <text x="268" y="113" font-size="8.2" fill="#7A634A">heuser→Häuser · gross→groß</text>
+  <rect x="454" y="96" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="96" width="12" height="11" rx="3.5" fill="#22C55E"/>
+  <text x="535" y="105" font-size="9.1" font-weight="800" fill="#15803D">0,15</text>
+
+  <!-- Row 2: 0,20-0,25 -->
+  <text x="268" y="130" font-size="9.0" font-weight="800" fill="#4A2508">Dehnung, Schärfung, sch</text>
+  <text x="268" y="141" font-size="8.2" fill="#7A634A">spilen→spielen · shule→Schule</text>
+  <rect x="454" y="124" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="124" width="19" height="11" rx="3.5" fill="#65A30D"/>
+  <text x="535" y="133" font-size="9.1" font-weight="800" fill="#4D7C0F">0,20–0,25</text>
+
+  <!-- Row 3: 0,30-0,35 -->
+  <text x="268" y="158" font-size="9.0" font-weight="800" fill="#4A2508">Ähnliche Laute &amp; Umlaute</text>
+  <text x="268" y="169" font-size="8.2" fill="#7A634A">gipt→gibt · uber→über</text>
+  <rect x="454" y="152" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="152" width="26" height="11" rx="3.5" fill="#84CC16"/>
+  <text x="535" y="161" font-size="9.1" font-weight="800" fill="#4D7C0F">0,30–0,35</text>
+
+  <!-- Row 4: 0,25-0,35 directional (calm uniform styling) -->
+  <text x="268" y="187" font-size="9.0" font-weight="800" fill="#4A2508">Verschluckte Laute <tspan font-weight="600" font-size="8.2" fill="#7A634A">(nur →)</tspan></text>
+  <text x="268" y="198" font-size="8.2" fill="#7A634A">tuam→Turm · habn→haben</text>
+  <rect x="454" y="181" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="181" width="26" height="11" rx="3.5" fill="#F59E0B"/>
+  <text x="535" y="190" font-size="9.1" font-weight="800" fill="#B45309">0,25–0,35</text>
+
+  <!-- Row 5: 0,45-0,55 -->
+  <text x="268" y="216" font-size="9.0" font-weight="800" fill="#4A2508">Dreher &amp; nahe Laute</text>
+  <text x="268" y="227" font-size="8.2" fill="#7A634A">keien→keine · inmer→immer</text>
+  <rect x="454" y="210" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="210" width="39" height="11" rx="3.5" fill="#FB923C"/>
+  <text x="535" y="219" font-size="9.1" font-weight="800" fill="#C2410C">0,45–0,55</text>
+
+  <!-- Row 6: 0,72 -->
+  <text x="268" y="244" font-size="9.0" font-weight="800" fill="#4A2508">Nachbartaste (QWERTZ)</text>
+  <text x="268" y="255" font-size="8.2" fill="#7A634A">frnster→Fenster · kommeb→kommen</text>
+  <rect x="454" y="238" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="238" width="53" height="11" rx="3.5" fill="#F97316"/>
+  <text x="535" y="247" font-size="9.1" font-weight="800" fill="#C2410C">0,72</text>
+
+  <!-- Row 7: 1,00 -->
+  <text x="268" y="272" font-size="9.0" font-weight="800" fill="#7F1D1D">Anderer / überzähliger Buchstabe</text>
+  <text x="268" y="283" font-size="8.2" fill="#991B1B">Standardkosten (z. B. extra „r“ in Mordor)</text>
+  <rect x="454" y="266" width="74" height="11" rx="3.5" fill="#F5EFE2"/>
+  <rect x="454" y="266" width="74" height="11" rx="3.5" fill="#EF4444"/>
+  <text x="535" y="275" font-size="9.1" font-weight="800" fill="#B91C1C">1,00</text>
+
+  <line x1="594" y1="168" x2="610" y2="168" stroke="#B45309" stroke-width="1.6" marker-end="url(#arr3)"/>
+
+  <!-- PANEL C: Score & Namenschutz (x=614..860, w=246) -->
+  <rect x="614" y="48" width="246" height="240" rx="9" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="737" y="68" text-anchor="middle" font-size="11.4" font-weight="800" fill="#78350F">C · Score &amp; Namenschutz</text>
+  <text x="737" y="83" text-anchor="middle" font-size="9.1" fill="#7A634A">Abstand − Bonus + Rang (kleiner = besser ↓)</text>
+
+  <!-- Example 1 -->
+  <rect x="625" y="95" width="224" height="54" rx="6" fill="#EDF7EE" stroke="#86C596" stroke-width="1.2"/>
+  <text x="634" y="111" font-size="10" font-weight="800" fill="#165229">✓ heuser → Häuser</text>
+  <text x="840" y="111" text-anchor="end" font-size="9.8" font-weight="800" fill="#15803D">Score 0,45</text>
+  <text x="634" y="126" font-size="8.8" fill="#2E6F40">+0,15 (äu) −0,25 (Topf) +0,55 (Rang)</text>
+  <text x="634" y="140" font-size="8.5" fill="#165229" font-weight="700">Abstand 0,15 klar unter Limit → Platz 1</text>
+
+  <!-- Example 2 -->
+  <rect x="625" y="157" width="224" height="54" rx="6" fill="#EDF7EE" stroke="#86C596" stroke-width="1.2"/>
+  <text x="634" y="173" font-size="10" font-weight="800" fill="#165229">✓ tuam → Turm (vorwärts)</text>
+  <text x="840" y="173" text-anchor="end" font-size="9.8" font-weight="800" fill="#15803D">Score 0,65</text>
+  <text x="634" y="188" font-size="8.8" fill="#2E6F40">+0,25 (a→r) −0,25 (Topf) +0,65 (Rang)</text>
+  <text x="634" y="202" font-size="8.5" fill="#165229" font-weight="700">Abstand 0,25 klar unter Limit → Platz 1</text>
+
+  <!-- Example 3 -->
+  <rect x="625" y="219" width="224" height="58" rx="6" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.3"/>
+  <text x="634" y="235" font-size="10" font-weight="800" fill="#7F1D1D">✗ Mordor ≠ Motor (still!)</text>
+  <text x="840" y="235" text-anchor="end" font-size="9.6" font-weight="800" fill="#B91C1C">Abstand 1,30</text>
+  <text x="634" y="250" font-size="8.8" fill="#7A634A">+1,00 (r weg rückw.) +0,30 (d→t)</text>
+  <text x="634" y="266" font-size="8.5" fill="#991B1B" font-weight="700">1,30 &gt; Namenschutz-Limit 0,95 (-or) → ruhig</text>
+
+  <!-- BOTTOM BAND: Step-by-step score breakdown of a long multi-error word -->
+  <line x1="20" y1="298" x2="860" y2="298" stroke="#EFE0C0" stroke-width="1.3" stroke-dasharray="5 4"/>
+  <rect x="20" y="308" width="840" height="44" rx="8" fill="#FFFFFF" stroke="#EAD8B5" stroke-width="1.3"/>
+
+  <!-- Left label: fershlafen -> verschlafen -->
+  <rect x="28" y="316" width="174" height="28" rx="5" fill="#FAF3E0" stroke="#D4B886" stroke-width="1.1"/>
+  <text x="115" y="328" text-anchor="middle" font-size="9.4" font-weight="800" fill="#5C2D0C">Doppelfehler-Beispiel (10 Z.)</text>
+  <text x="115" y="340" text-anchor="middle" font-size="9.6" font-weight="800" fill="#92400E">fershlafen → verschlafen</text>
+
+  <!-- Breakdown pills -->
+  <rect x="212" y="317" width="86" height="26" rx="5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"/>
+  <text x="255" y="328" text-anchor="middle" font-size="8.8" font-weight="800" fill="#92400E">f → v</text>
+  <text x="255" y="339" text-anchor="middle" font-size="8.5" fill="#78350F">+0,25</text>
+
+  <text x="305" y="334" text-anchor="middle" font-size="11" font-weight="800" fill="#B45309">+</text>
+
+  <rect x="312" y="317" width="92" height="26" rx="5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"/>
+  <text x="358" y="328" text-anchor="middle" font-size="8.8" font-weight="800" fill="#92400E">sh → sch</text>
+  <text x="358" y="339" text-anchor="middle" font-size="8.5" fill="#78350F">+0,20</text>
+
+  <text x="411" y="334" text-anchor="middle" font-size="11" font-weight="800" fill="#2E6F40">−</text>
+
+  <rect x="418" y="317" width="110" height="26" rx="5" fill="#EDF7EE" stroke="#86C596" stroke-width="1"/>
+  <text x="473" y="328" text-anchor="middle" font-size="8.8" font-weight="800" fill="#165229">gleicher Topf</text>
+  <text x="473" y="339" text-anchor="middle" font-size="8.5" fill="#2E6F40">−0,25 Bonus</text>
+
+  <text x="535" y="334" text-anchor="middle" font-size="11" font-weight="800" fill="#B45309">+</text>
+
+  <rect x="542" y="317" width="108" height="26" rx="5" fill="#FAF3E0" stroke="#D4B886" stroke-width="1"/>
+  <text x="596" y="328" text-anchor="middle" font-size="8.8" font-weight="800" fill="#5C2D0C">Rang 42.777</text>
+  <text x="596" y="339" text-anchor="middle" font-size="8.5" fill="#7A634A">+0,74 Aufschlag</text>
+
+  <text x="658" y="334" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5C2D0C">=</text>
+
+  <rect x="666" y="316" width="186" height="28" rx="5" fill="#EDF7EE" stroke="#86C596" stroke-width="1.3"/>
+  <text x="759" y="328" text-anchor="middle" font-size="9.6" font-weight="800" fill="#165229">✓ Score 0,94 (Abstand 0,45)</text>
+  <text x="759" y="340" text-anchor="middle" font-size="8.2" fill="#2E6F40">Normaler Prüfer sähe 2 volle Fehler!</text>
+</svg>

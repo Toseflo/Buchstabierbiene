@@ -2,7 +2,7 @@
 
 <h1><img src="screenshots/bee_flying.gif" alt="Buchstabierbiene" width="38" valign="middle"/> Wie die Biene denkt</h1>
 
-**Sprachregeln, Phonetik & Wortlisten im kompakten Überblick**  
+**Klangraum, Sprachregeln & Wortlisten im kompakten Überblick**  
 *Wie Buchstabierbiene Kinder-Tippfehler im Minecraft-Chat, auf Schildern, in Büchern und am Amboss lokal in unter 5 ms erkennt und verbessert.*
 
 </div>
@@ -10,87 +10,204 @@
 ---
 
 > [!NOTE]
-> Dieses Dokument gibt einen schnellen, anschaulichen Überblick ohne Code-Ballast.  
-> Alle technischen Schwellenwerte, Methoden und Sonderfälle stehen in **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
+> Kompakter Überblick ohne Code-Ballast — alle technischen Details, Konstanten und Schwellenwerte stehen in **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
 
 ---
 
 ## 1. Wann greift die Biene überhaupt ein?
 
 <p align="center">
-  <img src="screenshots/flowchart_pruefung.svg" alt="5-stufiger Vorfilter der Buchstabierbiene" width="840"/>
+  <img src="screenshots/flowchart_pruefung.svg" alt="Echter Minecraft-Chat-Satz im Röntgenblick" width="840"/>
 </p>
 
-Auf Basis von **über 300.000 Wortstämmen** (Deutsch & Englisch, durch Beugungen mehrere Millionen Wortformen) winkt die Biene zuerst alles durch, was im Minecraft-Alltag völlig normal ist:
+Jedes Wort landet sofort in einer von drei Kategorien: **Grün** *(gültig im Wörterbuch aus über 300.000 Wortstämmen, in Listen oder als Name)*, **Creme** *(bewusst übersprungen oder still)* oder **Gelb** *(hier greift die Direkt-Liste, der Klangraum aus Bild 2 oder eine Satz-Regel aus Bild 3)*. Parallel wachen die **3 Chat-Helfer** über die ganze Nachricht.
 
-| Situation im Spiel | Wie die Biene reagiert |
-| :--- | :--- |
-| 💬 **Befehle vs. echter Chat** | Gameplay-Befehle (`/tp`, `/plot`) werden ignoriert; echte Server-Chatkanäle (`/msg`, `/g`, `/s` usw.) erkennt sie automatisch und prüft den Nachrichtentext mit. |
-| ⏱️ **Geduldig & flackerfrei** | Mitten im Wort wird nichts vorschnell unterstrichen. Vorschläge (und der Freundlichkeits-Hinweis) erscheinen erst **sobald ein Leer- oder Satzzeichen folgt** oder beim Innehalten nach dem **1,5-Fachen der eigenen Tippgeschwindigkeit** (gedeckelt auf **max. 1 Sekunde**). Die Suche läuft **einmalig im Hintergrund** (~95 % in < 1 ms über den Phonetik-Index, nur seltene Härtefälle nutzen das 80/50-ms-Hunspell-Fallback) und wird danach gecacht — einmal angezeigt, springt kein Vorschlag nachträglich um. |
-| 🪶 **Kurze 1–2-Wort-Rufe** | Nachrichten mit nur **1 oder 2 Wörtern** sind im Spiel oft Rufe, Insider oder Kosenamen (*„Yeet“*, *„Stüß“*). Damit die Biene dort nicht dazwischenfunkt, greift ein bewusst lascherer Filter: Ein Vorschlag erscheint nur, wenn das Wort sehr eindeutig nach einem häufigen deutschen Alltagswort klingt (z. B. `10 Stunen` → **Stunden**). Ab 3 Wörtern gilt die volle Satzprüfung. |
-| 🏷️ **Mitlernende Namen** | Online-Spielernamen (`AlexCraft99` → `Alex`, `Alexs`), begrüßte Spitznamen (`Hi Mila`) und Weltennamen aus Scoreboard oder Server-Befehlen lernt sie lokal während der Sitzung. |
-| 🧩 **Lange Komposita in Teilen** | Lange zusammengesetzte Wörter (`7–24` Buchstaben) prüft die Biene in ihren Einzelteilen: Neben echten deutschen Komposita erkennt sie auch `[Minecraft-/Gaming-Begriff] + [deutsches Nomen]` (`Nether` + `Portal` → `Netherportal`, `Dia` + `Schwert` → `Diaschwert`, `Creeper` + `Farm` → `Creeperfarm`) sowie Verb-Verbindungen (`mitsammeln`, `rausgenommen`). |
-| 🎚️ **Drei Strenge-Stufen & Satzkontext** | **Locker** & **Normal** *(Standard)* erlauben Chat-Umgangssprache (`hab`, `geht's`, `kannste`, gedehntes `bittee`) und erkennen sogar den Satzkontext bei Kurzformen (*„ich hols kurz“* = *hole es* bleibt frei, *„gib mir hols“* → **Holz**). **Streng** weist auch auf Umgangssprache hin. |
-| 🇬🇧 **Englisch ohne „False Friends“** | Englische Wörter ab 5 Buchstaben sind erlaubt. Kurze 3–4-Buchstaben-Wörter wie `dine`, `bite` oder `ale` sind in deutschen Sätzen fast immer Tippfehler (`deine`, `bitte`, `alle`) und gehen nur in echten englischen Sätzen (`"Sea of Thieves"`) oder als Gaming-Begriffe (`nice`, `mace`, `raid`) durch. |
-| 🤝 **2-Stufen-Filter „Freundliche Sprache“** | In den Einstellungen wählbar zwischen **`STRENG`** *(Standard: Beleidigungen & Flüche wie `fuck`/`kacke`)*, **`LOCKER`** *(nur direkte Beleidigungen, Abwertungen & „fuck you“/„fick dich“ — harmlose Frust-Flüche bleiben frei)* oder **`AUS`**. Läuft parallel zu den Wörterbüchern; bei **direkten Beleidigungen** hält das 1. `Enter` kurz zum Durchatmen an (ein 2. `Enter` sendet trotzdem). |
-| 🔠 **Feststelltasten-Hilfe (*Caps Lock*)** | Versehentliches `CAPS LOCK` (ab 8 Buchstaben, ≥ 75 % groß) bietet neben der Tastatur-Erklärkarte (`[Ausschalten?]`) direkt **`[Klein machen]`** mit intelligenter Groß-/Kleinschreibung (Satzanfänge, Nomen, Spielernamen) inkl. Live-**Hover-Vorschau**. |
-| 🛟 **Zeichenflut-, Gedulds- & Spam-Helfer** | Zeichenfluten (**ab 6 gleichen Zeichen** am Stück oder mehrfach gedehnte Wörter wie `hhhhhaaaaaaallllllooooooo`) bekommen **`[Kürzen]`** mit Wörterbuch-Entdehnung (`hallo`, `bitte!!`, `aaah`, inkl. **Hover-Vorschau**), während kurze Gefühls-Dehnungen (`soooo`, `neiiin`) frei bleiben. Auch wiederholte Nachrichten innerhalb von 3 Minuten (selbst über `???` hinweg), 3+ Schnellfeuer-Nachrichten in 10 s sowie ungeduldige `?`/`???`-Nachfragen innerhalb von 90 s (nur wenn noch niemand geantwortet hat; ein vergessenes `?` nachreichen bleibt frei!) lösen einen ruhigen Hinweis aus. |
+- 💬 **Chat, Schilder, Bücher & Amboss:** Normale Spielbefehle (`/tp`, `/plot`) werden ignoriert; bei Chat-Kanälen (`/g`, `/msg`, `/s` …) wird der Nachrichtentext dahinter geprüft. **Schilder, Bücher & Amboss** nutzen exakt dieselbe Wort-Prüfung *(ohne Chat-Befehle/Spam)*.
+- ⏱️ **Geduldig & flackerfrei:** Mitten im Wort erscheint nichts — erst nach Leer-/Satzzeichen oder kurzer Tipp-Pause (**1,5×** eigenes Tempo, max. **1 s**). Die Suche läuft einmalig im Hintergrund (~95 % in `< 1 ms`) und bleibt danach stabil.
+- 🏷️ **Namen & Server-Begriffe automatisch lernen:** Online-Spielernamen (`AlexCraft99` → auch `Alex`, `Alexs`), begrüßte Spitznamen (`Hi Mila`) und Server-/Weltennamen aus Scoreboard oder Befehlen lernt die Biene lokal dazu. Unbekannte Server-Begriffe aus dem Chat übernimmt sie nur auf **Vertrauensbasis**: mindestens **2 verschiedene Spieler** mit sehr sicherer Rechtschreibung *(≥ 15 Wörter, ≥ 92 % korrekt)* müssen das großgeschriebene Wort nutzen und es darf kein naher Tippfehler sein — rein flüchtig im Arbeitsspeicher *(wird beim Server-Wechsel sofort gelöscht, nie gespeichert)*.
+- 🇬🇧 **Englisch ohne „False Friends“:** Englische Wörter ab 5 Buchstaben sind erlaubt; kurze 3–4-Buchstaben-Wörter (`dine`, `bite`, `ale`) sind im Deutschen meist Tippfehler (`deine`, `bitte`, `alle`) und gehen nur als Gaming-Begriff (`nice`, `mace`, `raid`) oder in einem englischen Satz (`"Sea of Thieves"`) durch.
+- 🔡 **Kleinschreibung & 3 Strenge-Stufen:** Normale Kleinschreibung (`haus`) bleibt immer in Ruhe — Großschreibung kommt nur bei ohnehin korrigierten Tippfehlern mit (`heuser → Häuser`). Optional gibt es zudem **Schweizer Deutsch** (`ss` statt `ß`):
+
+| Stufe | Was bleibt frei? | Was wird verbessert? |
+| :--- | :--- | :--- |
+| **Locker** | Auch starke Umgangssprache (`is`, `nich`, `net`, `willste`) | Nur echte Rechtschreib- & Tippfehler |
+| **Normal** *(Standard)* | Gängige Chat-Kurzformen (`hab`, `geht's`, `kannste`, `bittee`) | Echte Tippfehler + `is`, `nich`, `wat`, `dat` |
+| **Streng** | Nur sauberes Hochdeutsch & Minecraft-/Chat-Allowlists | Zusätzlich Kurzformen (`hab → habe`, `gibts → gibt's`, `aufm → auf dem`) |
 
 ---
 
-## 2. Wie entsteht ein Vorschlag?
+## 2. Wie die Biene im Klangraum rechnet
+
+### 2.1 Klang-Faltung, 7 Kostenstufen & Score
+
+Wenn ein Wort durch den Vorfilter fällt, rät die Biene nicht blind im Wörterbuch herum — sie arbeitet im **Laut- und Tastaturraum** in drei klaren Phasen *(in unter 5 ms)*:
 
 <p align="center">
-  <img src="screenshots/flowchart_vorschlaege.svg" alt="Vorschlags-Suche der Buchstabierbiene" width="840"/>
+  <img src="screenshots/flowchart_phonetik.svg" alt="Klang-Faltung, alle 7 Kostenstufen und Score" width="840"/>
 </p>
 
-Standard-Spellchecker scheitern oft, wenn Grundschulkinder **nach Gehör** schreiben oder in einem langen Wort nur eine Hälfte vertippt ist. Buchstabierbiene kombiniert deshalb fünf Bausteine in unter 5 Millisekunden:
+- **A · Klang-Faltung *(„gleicher Laut-Topf“)*:** Alle Top-80.000-Alltagswörter sind vorab nach Aussprache in Laut-Töpfe gefaltet (`heuser` & `Häuser` → `/hɔɪsa/`), sodass hörgleiche Wörter sofort in `< 1 ms` gefunden werden *(Bonus `−0,25`)*.
+- **B · Gewichteter Abstand:** Jede Buchstaben-Änderung zählt nach Grundschul-Ähnlichkeit (`0,15` bis `1,00`) — und **verschluckte Laute** (`tuam → Turm`, `habn → haben`) sind bewusst nur vorwärts günstig.
+- **C · Score *(Reihenfolge)*:** `Score = + Abstand − Bonus + Rang-Aufschlag` *(kleiner = besser ↓)*. Der Score entscheidet, welcher Kandidat auf Platz 1 landet — ob überhaupt etwas angezeigt wird, prüft danach direkt das Cutoff in Bild 2b.
 
-| Baustein | Was dahintersteckt | Beispiele |
-| :--- | :--- | :--- |
-| 🔊 **Grundschul-Phonetik** | Faltet typische Hör-Verwechslungen (`äu/eu/oi`, `ei/ai`, `v/f/w`, `schp/sp` & `scht/st` auch in Komposita, `tsch/sch/sh/ch`, `s- → sch-`, vokalisiertes `r → a`, Schwa-`e` vor `-n`/`-l`, `-tion/-zion`, Cluster-`t`/`d`, stummes `h`) und erkennt auch vokallose Konsonantenskelette. | `heuser` → **Häuser** · `tuam` → **Turm**<br/>`sule` → **Schule** · `shüs` → **Tschüss**<br/>`tst` → **Test** · `Bauschtein` → **Baustein** |
-| 🧩 **Teilwort-Reparatur** | Ist in einem langen Wort (`7–24` Buchstaben) nur ein Teil vertippt, erkennt die Biene die intakte Hälfte (inkl. Fugen-`-s`/`-n`) und repariert gezielt **nur die fehlerhafte Hälfte** nach Gehör. | `Diamant` + `spizhacke` → **Diamantspitzhacke**<br/>`geburz` + `tag` → **Geburtstag**<br/>`fus` + `ball` → **Fußball** |
-| 🔠 **Smarte Großschreibung** | Viele Nomen sehen klein aus wie eine Ich-Verbform (*ich holze / das Holz*, *ich falle / die Falle*). Über die Häufigkeit gebeugter Verbformen (`fällt` = häufig → Verb; `holzt`, `fackelt` = fast nie → Nomen) wählt die Biene automatisch die richtige Schreibung. | `hols` → **Holz**<br/>`fackl` → **Fackel**<br/>`fale` → **falle** |
-| 🔗 **Getrennt, Zusammen & Kontraktionen** | Zieht getrennt getippte Wörter zusammen, trennt verschmolzene Phrasen nach Grammatikregeln und löst gesprochene Kinder-Kontraktionen (`-ma`, `-ste`, `-stn`, `-s`, `aufm`/`mitm`/`fürn`) allgemein auf — ohne *Deppenleerzeichen* bei `Kohleblock` oder `mitsammeln`. | `fer schlafen` → **verschlafen**<br/>`aufjedenfall` → **auf jeden Fall**<br/>`machma` → **mach mal** · `willstn` → **willst du denn** |
-| 🤫 **Im Zweifel ruhig** | Klingt ein unbekanntes Wort nach keinem klaren Alltagswort (*Abstention*), zeigt die Biene **gar kein Popup**, statt Unsinn zu raten. | `Valoria` → *(kein Popup)*<br/>`Sternenpfad` → *(kein Popup)* |
+<details>
+<summary><strong>📊 Alle 7 Kostenstufen, 3 Rechenbeispiele &amp; Kurz-Glossar (zu Bild 2a)</strong></summary>
 
----
+<br/>
 
-## 3. Mit echten Daten getestet (statt am Reißbrett geraten)
+### 🎚️ Alle 7 Kostenstufen *(kleiner = ähnlicher ↓)*
 
-Alle Regeln, Lautgewichte und Häufigkeitsschwellen wurden iterativ an realen Daten kalibriert:
-
-| Datensatz / Benchmark | Umfang | Herkunft & Ergebnis |
+| Kostenstufe & Bedeutung | Kosten | Beispiele |
 | :--- | :---: | :--- |
-| 💬 **Echte Server-Chatlogs** | **134.220** Nachrichten *(1 komplettes Jahr, 466k Wörter)* | Reale Kinder-Lautfehler, Denglisch-Verben, Slang & Deko-Symbole geprüft · **0 Fehlalarme** beim Beleidigungs-Filter |
-| 🎯 **Blind-Benchmark** *(ohne feste Direkt-Korrekturen)* | **2.445** *(10 Kern-Kat.)* · **3.945** *(16 Kat.)* | Reproduzierbar (`Seed 42`) aus den Top 15.000 Alltagswörtern: **95,6 %** Top-1 / **98,1 %** Top-3 (10 Kern-Kat.) · inkl. `s-→sch-`, Komposita/Partizipien, Vokalauslassung, Umlaut/ae-oe-ue, Hyperkorrektur (**99,2 %**) & `schp/scht/-a` (**99,2 %**): **91,7 %** Top-1 / **96,1 %** Top-3 |
-| ⛏️ **Minecraft- & Chat-Vokabular** | **600** Begriffe *(440 MC 1.0–26.4 + 160 Chat)* | **100,0 %** ohne falsche Warnung akzeptiert *(Konkurrenz-Mods: 62,8 % bzw. 21,8 %)* |
-| 🛡️ **Phantasie- & Weltennamen** | **300** erfundene Welten-, RPG- & Städtenamen | **85,3 %** (`256/300`) bleiben komplett ohne Raten ruhig |
+| **1 · Klingt genau gleich** — unterschiedliche Schreibung für denselben Laut | `0,15` | `heuser → Häuser` · `gross → groß` · `ain → ein` |
+| **2 · Dehnung, Schärfung & `sch`** — klassische Grundschul-Fallen bei langem/kurzem Laut | `0,20–0,25` | `spilen → spielen` · `zuker → Zucker` · `shule → Schule` · `fogel → Vogel` |
+| **3 · Ähnliche Laute & Umlaute** — weiche/harte Konsonanten & vergessene Umlaut-Punkte | `0,30–0,35` | `gipt → gibt` · `Hunt → Hund` · `uber → über` |
+| **4 · Verschluckte Laute *(nur vorwärts)*** — Kind lässt beim Sprechen gehörte Buchstaben weg oder ersetzt `r` durch `a` | `0,25–0,35` | `tuam → Turm` · `habn → haben` · `vielleich → vielleicht` · `finer → Finger` |
+| **5 · Dreher & nahe Laute** — vertauschte Nachbarbuchstaben oder ähnliche Nachbarlaute | `0,45–0,55` | `keien → keine` · `inmer → immer` |
+| **6 · Nachbartaste (QWERTZ)** — beim schnellen Tippen eine Taste daneben erwischt | `0,72` | `frnster → Fenster` · `kommeb → kommen` |
+| **7 · Anderer / überzähliger Buchstabe** — normale Standardkosten für fremde, fehlende oder überzählige Buchstaben | `1,00` | `b ↔ l` · extra `r` in `Mordor ≠ Motor` |
+
+### 🔎 Drei Rechenbeispiele aus der Praxis
+
+- **Klang-Treffer (`heuser` → `Häuser`):** Beide falten in denselben Laut-Topf **`/hɔɪsa/`** *(intern `hOsa`, Bonus `−0,25`)*. Einziger Unterschied ist `eu ↔ äu` (`+0,15`), plus Rang-Aufschlag für das häufige Wort (`+0,55`) = **Score `0,45`** → sofort Platz 1.
+- **Langes Wort mit Doppelfehler (`fershlafen` → `verschlafen`):** `f → v` (`+0,25`) + `sh → sch` (`+0,20`) ergeben nur **Abstand `0,45`** *(ein normaler Prüfer zählt hier 2 volle Fehler!)*. Gleicher Laut-Topf (`−0,25`) + Rang-Aufschlag (`+0,74` für Rang 42.777) = **Score `0,94`** → sicherer Platz 1.
+- **Gerichtet vs. Namenschutz (`tuam` → `Turm`, aber `Mordor` ≠ `Motor`):**
+  - *Vorwärts:* `tuam` und `Turm` falten in denselben Topf (`/tuam/`, Bonus `−0,25`), `a → r` kostet `+0,25` (+ Rang `+0,65`) = **Score `0,65`** → **Turm**.
+  - *Rückwärts:* Das extra `r` in `Mordor` zu streichen kostet normale Standardkosten `+1,00` (+ `d → t` `+0,30` = **Abstand `1,30`**). Weil `Mordor` großgeschrieben ist und auf `-or` endet, erlaubt das Cutoff höchstens `0,95` → **die Biene bleibt komplett still**.
+
+### 💡 Kurz-Glossar: Rang-Aufschlag, Kölner Phonetik & 1-Lösch-Index
+
+- **Rang-Aufschlag *(Alltagshäufigkeit)*:** Alle 80.000 Wörter sind nach Häufigkeit sortiert *(Rang 1 = „der“, Rang 2.770 = „Häuser“, Rang 42.777 = „verschlafen“)*. Der Aufschlag wächst sanft logarithmisch (`0,16 × log₁₀(Rang + 10)`): Top-100-Wort ≈ **`+0,30`**, häufiges Wort (Rang ~3.000) ≈ **`+0,55`**, selteneres Wort (Rang ~40.000) ≈ **`+0,74`**, seltener Lexikon-Exot = **`+1,15`**. So gewinnt bei gleichem Klang immer das normale Alltagswort.
+- **Kölner Phonetik:** Klassisches deutsches Klang-Verfahren, das ähnlich klingende Wörter auf Ziffern-Codes abbildet *(z. B. `Meier`, `Maier`, `Meyer` → `67`)*. Greift als Fallback mit Bonus `−0,10`, wenn ein Wort knapp am Laut-Topf vorbeifällt.
+- **1-Buchstaben-Lösch-Index *(SymSpell)*:** Speichert jedes Wort vorab zusätzlich mit je 1 fehlendem Buchstaben — so werden Auslassungen (`potal → Portal`) in einem Schritt gefunden.
+
+</details>
+
+### 2.2 Cutoff & Namenschutz: 0, 1 oder 2–3 Vorschläge?
+
+<p align="center">
+  <img src="screenshots/flowchart_cutoff.svg" alt="Cutoff-Limits, Namenschutz und Auswahl von 0, 1 oder 2-3 Vorschlägen" width="840"/>
+</p>
+
+- **Zwei getrennte Bremsen:** Das **Cutoff** prüft bewusst nur den **reinen Abstand** *(und seinen Anteil an der Wortlänge)* — niemals den Rang-Bonus. So kann kein noch so häufiges Alltagswort einen Fantasienamen kapern (`Phantasia ≠ Phantasie`, `Mordor ≠ Motor`).
+- **Kinderfreundlich knapp:** Ist Platz 1 eindeutig, erscheint genau **1 klarer Vorschlag** (`heuser → Häuser`). Nur bei echten Gleichklang- oder Tipp-Alternativen (`wi → wie / wir`, `fellt → fällt / fehlt / Feld`) blendet die Biene bis zu **3 Vorschläge** ein.
+- **Schutz bei 1–2-Wort-Nachrichten:** Besteht die ganze Nachricht nur aus 1–2 Wörtern *(oft ein Name, Ausruf oder Insider wie `Yeet` oder `Stüß` ohne Satzkontext)*, zieht die Biene das Limit enger *(Abstand `≤ 0,85`, gleicher Laut-Topf bei häufigen Wörtern oder 1 fehlender/vertauschter Buchstabe bei Top-3.000-Wörtern ab 5 Zeichen wie `10 Stunen → Stunden`)* — entfernte oder seltene Rate-Treffer bleiben aus.
 
 ---
 
-## 4. Welche Wörterbücher & Wortlisten stecken drin?
+## 3. Alle automatischen Regeln auf einen Blick
 
-### 📚 Große Basis-Wörterbücher (über 300.000 Wortstämme, 100 % offline)
+<p align="center">
+  <img src="screenshots/flowchart_vorschlaege.svg" alt="Struktur-Regeln und gezielte Wort-Generatoren" width="840"/>
+</p>
 
-| Wörterbuch | Umfang | Quelle & Lizenz | Aufgabe |
-| :--- | :---: | :--- | :--- |
-| **Deutsch (`de_DE`, Hunspell)** | **~258.000** Stämme *(Millionen Wortformen)* | **igerman98** (Björn Jacke) mit **`de_DE_frami`**-Erweiterung (Franz Michael Baumann), GPLv2/v3 | Kompletter deutscher Standardwortschatz inkl. Beugungen und zusammengesetzter Wörter |
-| **Worthäufigkeiten (`de_word_frequency.txt`)** | **Top 80.000** Alltagswörter | Abgeleitet aus **SymSpell `de-100k.txt`** (Wolf Garbe, MIT), kombiniert Häufigkeiten aus **Google Books Ngrams** (CC BY 3.0) mit deutschen Hunspell-Wortlisten (`round(10 * log10(count))`) | Sortiert Vorschläge so, dass gebräuchliche Wörter immer vor seltenen Lexikon-Exoten stehen |
-| **Englisch (`en_US`, Hunspell)** | **~48.000** Stämme | **SCOWL / Aspell Wordlists** (`wordlist.aspell.net`, Kevin Atkinson) | Erlaubt englisches Gaming-Vokabular (ab 5 Buchstaben) sowie ganze englische Sätze |
+Während Bild 2 reine Klang- und Tippfehler abfängt, deckt Bild 3 die **Struktur-Regeln (A–D)** und **gezielten Wort-Generatoren (E)** darüber ab:
 
-*(Vollständige Urheber- und Lizenzangaben aller gebündelten Wörterbücher & Bibliotheken stehen in **[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)**.)*
+<details>
+<summary><strong>🛡️ Schutzregeln hinter A–E: Wann die Biene bewusst NICHT eingreift (zu Bild 3)</strong></summary>
 
-### 🗂️ Handgepflegte, modulare Spezial- & Server-Listen (`assets/buchstabierbiene/lists/`)
+<br/>
 
-| Liste *(klickbar)* | Umfang | Was steht drin? | Beispiele |
-| :--- | :---: | :--- | :--- |
-| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 307 Wörter | Chat-Grüße, Kürzel, Kinder-Kosenamen & familienfreundliche Jugendsprache | `gg`, `wc`, `bzw`, `öm`, `cringe`, `slay`, `hundi`, `pferdi` |
-| **[`allowlist_minecraft.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_minecraft.txt)** | 529 Wörter | Minecraft-Vokabular (**1.0 bis 26.4 „Deep Freeze“**), Verzauberungen, PvP, Denglisch-Verben (inkl. automatischer Flexion) & Server-Modi | `Creeper`, `Netherit`, `Brucheis`, `Seelenfels`, `Frostbite`, `Enderchest`, `Villagern` |
-| **[`allowlist_kids_world.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_kids_world.txt)** | 52 Wörter | Kinder-Lebenswelt, Spiele & Hobbys (7–11 Jahre) | `Roblox`, `Pokémon`, `Ninjago`, `Toniebox`, `Hytale`, `Capybara` |
-| **[`allowlist_english_short.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_english_short.txt)** | 95 Wörter | Erlaubte kurze 3–4-Buchstaben-Englisch- & Gaming-Wörter | `nice`, `cool`, `game`, `jump`, `mace`, `raid`, `void`, `shop`, `farm` |
-| **[`colloquial_modes.txt`](../src/client/resources/assets/buchstabierbiene/lists/colloquial_modes.txt)** | 154 Einträge | Umgangssprache je Strenge (*Locker* / *Normal* / *Streng*), Lexikon-Fallen & Nomen-Großschreibung | *Locker:* `is`, `nich`, `jetz` · *Normal ok:* `hab`, `ma`, `kannste` · *Immer Fehler:* `gros`, `heist`, `letzen` |
-| **[`kids_overrides.txt`](../src/client/resources/assets/buchstabierbiene/lists/kids_overrides.txt)** | 79 Einträge | **Feste Direkt-Korrekturen** (`falsch = richtig`) für ultrakurze Wörter, Dialekte & Homophon-Fallen *(Kontraktionen wie `-ma`, `-ste`, `-stn`, `-s`, `i-` und verschliffenes `-e` laufen allgemein im Code)* | `is → ist`, `wat → was`, `dat → das`, `eigl → eigentlich`, `tüs → Tschüss`, `kuken → gucken` |
-| **[`unfriendly_filter.txt`](../src/client/resources/assets/buchstabierbiene/lists/unfriendly_filter.txt)** | 136 Grundmuster | Zweistufiger Freundlichkeits-Filter (**Stufe 1: Beleidigungen**, **Stufe 2: Flüche/Kraftausdrücke**); Umlaute, Leetspeak (`f4ck`, `f1ck dich`, `arschl0ch`) & Laut-Schreibungen (`scheise`, `fiken`, `fodze`) laufen algorithmisch im Code — mit Wörterbuch-Veto gegen Fehlalarme | *Stufe 1:* Beleidigungen, „du opfer“, „fuck you“ · *Stufe 2:* `fuck`, `wtf`, `scheiße` · *Frei:* `Kakao`, `Maulwurf`, `Fiktion`, `Viktor` |
-| **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 487 Stämme & Wörter | Jugendschutz- & Rausch-Sperrliste (`[contains]`, `[prefixes]`, `[exact]`, sperrt über 1.500 Wortformen als Vorschlag) | Drogen-, Gewalt- & Erwachsenenbegriffe sowie Nachnamen/Archaismen (*Schmied* statt *Schmidt*) |
-| **`woerter.txt` / `server_words.txt`** | *frei* | Optionale Zusatzwörter lokal im Config-Ordner oder automatisch per Server-Resource-Pack | Eigene Server-Welten, Ränge, Events oder Spitznamen |
+- **A · Halbieren:** Zerlegt nur Wörter mit `7–24` Buchstaben, bei denen genau eine Hälfte bereits ein gültiges Wort (oder Minecraft-Erstglied) ist — Fantasienamen bleiben unangetastet.
+- **B · Zusammenziehen:** Zieht Mengenangaben & Behälter (`ein Glas Wasser`, `ein Block Holz`), Verben (`heute Abend essen`, `dias farmen`), kurze Füllwörter (`bitte`, `weg`, `mal`) sowie Aufzählungen ohne Komma (`holz stein und eisen`) bewusst **nicht** zusammen.
+- **C · Trennen:** Trennt niemals echte Nomen-Komposita (*kein „Kohle block“*) und niemals trennbare Verben (`mitsammeln`, `hinbauen`).
+- **D · 2-Wort-Kontext:** Schützt Adjektive & Partizipien (`du gut`, `hast du bestellt`), Befehlsformen (`Mach du das!`), kommalose Nebensätze (`er kommt du auch`, `das stimmt du hast recht`) sowie Dativ-`ihr` (`ich helfe ihr seit gestern`).
+- **E · Wort-Generatoren:** `s- → sch-` vor Vokal greift nur auf häufige Alltagswörter *(damit `sone → Sonne` gewinnt, nicht `schone`)*; der Plural `-e → -en` greift nur, wenn Singular **und** `-en`-Plural im Wörterbuch existieren.
+
+</details>
+
+### 🔊 Hör- & Tippfehler *(Stellschrauben 1 & 2)*
+
+| Automatische Regel | Beispiele |
+| :--- | :--- |
+| **Langes `i` (`ie ↔ i`)** — fehlendes/überzähliges `e` nach `i` *(schützt `eie` wie `Papageie`)* | `spilen` → **spielen** · `fil` → **viel** |
+| **Stummes Dehnungs-`h`** — fehlendes `h` nach Vokal vor `l / m / n / r` | `faren` → **fahren** · `gefa` → **Gefahr** |
+| **Auslaut (`b/d/g`) & `-ig`** — verhärtete Endlaute (`p/t/k`) & `-ig` als `-ich` | `gipt` → **gibt** · `Hunt` → **Hund** · `fertich` → **fertig** |
+| **`v / f / w`, `pf / ph`, `qu`** — typische Hör-Schreibungen im An- und Inlaut | `fogel` → **Vogel** · `ferd` → **Pferd** · `kwelle` → **Quelle** |
+| **Umlaute & Doppellaute** — `ä/e`, `äu/eu/oi`, `ei/ai`, `ae/oe/ue` & fehlende Punkte | `heuser` → **Häuser** · `baeume` → **Bäume** · `uber` → **über** |
+| **`ck / tz` & Doppelkonsonant** — vereinfachte Schärfung & Überkorrektur (`nck`/`rtz`) | `zuker` → **Zucker** · `sizen` → **sitzen** · `dancke` → **danke** |
+| **`ß ↔ ss` *(+ Schweiz)*** — fehlendes `ß` erkannt *(Schweizer-Deutsch-Modus erlaubt `ss`)* | `gross` → **groß** · `weisst` → **weißt** · `Strasse` → **Straße** |
+| **`sch`-Varianten & `sp / st`** — `sch/sh/ch`, `s- → sch-` *(Anlaut-Generator)*, `tsch/sh`, `schp/scht` *(auch in Komposita)* | `sule` → **Schule** · `shüs` → **Tschüss** · `Bauschtein` → **Baustein** |
+| **Verschliffene Laute** — wie „a“ gesprochenes `r` (`-er→-a`), verschlucktes `e`/`t`/`d`, `-tion/-zion`, `ng→n` | `tuam` → **Turm** · `habn` → **haben** · `vielleich` → **vielleicht** · `finer` → **Finger** |
+| **QWERTZ-Verklicker & Dreher** — Nachbartaste, Buchstabendreher oder 1 vergessener Buchstabe | `frnster` → **Fenster** · `kommeb` → **kommen** · `keien` → **keine** |
+| **Fehlender Vokal** — kurze Wörter komplett ohne Vokale (`3–5` Buchstaben) | `tst` → **Test** · `btt` → **Bett** · `brg` → **Berg** |
+| **Dehnung vs. Doppelvokal** — Chat-Betonung frei, echte Doppelvokal-Fehler (`aa`/`ee`/`oo`) markiert | `soooo` ✓ · `Schaaf` → **Schaf** · `geehn` → **gehen** |
+
+### 🧩 Wortbildung, Grammatik & Umgangssprache *(Stellschrauben 3 & 4)*
+
+| Automatische Regel | Beispiele |
+| :--- | :--- |
+| **Teilwort-Reparatur** — repariert in langen zusammengesetzten Wörtern (*Komposita*, `7–24` Zeichen) nur die vertippte Hälfte *(inkl. Bindungs-`s`/`n`)* | `Diamantspizhacke` → **Diamantspitzhacke** · `geburztag` → **Geburtstag** |
+| **Getrennte Komposita** — zieht getrennt getippte Nomen zusammen *(mit Tippfehler & bei gültigen Nomen)* | `fer gessen` → **vergessen** · `ein baum haus` → **Baumhaus** |
+| **Verschmolzene Phrasen** — trennt zusammengetippte Phrasen *(schützt Nomen-Komposita & trennbare Verben)* | `garnicht` → **gar nicht** · `aufjedenfall` → **auf jeden Fall** |
+| **Plural `-e → -en`** — ergänzt fehlendes Plural-`-n` bei regulär gebildeten `-e`-Pluralen | `Papageie` → **Papageien** · `Diamante` → **Diamanten** |
+| **Smarte Großschreibung** — erkennt Nomen vs. Verb automatisch über die Häufigkeit der 3. Person | `hols` → **Holz** · `fackl` → **Fackel** · `fale` → **falle** |
+| **Gaming- & Verb-Bildung** — akzeptiert Mix-Komposita, `mit-`-Verben & gebeugte Denglisch-Verben | `Netherportal` ✓ · `Diaschwert` ✓ · `mitsammeln` ✓ · `gefarmt` ✓ |
+| **`du` + Verb-Endung** — erkennt 3.-Person-/Stammformen neben `du` *(schützt Adjektive & Befehlsformen wie „Mach du das!“)* | `wat macht du` → **machst** · `du spielt` → **spielst** · `wo bis du` → **bist** |
+| **`seid` ↔ `seit`** — prüft Satz- & Zeitkontext *(inkl. Ziffern wie `2 stunden`; schützt „ich helfe ihr seit…“ & Befehlsform)* | `wo seit ihr` → **seid** · `ihr seit cool` → **seid** · `seid 2 stunden` → **seit** |
+| **Gesprochene Kurzformen** — löst `-ma`/`-mal`, `-ste`/`-stn`, `-s`, `aufm`/`mitm`, `i- → irgend-`, `-n → -en` auf | `kokmal` → **guck mal** · `willstn` → **willst du denn** · `aufm` → **auf dem** · `gehn` → **gehen** |
+| **Kontext-Kurzform *(Locker/Normal)*** — unterscheidet `hole es` von `Holz` anhand der Nachbarwörter | `ich hols kurz` ✓ · `gib mir hols` → **Holz** |
+
+### 🛡️ Chat-Schutz & Helfer *(parallel über die ganze Nachricht)*
+
+| Automatische Regel | Beispiele |
+| :--- | :--- |
+| **2-Stufen-Freundlichkeitsfilter** — **`STRENG`** *(Beleidigungen & Flüche)*, **`LOCKER`** *(nur Beleidigungen)* oder **`AUS`** inkl. Zahlenschreibweise, Dehnung & Schutz harmloser Wörter · **2×-Enter-Pause** bei Beleidigungen | `f1ck dich`, `scheisssse` → Hinweis · normale Wörter ✓ |
+| **Caps-Lock-Helfer** — bei versehentlicher Großschrift (`≥ 8` Buchstaben, `≥ 75 %` groß): `[Ausschalten?]`-Skizze + **`[Klein machen]`** mit natürlicher Groß-/Kleinschreibung & Hover-Vorschau | `HALLO MAX ICH BRAUCHE HOLZ` → **Hallo Max ich brauche Holz** |
+| **Zeichenflut-Kürzer** — ab `6` gleichen Zeichen oder überdehnten Wörtern: **`[Kürzen]`** per Wörterbuch & Hover-Vorschau *(kurze Gefühls-Dehnungen wie `soooo` bleiben frei)* | `hhhhhaaaaaaallllllooooooo` → **hallo** · `??????????` → **??** |
+| **Spam- & Gedulds-Hinweis** — erinnert ruhig bei Wiederholung (`< 3 min`), Schnellfeuer (`≥ 3` in `10 s`) & ungeduldigen `?`/`???` (`< 90 s` ohne Antwort; vergessenes `?` frei) | `???` nach unbeantworteter Frage → *„Hab kurz Geduld!“* |
+| **Namens- & 1–2-Wort-Schutz** — schützt Fantasienamen (Großschreibung/Endung) & zieht bei 1–2-Wort-Nachrichten ohne Satzkontext das Limit enger (`≤ 0,85` bzw. Top-3.000-Wörter ab 5 Zeichen wie `10 Stunen → Stunden`) | `Valoria`, `Mordor`, `Yeet`, `Stüß` → *(bleibt still)* |
+
+<br/>
+
+> [!TIP]
+> **Idee für eine neue Grundschul-Regel? An diesen 4 Stellschrauben setzt sie an:**
+>
+> | Stellschraube | Leitfrage für neue Regeln | Beispiele |
+> | :--- | :--- | :--- |
+> | **1. Klang-Faltung** | Welche Buchstabenfolgen hören Kinder praktisch gleich und gehören in denselben Laut-Topf? | `schp → sp` · `-er → -a` · `äu/eu/oi` |
+> | **2. Laut-/Tasten-Kosten** | Wie „billig“ ist eine Verwechslung — und gilt sie **beidseitig** oder **nur vorwärts** (Kind lässt etwas weg)? | `eu ↔ äu` (beide) vs. `tuam → Turm`, `habn → haben` (nur vorwärts) |
+> | **3. Wortbildung & Generatoren** | Welches Muster gilt systematisch an Wortanfang, -ende oder -grenze für hunderte Wörter? | `s- → sch-` (`sule`) · `-e → -en` (`Papageie`) · `-ma → mal` · Kompositum halbieren |
+> | **4. 2-Wort-Kontext** | Welcher Kinderfehler ergibt ein *anderes gültiges Wort*, das sich aber am Nachbarwort entlarven lässt? | `du spielt → spielst` · `wo seit ihr → seid` · `gib mir hols → Holz` |
+>
+> **Kurze Gegenprobe für jede Idee:** *Könnte die Regel harmlose Spielernamen, Fantasiewörter (`Valoria`, `Mordor`) oder echte andere Wörter kaputt-korrigieren?* Für echte Einzel-Ausnahmen (`tüs → Tschüss`, `insoldi → Entschuldigung`) reicht statt einer Regel ein kurzer Eintrag in der Direkt-Liste.
+
+---
+
+## 4. Benchmarks — Grundschul-Fokus vs. klassische Spellchecker
+
+Allgemeine Rechtschreibprüfer rechnen fast nur mit **Buchstabenabstand** — für typische Grundschul-Lautfehler (`Bauschtein`, `sule`, `tuam`, `fershlafen`) reicht das nicht. Getestet an **3.945 ungesehenen Blind-Wörtern** *(16 Fehlerkategorien, 0 Direkt-Korrekturen)* und **600 echten Minecraft- & Chat-Begriffen** *(höher = besser ↑)*:
+
+| Mod | **Top-1** *(3.945 Blind)* | **Top-3** *(3.945 Blind)* | **Doppelfehler** *(Top-1)* | **`schp/scht/-a`** *(Top-1)* | **`s- → sch-`** *(Top-1)* | **MC & Chat** *(600 akzeptiert)* |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **🐝 Buchstabierbiene** | **91,8 %** | **96,5 %** | **85,2 %** | **98,8 %** | **75,6 %** | **100,0 %** |
+| Spell Checker *(Mrbysco 16.0)* | 65,2 % | 70,8 % | 21,2 % | 2,0 % | 0,0 % | 21,8 % |
+| Chat Spellcheck *(2.0.1)* | 50,2 % | 56,0 % | 29,6 % | 8,8 % | 17,2 % | 62,8 % |
+
+- 🛡️ **Phantasienamen-Schutz *(300 erfundene Welten-, Städte- & RPG-Namen)*:** **92,7 %** (`278/300`) bleiben bei Buchstabierbiene komplett still ohne unsinniges Rate-Popup *(Details & Diagramme in der [README](../README.md))*.
+
+---
+
+## 5. Wörterbücher & Wortlisten *(100 % offline)*
+
+| Basis-Wörterbuch | Umfang | Quelle & Aufgabe |
+| :--- | :---: | :--- |
+| **Deutsch (`de_DE`)** | ~258.200 Stämme | **[igerman98](https://www.j3e.de/ispell/igerman98/) / `de_DE_frami`** (GPLv2/v3) — deutscher Wortschatz inkl. Beugungen & Komposita |
+| **Worthäufigkeiten** | Top 80.000 *(aus 99.918)* | **[SymSpell](https://github.com/wolfgarbe/SymSpell) / [Google Books Ngrams](https://storage.googleapis.com/books/ngrams/books/datasetsv2.html)** (MIT / CC BY 3.0) — sortiert Alltagswörter vor seltene Exoten |
+| **Englisch (`en_US`)** | ~47.550 Stämme | **[SCOWL / Aspell](https://wordlist.aspell.net/)** — englisches Gaming-Vokabular (ab 5 Buchstaben) & englische Sätze |
+
+*(Die lokale Wörterbuch-Engine basiert auf **[Apache Lucene](https://lucene.apache.org/)** Hunspell; vollständige Lizenz- & Urheberangaben siehe **[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)**.)*
+
+### 🗂️ Alle 9 handgepflegten Spezial- & Server-Wortlisten
+
+| Liste (`assets/buchstabierbiene/lists/`) | Umfang | Inhalt & Beispiele |
+| :--- | :---: | :--- |
+| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 307 | Chat-Grüße, Kürzel & Kosenamen (`gg`, `wc`, `bzw`, `öm`, `cringe`, `slay`, `hundi`) |
+| **[`allowlist_minecraft.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_minecraft.txt)** | 529 | Minecraft **1.0–26.4 („Deep Freeze“)**, Verzauberungen, PvP, Denglisch-Verben & Modi (`Netherit`, `Brucheis`, `Frostbite`, `Enderchest`) |
+| **[`allowlist_kids_world.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_kids_world.txt)** | 52 | Kinder-Lebenswelt & Hobbys (`Roblox`, `Pokémon`, `Ninjago`, `Toniebox`, `Hytale`, `Capybara`) |
+| **[`allowlist_english_short.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_english_short.txt)** | 95 | Erlaubte kurze 3–4-Buchstaben-Gaming-Wörter (`nice`, `cool`, `game`, `mace`, `raid`, `void`, `shop`) |
+| **[`colloquial_modes.txt`](../src/client/resources/assets/buchstabierbiene/lists/colloquial_modes.txt)** | 154 | Umgangssprache je Strenge (`is`, `nich`, `hab`, `kannste`), Lexikon-Fallen (`gros`, `heist`, `letzen`) & Nomen-Großschreibung |
+| **[`kids_overrides.txt`](../src/client/resources/assets/buchstabierbiene/lists/kids_overrides.txt)** | 79 | Feste Direkt-Korrekturen für ultrakurze Wörter, Dialekte & Streng-Kürzungen (`is → ist`, `wat → was`, `dat → das`, `eigl → eigentlich`, `tüs → Tschüss`) |
+| **[`unfriendly_filter.txt`](../src/client/resources/assets/buchstabierbiene/lists/unfriendly_filter.txt)** | 136 | Grundmuster für **Stufe 1 (Beleidigungen: 110)** & **Stufe 2 (Flüche: 26)** — Varianten & Wörterbuch-Schutz laufen im Code |
+| **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 487 | Jugendschutz- & Rausch-Sperrliste (sperrt > 1.500 unpassende Wörter & Nachnamen wie *Schmidt* statt *Schmied*) |
+| **`woerter.txt` / `server_words.txt`** | *frei* | Optionale Zusatzwörter lokal im Config-Ordner oder automatisch per Server-Resource-Pack |

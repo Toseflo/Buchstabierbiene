@@ -2,7 +2,7 @@
 
 <h1><img src="docs/screenshots/bee_flying.gif" alt="Fliegende Buchstabierbiene" width="44" valign="middle"/> Buchstabierbiene <img src="docs/screenshots/bee_celebrating.gif" alt="Jubelnde Buchstabierbiene mit Glitzer" width="44" valign="middle"/></h1>
 
-**Spielerisch richtig schreiben lernen — direkt im Minecraft-Chat.**  
+**Spielerisch richtig schreiben lernen — im Minecraft-Chat, auf Schildern, in Büchern und am Amboss.**  
 *Die kostenlose, kinderfreundliche Schreib- und Lernhilfe für Grundschulkinder (Minecraft Java Edition).*
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=flat-square&logo=minecraft&logoColor=white)
@@ -38,7 +38,7 @@
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` oder `seid` / `seit` bis zu **3**. Geänderte Buchstaben leuchten gelb auf (`heuser` → `H`**`ä`**`user`). Übernahme per Klick — oder für Geübtere direkt mit **`Tab`** (und `Strg + .`). |
-| ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung — ohne über normale Kleinschreibung oder Minecraft-Begriffe zu meckern. |
+| ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung. Normale Kleinschreibung (`haus`) bleibt immer in Ruhe — Großschreibung wird nur bei ohnehin korrigierten Wörtern gleich richtig mitvorgeschlagen. |
 | 📒 **Eigenes Bienen-Heft** | Ein digitales Übungsheft direkt im Spiel: Knifflige Wörter aus dem Chat sammelt die Biene hier ganz automatisch — immer nur **richtig** geschrieben auf ruhigem Linienpapier, wobei schwierige Buchstaben mit gelbem Textmarker hervorgehoben werden. Im Heft gibt es außerdem einen **`?`-Hilfeknopf**, das freiwillige *„Schau – Merk – Tipp!“*-Üben und einen **`Nochmal`**-Knopf für gemeisterte Wörter. **Tipp für Eltern:** Lassen Sie sich ab und zu das Bienen-Heft zeigen — Kinder sind stolz auf ihre Honigwaben und Ränge, und gemeinsames Mitfreuen motiviert weit mehr als Kontrolle! |
 | 🍯 **Honigwaben, Fehlerfrei-Serie & 8 Ränge** | Jedes Mal richtig schreiben füllt **1 Honigwabe** — bei **3 vollen Waben** wandert das Wort zu *„Kann ich schon!“* und der Bienenstock-Rang steigt über 8 Stufen bis zur **Goldenen Biene**. Auch wer schon fehlerfrei schreibt, bekommt nach **5 fehlerfreien Nachrichten** ab und zu die tanzende Biene als Lob eingeblendet! |
 | ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker**, **Normal**, **Streng**) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
@@ -89,7 +89,7 @@
 
 ## 🎮 Bedienung im Spiel
 
-- **Vorschläge im Chat:** Direkt über falsch geschriebenen Wörtern erscheint eine kompakte Box. Ein Klick übernimmt das Wort *(im Selbst-Abtippen-Modus bleibt sie eine ruhige Vorlage)*.
+- **Vorschläge im Chat:** Direkt über falsch geschriebenen Wörtern erscheint eine kompakte Box. Ein Klick übernimmt das Wort *(für Geübtere geht auch **`Tab`** bei geöffnetem Vorschlag oder **`Strg + .`** zum direkten Übernehmen — im Selbst-Abtippen-Modus bleibt die Box eine ruhige Vorlage)*.
 - **Kleine Biene rechts über dem Chat:**
   - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten links auch zu den Einstellungen)*
   - **Rechtsklick:** öffnet direkt die **Einstellungen**
@@ -113,6 +113,7 @@
 | **Kostet die Buchstabierbiene etwas?** | **Nein** — 100 % kostenlos, ohne Werbung und ohne Abo. |
 | **Ist das sicher für PC & Minecraft-Account?** | **Ja.** Es wird nur die Anzeige beim Tippen auf dem eigenen PC erweitert — sicher und problemlos auch auf Online-Servern mit Freunden nutzbar. |
 | **Liegt die Biene manchmal auch daneben?** | **Ja, das kann vorkommen** — bei sehr kniffligen Vertippern oder seltenen Wörtern passt ein Vorschlag manchmal nicht. Deshalb wird nie etwas automatisch ersetzt: Ihr Kind entscheidet immer selbst, ob ein Vorschlag sinnvoll ist. |
+| **Macht das Minecraft langsamer?** | **Nein.** Die Prüfung läuft komplett im Hintergrund in unter 5 Millisekunden — beim Spielen und Bauen ist kein Unterschied spürbar. |
 | **Kann mein Kind etwas kaputtmachen?** | **Nein.** Über die kleine Biene über dem Chat lässt sich alles jederzeit an- oder ausschalten. |
 | **Wie bekomme ich sie wieder weg?** | Einfach die `buchstabierbiene-*.jar` wieder aus dem `mods`-Ordner löschen — fertig. |
 
@@ -121,7 +122,7 @@
 ## 📦 Installation
 
 > [!TIP]
-> **Kurzfassung:** Minecraft `26.3` *(Vokabular bereits bis `26.4`)* mit **Fabric** installieren und die aktuelle `buchstabierbiene-*.jar` aus den **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** benötigt.
+> **Kurzfassung:** Minecraft `26.3` *(Vokabular bereits bis `26.4`)* mit **Fabric** installieren und die aktuelle `buchstabierbiene-*.jar` aus den **[Releases](https://github.com/Toseflo/Buchstabierbiene/releases)** in den `mods`-Ordner legen. Es werden **keine weiteren Mods** *(auch keine Fabric API)* benötigt.
 
 <details>
 <summary><strong>📖 Schritt-für-Schritt-Anleitung für Einsteiger (ohne Vorwissen)</strong></summary>
@@ -132,7 +133,7 @@
    - Auf der offiziellen Seite **[fabricmc.net/use/installer](https://fabricmc.net/use/installer/)** den Installer herunterladen und ausführen.
    - Dort **Minecraft-Version `26.3`** auswählen und auf **Installieren** klicken.
 2. **Buchstabierbiene in den `mods`-Ordner kopieren:**
-   - Die heruntergeladene `buchstabierbiene-*.jar` *(von eurem Server-Team erhalten oder direkt unter **[Releases](https://github.com/Cube-Nation/Buchstabierbiene/releases)** heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
+   - Die heruntergeladene `buchstabierbiene-*.jar` *(von eurem Server-Team erhalten oder direkt unter **[Releases](https://github.com/Toseflo/Buchstabierbiene/releases)** heruntergeladen)* **nicht doppelklicken**, sondern einfach nur kopieren.
    - **Windows:** `Windows-Taste + R` drücken, `%appdata%\.minecraft\mods` eintippen und **Enter** drücken *(falls der Ordner `mods` noch nicht da ist, einfach in `%appdata%\.minecraft` neu erstellen)*.
    - **Mac:** Im Finder oben auf *Gehe zu → Gehe zum Ordner…* klicken und `~/Library/Application Support/minecraft/mods` eingeben.
    - Die `.jar`-Datei dort hineinlegen.
@@ -144,17 +145,17 @@
 ---
 
 <details>
-<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (2.445 Blind-Wörter & Minecraft-Vokabular)</strong></summary>
+<summary><strong>📊 Vergleich mit anderen Minecraft-Spellcheckern (3.945 Blind-Wörter &amp; Minecraft-Vokabular)</strong></summary>
 
 <br/>
 
-Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fehlerkategorien *(reproduzierbar aus den Top 15.000 Alltagswörtern gezogen, ohne feste Direkt-Korrekturen)* sowie **600 echten Minecraft-Begriffen (1.0–26.4) & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
+Getestet an **3.945 komplett ungesehenen deutschen Alltagswörtern** über **16 Fehlerkategorien** *(reproduzierbar aus den Top 15.000 Alltagswörtern gezogen, ohne feste Direkt-Korrekturen — inklusive schwerer Grundschul-Muster wie `s- → sch-`, `schp/scht/-a`, fehlende Vokale, Umlaute, Hyperkorrektur und Komposita)* sowie **600 echten Minecraft-Begriffen (1.0–26.4) & Chat-Wörtern** *(überall gilt: höher = besser ↑)*:
 
-| Mod | **Top-1** *(2.445 Blind-Wörter)* | **Top-3** *(2.445 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(600 akzeptiert)* |
+| Mod | **Top-1** *(3.945 Blind-Wörter)* | **Top-3** *(3.945 Blind-Wörter)* | **Doppelfehler** *(Top-1)* | **Minecraft- & Chat-Wörter** *(600 akzeptiert)* |
 | :--- | :---: | :---: | :---: | :---: |
-| **🐝 Buchstabierbiene** | **95,8 %** | **98,0 %** | **86,8 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
-| Spell Checker *(Mrbysco 16.0)* | 73,1 % | 78,3 % | 22,0 % | 21,8 % *(MC: 27,7 %, Chat: 5,6 %)* |
-| Chat Spellcheck *(2.0.1)* | 58,5 % | 63,4 % | 32,8 % | 62,8 % *(MC: 71,6 %, Chat: 38,8 %)* |
+| **🐝 Buchstabierbiene** | **91,8 %** | **96,5 %** | **85,2 %** | **100,0 %** *(MC: 100 %, Chat: 100 %)* |
+| Spell Checker *(Mrbysco 16.0)* | 65,2 % | 70,8 % | 21,2 % | 21,8 % *(MC: 27,7 %, Chat: 5,6 %)* |
+| Chat Spellcheck *(2.0.1)* | 50,2 % | 56,0 % | 29,6 % | 62,8 % *(MC: 71,6 %, Chat: 38,8 %)* |
 
 <br/>
 
@@ -165,7 +166,7 @@ Getestet an **2.445 komplett ungesehenen deutschen Alltagswörtern** über 10 Fe
   <img src="docs/screenshots/benchmark_categories.png" alt="Benchmark nach Fehlerkategorie" width="760"/>
 </p>
 
-*Buchstabierbiene führt in allen 10 Fehlerkategorien (bei den 7 deutschen Grundschul-Lautkategorien zwischen **96,8 % und 99,6 % Top-1**, `ß → ss` bei **99,5 %**), schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**83,7 %** bleiben bei **300** erfundenen Welten-, RPG- & Städtenamen komplett ohne Popup) — und der Beleidigungs-Filter blieb auf **134.220 echten Server-Nachrichten (1 komplettes Jahr, 466.000+ Wörter)** komplett ohne Fehlalarm.*
+*Buchstabierbiene führt in **15 von 16 Fehlerkategorien** (bei den klassischen Grundschul-Lautkategorien zwischen **96,4 % und 99,6 % Top-1**, bei `schp/scht/-a` **98,8 %** vs. 2,0 % / 8,8 %, bei `s- → sch-` **75,6 %** vs. 0,0 % / 17,2 %) und schützt Phantasie- & Servernamen vor unsinnigen Rate-Vorschlägen (**92,7 %** bleiben bei **300** erfundenen Welten-, RPG- & Städtenamen komplett ohne Popup).*
 
 </details>
 

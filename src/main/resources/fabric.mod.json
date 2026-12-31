@@ -9,9 +9,9 @@
 		"Cube-Nation"
 	],
 	"contact": {
-		"homepage": "https://github.com/Cube-Nation/Buchstabierbiene",
-		"sources": "https://github.com/Cube-Nation/Buchstabierbiene",
-		"issues": "https://github.com/Cube-Nation/Buchstabierbiene/issues"
+		"homepage": "https://github.com/Toseflo/Buchstabierbiene",
+		"sources": "https://github.com/Toseflo/Buchstabierbiene",
+		"issues": "https://github.com/Toseflo/Buchstabierbiene/issues"
 	},
 	"license": "MIT",
 	"icon": "assets/${mod_id}/icon.png",
