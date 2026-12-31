@@ -44,6 +44,8 @@ public final class ModConfig {
     public boolean familyFriendlyHint = true;
     /** Two-tier family-friendly filter mode: ALL (insults & expletives), INSULTS_ONLY (direct insults only), OFF. */
     public FamilyFriendlyFilter.FilterMode familyFriendlyMode = FamilyFriendlyFilter.FilterMode.ALL;
+    /** Mitwachsende Tipps: automatically adapts language/grammar tip depth to the child's writing fluency. */
+    public boolean adaptiveScaffolding = true;
 
     public SpellEngine.Strictness safeStrictness() {
         return strictness != null ? strictness : SpellEngine.Strictness.NORMAL;
@@ -75,6 +77,9 @@ public final class ModConfig {
                             : FamilyFriendlyFilter.FilterMode.OFF;
                     } else {
                         loaded.familyFriendlyHint = (loaded.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF);
+                    }
+                    if (!json.contains("\"adaptiveScaffolding\"")) {
+                        loaded.adaptiveScaffolding = true;
                     }
                     instance = loaded;
                 }

@@ -7,16 +7,26 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 /**
- * Native top-right celebration toast shown when the child writes a previously tricky word
- * correctly from memory in chat. Never overlaps the chat box and features the dancing bee!
+ * Top-right celebration toast shown when the child writes a previously tricky word
+ * correctly from memory in chat or reaches a 5-message error-free streak.
+ * Rendered in a dedicated top stratum after F3 / debug overlays (priority 2000 in HudMixin)
+ * so it always appears crisply in front of F3 and HUD mods like MiniHUD.
  */
 public final class BeePraiseToast implements Toast {
     private static final long DISPLAY_DURATION_MS = 3_600L;
+    private static final long SLIDE_MS = 280L;
     private static final int BG = 0xF5143321;
     private static final int BORDER = 0xFF4ADE80;
     private static final int TITLE_COLOR = 0xFFBBF7D0;
     private static final int SUB_COLOR = 0xFFFDE047;
+
+    private static final Deque<BeePraiseToast> OVERLAY_QUEUE = new ArrayDeque<>();
+    private static BeePraiseToast activeToast = null;
+    private static long activeShownAtMs = 0L;
 
     private final String title;
     private final String subtitle;
@@ -34,12 +44,12 @@ public final class BeePraiseToast implements Toast {
         if (count == 1) {
             this.title = "Prima! „" + first + "“ richtig!";
             this.subtitle = (this.filledHoneycombs >= BienenHeft.MASTERY_GOAL)
-                ? "Alle 3 Waben voll! +2 ★"
-                : "+1 Wabe · +2 ★";
+                ? "Alle 3 Waben voll! +1 ★"
+                : "+1 Wabe · +1 ★";
         } else {
             int extra = count - 1;
             this.title = "Prima! „" + first + "“ +" + extra + (extra == 1 ? " weiteres!" : " weitere!");
-            this.subtitle = "+" + count + " Waben · +" + (count * 2) + " ★";
+            this.subtitle = "+" + count + " Waben · +" + count + " ★";
         }
 
         Font font = Minecraft.getInstance().font;
@@ -55,14 +65,90 @@ public final class BeePraiseToast implements Toast {
         this.showCombs = false;
         Font font = Minecraft.getInstance().font;
         int textW = Math.max(font.width(title), font.width(subtitle));
-        this.toastWidth = Math.max(164, Math.min(245, 34 + textW + 10));
+        this.toastWidth = Math.max(164, Math.min(260, 34 + textW + 10));
     }
 
     public static BeePraiseToast forCleanStreak(int streakCount) {
         return new BeePraiseToast(
             "Super! " + streakCount + " Nachrichten fehlerfrei!",
-            "Deine Biene tanzt! +1 ★"
+            "Deine Biene tanzt! +2 ★"
         );
+    }
+
+    public static BeePraiseToast forLevelUp(int newLevel) {
+        if (newLevel == 2) {
+            return new BeePraiseToast(
+                "Klasse! Deine Biene zeigt neue Tipps!",
+                "Jetzt auch für knifflige Wort-Paare"
+            );
+        }
+        return new BeePraiseToast(
+            "Stark! Du bist jetzt Sprach-Profi!",
+            "Deine Biene zeigt dir jetzt alle Feinheiten"
+        );
+    }
+
+    /** Cheap lock-free-friendly check so GuiMixin skips allocation when no toast is visible. */
+    public static synchronized boolean hasActiveOrQueued() {
+        return activeToast != null || !OVERLAY_QUEUE.isEmpty();
+    }
+
+    /** Queues a toast for top-layer rendering above F3 / MiniHUD. */
+    public static synchronized void show(BeePraiseToast toast) {
+        if (toast == null) return;
+        if (OVERLAY_QUEUE.size() >= 3) {
+            OVERLAY_QUEUE.pollFirst();
+        }
+        OVERLAY_QUEUE.addLast(toast);
+    }
+
+    /** Renders the active celebration toast on a fresh top stratum after F3 / debug overlays. */
+    public static void renderOverlay(GuiGraphicsExtractor g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui == null || mc.gui.hud.isHidden()) return;
+
+        BeePraiseToast current;
+        long elapsed;
+        long totalMs;
+        synchronized (BeePraiseToast.class) {
+            long now = System.currentTimeMillis();
+            double mult = (mc.gui.toastManager() != null)
+                ? Math.max(0.5, mc.gui.toastManager().getNotificationDisplayTimeMultiplier())
+                : 1.0;
+            long holdMs = Math.round(DISPLAY_DURATION_MS * mult);
+            totalMs = holdMs + SLIDE_MS * 2L;
+
+            if (activeToast != null && (now - activeShownAtMs) >= totalMs) {
+                activeToast = null;
+            }
+            if (activeToast == null && !OVERLAY_QUEUE.isEmpty()) {
+                activeToast = OVERLAY_QUEUE.pollFirst();
+                activeShownAtMs = now;
+            }
+            current = activeToast;
+            elapsed = now - activeShownAtMs;
+        }
+        if (current == null) return;
+
+        double slideProgress;
+        if (elapsed < SLIDE_MS) {
+            double t = elapsed / (double) SLIDE_MS;
+            slideProgress = 1.0 - Math.pow(1.0 - t, 3.0); // ease-out cubic
+        } else if (elapsed > totalMs - SLIDE_MS) {
+            double t = Math.max(0.0, (totalMs - elapsed) / (double) SLIDE_MS);
+            slideProgress = t * t * t; // ease-in cubic
+        } else {
+            slideProgress = 1.0;
+        }
+
+        int w = current.width();
+        int hiddenX = g.guiWidth() + 4;
+        int targetX = g.guiWidth() - w - 4;
+        int drawX = (int) Math.round(hiddenX + (targetX - hiddenX) * slideProgress);
+        int drawY = 4;
+
+        g.nextStratum();
+        current.drawAt(g, mc.font, drawX, drawY);
     }
 
     @Override
@@ -90,21 +176,25 @@ public final class BeePraiseToast implements Toast {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, Font font, long timeSinceLastVisible) {
+        drawAt(g, font, 0, 0);
+    }
+
+    private void drawAt(GuiGraphicsExtractor g, Font font, int x, int y) {
         int w = width();
         int h = height();
-        HoneyUi.drawRoundedBox(g, 0, 0, w, h, BG, BORDER);
+        HoneyUi.drawRoundedBox(g, x, y, w, h, BG, BORDER);
 
         // Dancing celebrating bee with golden sparkles on the left
-        BeeSprite.drawBee(g, 8, 11, 1, true);
+        BeeSprite.drawBee(g, x + 8, y + 11, 1, true);
 
         // Two crisp lines of text
-        g.text(font, title, 30, 6, TITLE_COLOR, false);
-        g.text(font, subtitle, 30, 18, SUB_COLOR, false);
+        g.text(font, title, x + 30, y + 6, TITLE_COLOR, false);
+        g.text(font, subtitle, x + 30, y + 18, SUB_COLOR, false);
 
         // 3 mini pixel honeycombs on the bottom-right (for single-word praise)
         if (showCombs) {
-            int combStartX = w - 38;
-            int combY = 17;
+            int combStartX = x + w - 38;
+            int combY = y + 17;
             for (int i = 0; i < BienenHeft.MASTERY_GOAL; i++) {
                 drawMiniComb(g, combStartX + i * 11, combY, i < filledHoneycombs);
             }

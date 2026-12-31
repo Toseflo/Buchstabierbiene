@@ -5,18 +5,21 @@ import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.ui.BeeSprite;
 import de.tose.buchstabierbiene.ui.BienenHeftScreen;
 import de.tose.buchstabierbiene.ui.HoneyUi;
+import de.tose.buchstabierbiene.ui.WordListScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
  * Self-explanatory, warm honey-themed settings screen for Buchstabierbiene:
- * 3-button strictness selector + balanced 2x5 grid (zero scrolling even at 480x270).
+ * 3-button strictness selector + balanced 2x5 grid + adaptive scaffolding bar (zero scrolling even at 480x270).
  */
 public final class ModConfigScreen extends Screen {
     private final Screen parent;
     private int leftX, colW, gapX, fullW, topY, strictY, strictBtnH, strictDescY;
-    private HoneyUi.HoneyButton relaxedBtn, normalBtn, strictBtn;
+    private int adaptY, adaptH, adaptStatusX, adaptStatusW;
+    private boolean confirmResetProfile = false;
+    private HoneyUi.HoneyButton relaxedBtn, normalBtn, strictBtn, adaptiveToggleBtn;
 
     public ModConfigScreen(Screen parent) {
         super(Component.literal("Buchstabierbiene — Einstellungen"));
@@ -31,17 +34,25 @@ public final class ModConfigScreen extends Screen {
         fullW = colW * 2 + gapX;
         leftX = this.width / 2 - colW - gapX / 2;
         int rightX = this.width / 2 + gapX / 2;
+
         boolean roomy = this.height >= 310;
-        strictBtnH = roomy ? 19 : 17;
-        int strictBlockH = strictBtnH + 13;
-        int cardH = roomy ? 34 : 29;
-        int stepY = roomy ? 38 : 31;
-        int totalH = 34 + strictBlockH + 4 + stepY * 5 + 4 + 22;
+        strictBtnH = roomy ? 19 : 16;
+        int strictBlockH = roomy ? 32 : 27;
+        int cardH = roomy ? 32 : 26;
+        int stepY = roomy ? 35 : 28;
+        adaptH = roomy ? 22 : 20;
+        int gridH = stepY * 4 + cardH;
+        int gridGapBefore = roomy ? 3 : 2;
+        int adaptGap = roomy ? 6 : 5;
+        int footerGap = roomy ? 6 : 5;
+        int footerH = 22;
+        int headerH = roomy ? 35 : 34;
+        int totalH = headerH + strictBlockH + gridGapBefore + gridH + adaptGap + adaptH + footerGap + footerH;
         topY = Math.max(4, (this.height - totalH) / 2);
 
         // 3 side-by-side strictness buttons (Locker | Normal | Streng) + live description line
-        strictY = topY + 35;
-        strictDescY = strictY + strictBtnH + 3;
+        strictY = topY + headerH;
+        strictDescY = strictY + strictBtnH + (roomy ? 3 : 2);
         int segGap = 6;
         int segW = (fullW - segGap * 2) / 3;
         int lastSegW = fullW - segW * 2 - segGap * 2;
@@ -66,7 +77,7 @@ public final class ModConfigScreen extends Screen {
             () -> selectStrictness(SpellEngine.Strictness.STRICT)
         ));
 
-        int startY = strictY + strictBlockH + 4;
+        int startY = strictY + strictBlockH + gridGapBefore;
 
         // Balanced 2x5 grid (10 self-explanatory options, zero scrolling even at 480x270!)
         // Left column: Lernen & Sprache
@@ -132,7 +143,7 @@ public final class ModConfigScreen extends Screen {
             });
 
         addCard(rightX, startY + stepY * 2, colW, cardH,
-            "Biene im Chat", "Links: Heft · Rechts: Einstellungen",
+            "Biene im Chat", "Links: Heft · Mitte: Wörter · Rechts: Menü",
             () -> cfg.showBee, v -> cfg.showBee = v);
 
         addCard(rightX, startY + stepY * 3, colW, cardH,
@@ -143,13 +154,58 @@ public final class ModConfigScreen extends Screen {
             "Lob-Ton", "Leises Pling beim Verbessern",
             () -> cfg.playSounds, v -> cfg.playSounds = v);
 
-        // Footer buttons
-        int footerY = Math.min(this.height - 24, startY + stepY * 5 + 5);
+        // Compact 1-line adaptive scaffolding bar ("Mitwachsende Tipps: AN" + warm level label + "Zurücksetzen")
+        adaptY = startY + gridH + adaptGap;
+        int adaptGapX = 4;
+        int toggleW = Math.min(168, (int) Math.round(fullW * 0.38));
+        int resetW = Math.min(92, (int) Math.round(fullW * 0.21));
+        adaptStatusX = leftX + toggleW + adaptGapX;
+        adaptStatusW = Math.max(60, fullW - toggleW - resetW - adaptGapX * 2);
+        int resetX = adaptStatusX + adaptStatusW + adaptGapX;
+
+        adaptiveToggleBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX, adaptY, toggleW, adaptH,
+            Component.literal("Mitwachsende Tipps: " + (cfg.adaptiveScaffolding ? "AN" : "AUS")),
+            cfg.adaptiveScaffolding ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> {
+                boolean next = !cfg.adaptiveScaffolding;
+                cfg.adaptiveScaffolding = next;
+                BuchstabierbieneClient.engine().setAdaptiveScaffolding(next);
+                confirmResetProfile = false;
+                this.rebuildWidgets();
+            }
+        ));
+
         this.addRenderableWidget(new HoneyUi.HoneyButton(
-            leftX, footerY, colW, 22,
+            resetX, adaptY, resetW, adaptH,
+            Component.literal(confirmResetProfile ? "Wirklich?" : "Zurücksetzen"),
+            confirmResetProfile ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> {
+                if (!confirmResetProfile) {
+                    confirmResetProfile = true;
+                    this.rebuildWidgets();
+                } else {
+                    confirmResetProfile = false;
+                    LearnerProfileStore.reset();
+                    BuchstabierbieneClient.engine().setScaffoldingLevel(LearnerProfileStore.levelNumber());
+                    this.rebuildWidgets();
+                }
+            }
+        ));
+
+        // Footer buttons (3 evenly balanced buttons across fullW, fits cleanly at 480x270)
+        int footerY = Math.min(this.height - footerH - 2, adaptY + adaptH + footerGap);
+        int fGap = 6;
+        int heftW = (int) Math.round((fullW - fGap * 2) * 0.42);
+        int wordsW = (int) Math.round((fullW - fGap * 2) * 0.34);
+        int doneW = fullW - fGap * 2 - heftW - wordsW;
+
+        this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX, footerY, heftW, footerH,
             Component.literal("Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)"),
             HoneyUi.ButtonStyle.SECONDARY,
             () -> {
+                confirmResetProfile = false;
                 ModConfig.save();
                 if (this.parent instanceof BienenHeftScreen) {
                     this.minecraft.gui.setScreen(this.parent);
@@ -160,7 +216,22 @@ public final class ModConfigScreen extends Screen {
         ));
 
         this.addRenderableWidget(new HoneyUi.HoneyButton(
-            rightX, footerY, colW, 22,
+            leftX + heftW + fGap, footerY, wordsW, footerH,
+            Component.literal("Wörter & Namen"),
+            HoneyUi.ButtonStyle.SECONDARY,
+            () -> {
+                confirmResetProfile = false;
+                ModConfig.save();
+                if (this.parent instanceof WordListScreen) {
+                    this.minecraft.gui.setScreen(this.parent);
+                } else {
+                    this.minecraft.gui.setScreen(new WordListScreen(this));
+                }
+            }
+        ));
+
+        this.addRenderableWidget(new HoneyUi.HoneyButton(
+            leftX + heftW + fGap + wordsW + fGap, footerY, doneW, footerH,
             Component.literal("Fertig"),
             HoneyUi.ButtonStyle.PRIMARY,
             this::onClose
@@ -171,6 +242,7 @@ public final class ModConfigScreen extends Screen {
         ModConfig cfg = ModConfig.get();
         cfg.strictness = mode;
         BuchstabierbieneClient.engine().setStrictness(mode);
+        confirmResetProfile = false;
         this.rebuildWidgets();
     }
 
@@ -204,10 +276,32 @@ public final class ModConfigScreen extends Screen {
         String desc = this.font.plainSubstrByWidth(strictnessDescription(preview), fullW);
         int dx = leftX + (fullW - this.font.width(desc)) / 2;
         graphics.text(this.font, desc, dx, strictDescY, HoneyUi.TEXT_SUBTITLE, false);
+
+        // Warm status badge for adaptive scaffolding level (never shows percentages or grades!)
+        ModConfig cfg = ModConfig.get();
+        int badgeBorder = cfg.adaptiveScaffolding ? HoneyUi.BORDER_ON_CARD : HoneyUi.BORDER_SUBTLE;
+        HoneyUi.drawRoundedBox(graphics, adaptStatusX, adaptY, adaptStatusW, adaptH, HoneyUi.CARD_BG, badgeBorder);
+        String statusText = cfg.adaptiveScaffolding
+            ? LearnerProfileStore.level().label()
+            : "Alle Tipps dauerhaft aktiv";
+        String fitStatus = this.font.plainSubstrByWidth(statusText, Math.max(20, adaptStatusW - 10));
+        int statusColor = cfg.adaptiveScaffolding ? HoneyUi.TEXT_MINT : HoneyUi.TEXT_SUBTITLE;
+        graphics.centeredText(this.font, fitStatus, adaptStatusX + adaptStatusW / 2, adaptY + (adaptH - 8) / 2, statusColor);
+
+        // Crisp hover explanation above the adaptive scaffolding toggle
+        if (adaptiveToggleBtn != null && adaptiveToggleBtn.isHovered()) {
+            String tip = this.font.plainSubstrByWidth("Passt Sprachregeln automatisch an dein Schreib-Tempo an", Math.max(80, fullW - 12));
+            int tw = this.font.width(tip) + 12;
+            int tx = Math.max(leftX, Math.min(leftX + fullW - tw, leftX));
+            int ty = Math.max(4, adaptY - 19);
+            HoneyUi.drawRoundedBox(graphics, tx, ty, tw, 17, HoneyUi.BAR_BG, HoneyUi.BORDER_HONEY);
+            graphics.text(this.font, tip, tx + 6, ty + 5, HoneyUi.TEXT_GOLD, false);
+        }
     }
 
     @Override
     public void onClose() {
+        confirmResetProfile = false;
         ModConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }

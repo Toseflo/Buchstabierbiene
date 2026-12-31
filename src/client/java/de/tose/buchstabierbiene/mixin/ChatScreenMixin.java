@@ -35,14 +35,27 @@ public abstract class ChatScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    @Inject(
+        method = "extractRenderState",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/components/CommandSuggestions;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V"
+        )
+    )
     private void buchstabierbiene$render(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (this.buchstabierbiene$bar != null) {
             this.buchstabierbiene$bar.render(graphics, mouseX, mouseY, partialTick);
         }
     }
 
-    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    @Inject(
+        method = "mouseClicked",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/input/MouseButtonEvent;button()I"
+        ),
+        cancellable = true
+    )
     private void buchstabierbiene$mouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         if (this.buchstabierbiene$bar != null && this.buchstabierbiene$bar.mouseClicked(event.x(), event.y(), event.button())) {
             cir.setReturnValue(true);

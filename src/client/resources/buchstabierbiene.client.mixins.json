@@ -9,7 +9,8 @@
 		"BookEditScreenMixin",
 		"ChatComponentMixin",
 		"ChatScreenMixin",
-		"EditBoxAccessor"
+		"EditBoxAccessor",
+		"GuiMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

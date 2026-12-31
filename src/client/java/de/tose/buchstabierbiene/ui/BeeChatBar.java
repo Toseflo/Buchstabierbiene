@@ -3,11 +3,14 @@ package de.tose.buchstabierbiene.ui;
 import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
+import de.tose.buchstabierbiene.LearnerProfileStore;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
 import de.tose.buchstabierbiene.NicknameStore;
 import de.tose.buchstabierbiene.ServerContextScanner;
+import de.tose.buchstabierbiene.core.ClozeTrainer;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
+import de.tose.buchstabierbiene.core.LearnerProfile;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.TextTokenizer;
 import de.tose.buchstabierbiene.core.WordDiff;
@@ -23,6 +26,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -42,6 +46,10 @@ public final class BeeChatBar {
     private static final int TEXT_NORMAL = 0xFFF8FAFC;
     private static final int TEXT_CHANGED = 0xFFFDE047;
     private static final int TIP_COLOR = 0xFF86EFAC;
+    private static final int RULE_HINT_COLOR = 0xFF7DD3FC;
+    private static final int RULE_HELP_BG = 0xEE18283B;
+    private static final int RULE_HELP_HOVER_BG = 0xFF1E3A5F;
+    private static final int RULE_HELP_HOVER_BORDER = 0xFFBAE6FD;
     private static final int PRAISE_BG = 0xF5143321;
     private static final int PRAISE_BORDER = 0xFF4ADE80;
     private static final int WARN_BG = 0xF52B2118;
@@ -50,7 +58,46 @@ public final class BeeChatBar {
     private static final int UNDERLINE_ACTIVE = 0xFFFDE047;
     private static final int UNDERLINE_OTHER = 0xBBF59E0B;
 
+    private enum BannerHelpTopic {
+        SPAM(
+            "Wenn oft dasselbe oder viel auf einmal kommt, rutschen andere Nachrichten im Chat weg. "
+                + "Einmal senden reicht — so lesen alle gern mit!"
+        ),
+        PATIENCE(
+            "Ein „?“ direkt hinterher wirkt schnell wie Drängeln, dabei bauen oder tippen andere vielleicht noch. "
+                + "Mit etwas Geduld antworten sie viel lieber!"
+        ),
+        FLOOD(
+            "Viele Zeichen am Stück sind schwer zu lesen und machen das Chatfeld schnell voll. "
+                + "Kurz geschrieben verstehen dich andere gleich viel besser!"
+        ),
+        INSULT(
+            "Im Chat sieht man kein Lächeln — harte Wörter tun anderen oft schneller weh als gedacht. "
+                + "Du entscheidest: ändern oder mit 2× Enter trotzdem senden."
+        ),
+        SWEAR(
+            "Im Chat sieht man dein Gesicht nicht — manche Wörter klingen für andere strenger als gemeint. "
+                + "Du entscheidest selbst: ändern oder einfach absenden."
+        );
+
+        final String explanation;
+
+        BannerHelpTopic(String explanation) {
+            this.explanation = explanation;
+        }
+    }
+
+    private record MultiSpamHint(String message, BannerHelpTopic topic) {}
+
+    private record PendingBannerCard(int minX, int anchorRight, int bannerY, BannerHelpTopic topic) {}
+
     private record ChipRect(int x, int y, int w, int h, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
+    private record RuleHelpRect(int x, int y, int w, int h, String ruleId, int colCenterX, int colTopY) {
         boolean contains(double mx, double my) {
             return mx >= x && mx <= x + w && my >= y && my <= y + h;
         }
@@ -63,9 +110,11 @@ public final class BeeChatBar {
         final int w;
         final int h;
         final List<SpellEngine.Suggestion> suggestions;
-        final String joinTag; // "Zusammen!" or "Getrennt!" if applicable
+        final String joinTag; // rule hint, "Zusammen!", "Getrennt!", or "Abschreiben"
+        final boolean hasRuleHint;
 
-        WordColumn(SpellEngine.Issue issue, int anchorX, int w, int h, List<SpellEngine.Suggestion> suggestions, String joinTag) {
+        WordColumn(SpellEngine.Issue issue, int anchorX, int w, int h,
+                   List<SpellEngine.Suggestion> suggestions, String joinTag, boolean hasRuleHint) {
             this.issue = issue;
             this.anchorX = anchorX;
             this.x = anchorX - w / 2;
@@ -73,6 +122,7 @@ public final class BeeChatBar {
             this.h = h;
             this.suggestions = suggestions;
             this.joinTag = joinTag;
+            this.hasRuleHint = hasRuleHint;
         }
     }
 
@@ -94,12 +144,19 @@ public final class BeeChatBar {
     private int capsConvertBtnX, capsConvertBtnY, capsConvertBtnW, capsConvertBtnH;
     private int capsBtnX, capsBtnY, capsBtnW, capsBtnH;
     private int spamBtnX, spamBtnY, spamBtnW, spamBtnH;
+    private int bannerHelpBtnX, bannerHelpBtnY, bannerHelpBtnW, bannerHelpBtnH;
+    private BannerHelpTopic currentBannerHelpTopic = null;
+    private BannerHelpTopic pinnedBannerHelpTopic = null;
     private String cachedCapsSrc = null;
     private String cachedCapsFixed = null;
     private String cachedFloodSrc = null;
     private String cachedFloodFixed = null;
     private final List<ChipRect> chips = new ArrayList<>();
+    private final List<RuleHelpRect> ruleHelpRects = new ArrayList<>();
     private final Set<String> assistedWordsInCurrentMessage = new HashSet<>();
+    private final Set<String> assistedBasicWordsInCurrentMessage = new HashSet<>();
+    private final Set<String> assistedContextWordsInCurrentMessage = new HashSet<>();
+    private final EnumMap<LearnerProfile.ErrorCategory, Integer> assistedCategoriesInCurrentMessage = new EnumMap<>(LearnerProfile.ErrorCategory.class);
 
     private record SentRecord(String normalizedBody, long timestampMs) {}
     private static final Deque<SentRecord> RECENT_SENT = new ArrayDeque<>();
@@ -125,6 +182,7 @@ public final class BeeChatBar {
         if (!engine.isReady()) return;
 
         ServerContextScanner.refreshIfNeeded();
+        BuchstabierbieneClient.syncLocalizedMinecraftTermsIfNeeded();
 
         String text = input.getValue();
         if (!text.equals(tracker.lastText())) {
@@ -156,9 +214,12 @@ public final class BeeChatBar {
         boolean celebrating = praiseText != null && now < praiseUntilMs;
 
         chips.clear();
+        ruleHelpRects.clear();
         capsConvertBtnW = 0;
         capsBtnW = 0;
         spamBtnW = 0;
+        bannerHelpBtnW = 0;
+        currentBannerHelpTopic = null;
         Font font = Minecraft.getInstance().font;
         int cursorX = barX;
 
@@ -187,6 +248,7 @@ public final class BeeChatBar {
         if (visibleWarn.isEmpty() && isAccidentalCapsLock(text)) {
             String fixedFull = getCachedCapsFixed(text, engine);
             if (!fixedFull.equals(text)) {
+                pinnedBannerHelpTopic = null;
                 String convertLabel = "Klein machen";
                 String helpLabel = "Ausschalten?";
                 int cw = font.width(convertLabel) + 10;
@@ -235,18 +297,19 @@ public final class BeeChatBar {
             }
         }
 
-        // 3b. Gentle character-flood / spam reminder ("aaaaaaaaaaaaahhhhhhhhhhh" -> "[Kürzen]" with cached hover preview!)
+        // 3b. Gentle character-flood / spam reminder ("aaaaaaaaaaaaahhhhhhhhhhh" -> "[Kürzen] [?]" with cached hover preview!)
         if (visibleWarn.isEmpty() && isCharacterFlood(text)) {
             String fixedFull = getCachedFloodFixed(text, engine);
             if (!fixedFull.equals(text)) {
                 String btnLabel = "Kürzen";
                 int bw = font.width(btnLabel) + 10;
+                int helpW = 14;
                 String msg = "Ganz schön viele Zeichen am Stück!";
                 int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-                int maxMsgW = Math.max(50, (bubbleRight - cursorX) - bw - 22);
+                int maxMsgW = Math.max(44, (bubbleRight - cursorX) - bw - helpW - 26);
                 String fitMsg = font.plainSubstrByWidth(msg, maxMsgW);
                 int mw = font.width(fitMsg);
-                int bubbleW = 7 + mw + 6 + bw + 4;
+                int bubbleW = 7 + mw + 6 + bw + 4 + helpW + 4;
                 int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
                 int py = barY + 1;
 
@@ -264,10 +327,23 @@ public final class BeeChatBar {
                     spamHover ? CHIP_HOVER : CHIP_TOP_BG, spamHover ? TEXT_CHANGED : BAR_BORDER);
                 graphics.text(font, btnLabel, spamBtnX + 5, spamBtnY + 4, TEXT_CHANGED, false);
 
+                bannerHelpBtnX = spamBtnX + spamBtnW + 4;
+                bannerHelpBtnY = py + 2;
+                bannerHelpBtnW = helpW;
+                bannerHelpBtnH = 16;
+                currentBannerHelpTopic = BannerHelpTopic.FLOOD;
+                if (pinnedBannerHelpTopic != null && pinnedBannerHelpTopic != BannerHelpTopic.FLOOD) {
+                    pinnedBannerHelpTopic = null;
+                }
+                boolean helpHover = drawBannerHelpButton(graphics, font, bannerHelpBtnX, bannerHelpBtnY, bannerHelpBtnW, bannerHelpBtnH,
+                    mouseX, mouseY, pinnedBannerHelpTopic == BannerHelpTopic.FLOOD);
+
                 if (spamHover) {
                     int bodyStart = Math.max(0, TextTokenizer.extractChatBodyStart(text));
                     String preview = bodyStart < fixedFull.length() ? fixedFull.substring(bodyStart).trim() : fixedFull;
                     drawActionPreviewTooltip(graphics, font, cursorX, bubbleRight, py, preview);
+                } else if (helpHover || pinnedBannerHelpTopic == BannerHelpTopic.FLOOD) {
+                    drawBannerHelpCard(graphics, font, cursorX, bubbleRight, py, BannerHelpTopic.FLOOD.explanation, screenWidth);
                 } else if (beeHovered) {
                     drawBeeTooltip(graphics, font, screenWidth, barY);
                 }
@@ -275,18 +351,36 @@ public final class BeeChatBar {
             }
         }
 
-        // 3c. Gentle multi-message spam reminder (repeated message within 3 min across intervening messages, or >= 3 rapid sends in 10s)
-        String multiSpamHint = visibleWarn.isEmpty() ? detectMultiMessageSpamHint(text, now) : null;
+        // 3c. Gentle multi-message spam & patience reminder (repeated message within 3 min, impatient "?", or >= 3 rapid sends in 10s)
+        MultiSpamHint multiSpamHint = visibleWarn.isEmpty() ? detectMultiMessageSpamHint(text, now) : null;
         if (multiSpamHint != null) {
+            int helpW = 14;
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
-            String fitMsg = font.plainSubstrByWidth(multiSpamHint, Math.max(50, (bubbleRight - cursorX) - 16));
-            int bubbleW = font.width(fitMsg) + 14;
+            String fitMsg = font.plainSubstrByWidth(multiSpamHint.message(), Math.max(44, (bubbleRight - cursorX) - helpW - 22));
+            int mw = font.width(fitMsg);
+            int bubbleW = 7 + mw + 6 + helpW + 4;
             int bubbleX = Math.max(cursorX, bubbleRight - bubbleW);
             int py = barY + 1;
             HoneyUi.drawRoundedBox(graphics, bubbleX, py, bubbleW, 20, WARN_BG, WARN_BORDER);
             graphics.text(font, fitMsg, bubbleX + 7, py + 6, WARN_TEXT, false);
             drawSpeechTailRight(graphics, bubbleX + bubbleW, py + 8, WARN_BORDER);
-            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+
+            bannerHelpBtnX = bubbleX + 7 + mw + 6;
+            bannerHelpBtnY = py + 2;
+            bannerHelpBtnW = helpW;
+            bannerHelpBtnH = 16;
+            currentBannerHelpTopic = multiSpamHint.topic();
+            if (pinnedBannerHelpTopic != null && pinnedBannerHelpTopic != multiSpamHint.topic()) {
+                pinnedBannerHelpTopic = null;
+            }
+            boolean helpHover = drawBannerHelpButton(graphics, font, bannerHelpBtnX, bannerHelpBtnY, bannerHelpBtnW, bannerHelpBtnH,
+                mouseX, mouseY, pinnedBannerHelpTopic == multiSpamHint.topic());
+
+            if (helpHover || pinnedBannerHelpTopic == multiSpamHint.topic()) {
+                drawBannerHelpCard(graphics, font, cursorX, bubbleRight, py, multiSpamHint.topic().explanation, screenWidth);
+            } else if (beeHovered) {
+                drawBeeTooltip(graphics, font, screenWidth, barY);
+            }
             return;
         }
 
@@ -301,6 +395,10 @@ public final class BeeChatBar {
         boolean awaitingInsultConfirm = pendingInsultConfirmText != null;
         int colsRightEdge = columns.isEmpty() ? cursorX - 8 : columns.get(columns.size() - 1).x + columns.get(columns.size() - 1).w;
         boolean hasFriendlyWarn = visibleWarn.isPresent() || awaitingInsultConfirm;
+        PendingBannerCard pendingBannerCard = null;
+        if (!hasFriendlyWarn) {
+            pinnedBannerHelpTopic = null;
+        }
         if (hasFriendlyWarn || celebrating) {
             int bubbleRight = (beeW > 0) ? (beeX - 5) : maxBarRight;
             int freeSpace = bubbleRight - colsRightEdge - 8;
@@ -313,30 +411,54 @@ public final class BeeChatBar {
 
             // Always show friendly warning (even if space is tight, place above columns if needed); praise only if free space fits
             if (freeSpace >= 55 || hasFriendlyWarn) {
-                int maxTextW = Math.max(40, (freeSpace >= 55 ? freeSpace : availableW) - 14);
+                int helpW = hasFriendlyWarn ? 14 : 0;
+                int extraPad = hasFriendlyWarn ? (helpW + 10) : 0;
+                int maxTextW = Math.max(40, (freeSpace >= 55 ? freeSpace : availableW) - 14 - extraPad);
                 String fitMsg = font.plainSubstrByWidth(bubbleMsg, maxTextW);
-                int pw = font.width(fitMsg) + 14;
+                int mw = font.width(fitMsg);
+                int pw = hasFriendlyWarn ? (7 + mw + 6 + helpW + 4) : (mw + 14);
                 int px = Math.max(cursorX, bubbleRight - pw);
                 int py = (freeSpace >= 55) ? (barY + 1) : Math.max(4, barY - 22);
                 HoneyUi.drawRoundedBox(graphics, px, py, pw, 20, bBg, bBorder);
                 graphics.text(font, fitMsg, px + 7, py + 6, bText, false);
                 if (beeW > 0 && freeSpace >= 55) {
-                    int tailX = px + pw;
-                    int tailY = py + 8;
-                    graphics.fill(tailX, tailY, tailX + 1, tailY + 5, bBorder);
-                    graphics.fill(tailX + 1, tailY + 1, tailX + 2, tailY + 4, bBorder);
-                    graphics.fill(tailX + 2, tailY + 2, tailX + 3, tailY + 3, bBorder);
+                    drawSpeechTailRight(graphics, px + pw, py + 8, bBorder);
+                }
+                if (hasFriendlyWarn) {
+                    BannerHelpTopic warnTopic = (awaitingInsultConfirm
+                        || (visibleWarn.isPresent() && visibleWarn.get().category() == FamilyFriendlyFilter.Category.INSULT))
+                        ? BannerHelpTopic.INSULT
+                        : BannerHelpTopic.SWEAR;
+                    bannerHelpBtnX = px + 7 + mw + 6;
+                    bannerHelpBtnY = py + 2;
+                    bannerHelpBtnW = helpW;
+                    bannerHelpBtnH = 16;
+                    currentBannerHelpTopic = warnTopic;
+                    if (pinnedBannerHelpTopic != null && pinnedBannerHelpTopic != warnTopic) {
+                        pinnedBannerHelpTopic = null;
+                    }
+                    boolean helpHover = drawBannerHelpButton(graphics, font, bannerHelpBtnX, bannerHelpBtnY, bannerHelpBtnW, bannerHelpBtnH,
+                        mouseX, mouseY, pinnedBannerHelpTopic == warnTopic);
+                    if (helpHover || pinnedBannerHelpTopic == warnTopic) {
+                        pendingBannerCard = new PendingBannerCard(cursorX, px + pw, py, warnTopic);
+                    }
                 }
             }
         }
 
         if (columns.isEmpty()) {
-            if (beeHovered) drawBeeTooltip(graphics, font, screenWidth, barY);
+            if (pendingBannerCard != null) {
+                drawBannerHelpCard(graphics, font, pendingBannerCard.minX(), pendingBannerCard.anchorRight(),
+                    pendingBannerCard.bannerY(), pendingBannerCard.topic().explanation, screenWidth);
+            } else if (beeHovered) {
+                drawBeeTooltip(graphics, font, screenWidth, barY);
+            }
             return;
         }
 
         int bottomAnchorY = input.getY() - 5; // 5px above EditBox leaves room for the golden pointer triangle!
         int minColTopY = barY;
+        RuleHelpRect hoveredRuleHelp = null;
 
         for (WordColumn col : columns) {
             int colTopY = Math.max(4, bottomAnchorY - col.h);
@@ -405,10 +527,31 @@ public final class BeeChatBar {
                 rowY = cy - 2;
             }
 
-            // Optional tiny top header inside the column ("Zusammen!" / "Getrennt!" / "Abschreiben")
+            // Optional tiny top header inside the column (sky-blue confusion-pair hint + [?], or "Zusammen!" / "Getrennt!" / "Abschreiben")
             if (col.joinTag != null && !col.joinTag.isEmpty()) {
-                int lw = font.width(col.joinTag);
-                graphics.text(font, col.joinTag, col.x + (col.w - lw) / 2, colTopY + 3, TIP_COLOR, false);
+                if (col.hasRuleHint) {
+                    int hintW = font.width(col.joinTag);
+                    int totalHeaderW = hintW + 3 + 11;
+                    int hx = col.x + (col.w - totalHeaderW) / 2;
+                    graphics.text(font, col.joinTag, hx, colTopY + 4, RULE_HINT_COLOR, false);
+
+                    int qx = hx + hintW + 3;
+                    int qy = colTopY + 2;
+                    boolean qHover = mouseX >= qx && mouseX <= qx + 11 && mouseY >= qy && mouseY <= qy + 11;
+                    HoneyUi.drawRoundedBox(graphics, qx, qy, 11, 11,
+                        qHover ? RULE_HELP_HOVER_BG : RULE_HELP_BG,
+                        qHover ? RULE_HELP_HOVER_BORDER : RULE_HINT_COLOR);
+                    graphics.text(font, "?", qx + 3, qy + 2, qHover ? 0xFFFFFFFF : RULE_HINT_COLOR, false);
+
+                    RuleHelpRect rect = new RuleHelpRect(qx, qy, 11, 11, col.issue.ruleId(), col.x + col.w / 2, colTopY);
+                    ruleHelpRects.add(rect);
+                    if (qHover) {
+                        hoveredRuleHelp = rect;
+                    }
+                } else {
+                    int lw = font.width(col.joinTag);
+                    graphics.text(font, col.joinTag, col.x + (col.w - lw) / 2, colTopY + 3, TIP_COLOR, false);
+                }
             }
         }
 
@@ -421,8 +564,13 @@ public final class BeeChatBar {
             graphics.text(font, selfTypeNudge, nx + 6, ny + 5, TIP_COLOR, false);
         }
 
-        // Draw bee tooltip LAST so it always renders cleanly above any suggestion columns!
-        if (beeHovered) {
+        // Draw floating hover/help cards LAST so they always render cleanly above any suggestion columns!
+        if (hoveredRuleHelp != null) {
+            drawRuleHelpCard(graphics, font, hoveredRuleHelp, screenWidth, cfg.swissGerman);
+        } else if (pendingBannerCard != null) {
+            drawBannerHelpCard(graphics, font, pendingBannerCard.minX(), pendingBannerCard.anchorRight(),
+                pendingBannerCard.bannerY(), pendingBannerCard.topic().explanation, screenWidth);
+        } else if (beeHovered) {
             drawBeeTooltip(graphics, font, screenWidth, barY);
         }
     }
@@ -453,8 +601,92 @@ public final class BeeChatBar {
         graphics.text(font, quoted, tx + 6 + labelW, ty + 5, TEXT_NORMAL, false);
     }
 
+    private boolean drawBannerHelpButton(GuiGraphicsExtractor graphics, Font font,
+                                         int x, int y, int w, int h, int mouseX, int mouseY, boolean active) {
+        boolean hover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+        int bg = (hover || active) ? CHIP_HOVER : CHIP_BG;
+        int border = (hover || active) ? TEXT_CHANGED : WARN_BORDER;
+        HoneyUi.drawRoundedBox(graphics, x, y, w, h, bg, border);
+        graphics.text(font, "?", x + (w - font.width("?")) / 2, y + 4, (hover || active) ? TEXT_CHANGED : WARN_TEXT, false);
+        return hover;
+    }
+
+    private void drawBannerHelpCard(GuiGraphicsExtractor graphics, Font font,
+                                    int minX, int anchorRight, int bannerY, String explanation, int screenWidth) {
+        int maxCardW = Math.min(256, Math.max(150, screenWidth - 16));
+        List<String> lines = wrapLines(font, explanation, maxCardW - 14);
+        if (lines.isEmpty()) return;
+        int textW = 0;
+        for (String line : lines) {
+            textW = Math.max(textW, font.width(line));
+        }
+        int cardW = Math.min(maxCardW, textW + 14);
+        int cardH = 10 + lines.size() * 10;
+        int cardX = Math.max(4, Math.min(anchorRight - cardW, screenWidth - cardW - 4));
+        if (cardX < minX && minX + cardW <= screenWidth - 4) {
+            cardX = minX;
+        }
+        int cardY = Math.max(4, bannerY - cardH - 4);
+        HoneyUi.drawRoundedBox(graphics, cardX, cardY, cardW, cardH, BAR_BG, WARN_BORDER);
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, lines.get(i), cardX + 7, cardY + 5 + i * 10, TEXT_NORMAL, false);
+        }
+    }
+
+    private void drawRuleHelpCard(GuiGraphicsExtractor graphics, Font font,
+                                  RuleHelpRect rect, int screenWidth, boolean swissGerman) {
+        String tip = ClozeTrainer.findRule(rect.ruleId())
+            .map(ClozeTrainer.RuleInfo::tip)
+            .orElse("Tippe zum Üben im Bienen-Heft.");
+        if (swissGerman) {
+            tip = tip.replace("ß", "ss").replace("ẞ", "SS");
+        }
+        String cta = "Klick: Regel im Bienen-Heft üben";
+        int maxCardW = Math.min(256, Math.max(160, screenWidth - 16));
+        List<String> tipLines = wrapLines(font, tip, maxCardW - 14);
+        int contentW = font.width(cta);
+        for (String line : tipLines) {
+            contentW = Math.max(contentW, font.width(line));
+        }
+        int cardW = Math.min(maxCardW, contentW + 14);
+        int cardH = 11 + tipLines.size() * 10 + 11;
+        int cardX = Math.max(4, Math.min(rect.colCenterX() - cardW / 2, screenWidth - cardW - 4));
+        int cardY = Math.max(4, rect.colTopY() - cardH - 4);
+
+        HoneyUi.drawRoundedBox(graphics, cardX, cardY, cardW, cardH, BAR_BG, RULE_HINT_COLOR);
+        int ty = cardY + 5;
+        for (String line : tipLines) {
+            graphics.text(font, line, cardX + 7, ty, TEXT_NORMAL, false);
+            ty += 10;
+        }
+        graphics.text(font, font.plainSubstrByWidth(cta, cardW - 14), cardX + 7, ty + 2, RULE_HINT_COLOR, false);
+    }
+
+    private static List<String> wrapLines(Font font, String text, int maxWidth) {
+        if (text == null || text.isBlank()) return List.of();
+        int limit = Math.max(40, maxWidth);
+        List<String> lines = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (word.isEmpty()) continue;
+            if (cur.isEmpty()) {
+                cur.append(word);
+            } else if (font.width(cur + " " + word) <= limit) {
+                cur.append(' ').append(word);
+            } else {
+                lines.add(cur.toString());
+                cur.setLength(0);
+                cur.append(word);
+            }
+        }
+        if (!cur.isEmpty()) {
+            lines.add(cur.toString());
+        }
+        return lines;
+    }
+
     private void drawBeeTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int barY) {
-        String label = "Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★) · Rechtsklick: Einstellungen";
+        String label = font.plainSubstrByWidth("Links: Bienen-Heft · Rechts: Einstellungen · Mitte: Wörter", Math.max(80, screenWidth - 18));
         int tw = font.width(label) + 10;
         int tipX = Math.max(4, Math.min(beeX + beeW - tw, screenWidth - tw - 4));
         int tipY = Math.max(2, barY - 21);
@@ -489,20 +721,23 @@ public final class BeeChatBar {
             int anchorX = (x1 + x2) / 2;
 
             List<SpellEngine.Suggestion> sugs = issue.suggestions();
+            boolean hasRuleHint = issue.ruleId() != null && !issue.ruleId().isBlank()
+                && issue.ruleHint() != null && !issue.ruleHint().isBlank();
             String tag = null;
-            if (issue.joinedCompound()) tag = "Zusammen!";
+            if (hasRuleHint) tag = issue.ruleHint();
+            else if (issue.joinedCompound()) tag = "Zusammen!";
             else if (sugs.get(0).word().contains(" ") && !issue.typed().contains(" ")) tag = "Getrennt!";
             else if (selfTypeMode) tag = "Abschreiben";
 
-            int maxTextW = tag != null ? font.width(tag) : 0;
+            int maxTextW = tag != null ? (font.width(tag) + (hasRuleHint ? 14 : 0)) : 0;
             for (SpellEngine.Suggestion s : sugs) {
                 maxTextW = Math.max(maxTextW, font.width(s.word()));
             }
             int colW = Math.max(38, maxTextW + 16);
-            int headerH = (tag != null) ? 11 : 0;
+            int headerH = (tag != null) ? (hasRuleHint ? 13 : 11) : 0;
             int colH = 6 + headerH + sugs.size() * 15 + Math.max(0, sugs.size() - 1) * 2;
 
-            cols.add(new WordColumn(issue, anchorX, colW, colH, sugs, tag));
+            cols.add(new WordColumn(issue, anchorX, colW, colH, sugs, tag, hasRuleHint));
         }
 
         if (cols.isEmpty()) return cols;
@@ -639,6 +874,14 @@ public final class BeeChatBar {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!ModConfig.get().enabled) return false;
 
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && bannerHelpBtnW > 0
+            && mouseX >= bannerHelpBtnX && mouseX <= bannerHelpBtnX + bannerHelpBtnW
+            && mouseY >= bannerHelpBtnY && mouseY <= bannerHelpBtnY + bannerHelpBtnH) {
+            pinnedBannerHelpTopic = (pinnedBannerHelpTopic == currentBannerHelpTopic) ? null : currentBannerHelpTopic;
+            return true;
+        }
+        pinnedBannerHelpTopic = null;
+
         if (button == InputConstants.MOUSE_BUTTON_LEFT && capsConvertBtnW > 0
             && mouseX >= capsConvertBtnX && mouseX <= capsConvertBtnX + capsConvertBtnW
             && mouseY >= capsConvertBtnY && mouseY <= capsConvertBtnY + capsConvertBtnH) {
@@ -667,9 +910,19 @@ public final class BeeChatBar {
             } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 Minecraft.getInstance().gui.setScreen(new ModConfigScreen(parentScreen));
                 return true;
+            } else if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
+                Minecraft.getInstance().gui.setScreen(new WordListScreen(parentScreen));
+                return true;
             }
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
+
+        for (RuleHelpRect rh : ruleHelpRects) {
+            if (rh.contains(mouseX, mouseY)) {
+                Minecraft.getInstance().gui.setScreen(new BienenHeftScreen(parentScreen, rh.ruleId()));
+                return true;
+            }
+        }
 
         for (ChipRect chip : chips) {
             if (chip.contains(mouseX, mouseY)) {
@@ -734,49 +987,114 @@ public final class BeeChatBar {
 
     public void onMessageSent(String message) {
         pendingInsultConfirmText = null;
-        if (!ModConfig.get().enabled || message == null) return;
+        if (!ModConfig.get().enabled || message == null) {
+            clearCurrentMessageTracking();
+            return;
+        }
         int bodyStart = TextTokenizer.extractChatBodyStart(message);
-        if (bodyStart < 0) return;
+        if (bodyStart < 0) {
+            clearCurrentMessageTracking();
+            return;
+        }
+        long now = System.currentTimeMillis();
         String chatBody = (bodyStart == 0) ? message : message.substring(bodyStart);
         String normSent = chatBody.trim().replaceAll("\\s+", " ").toLowerCase(Locale.GERMAN);
         if (!normSent.isEmpty()) {
-            long now = System.currentTimeMillis();
             RECENT_SENT.addLast(new SentRecord(normSent, now));
             while (RECENT_SENT.size() > 6) {
                 RECENT_SENT.removeFirst();
             }
         }
 
+        SpellEngine engine = BuchstabierbieneClient.engine();
         Collection<String> online = ServerContextScanner.getOnlinePlayerNames();
         if (NicknameStore.rememberOnlineNames(online)) {
-            BuchstabierbieneClient.engine().addPersistentNicknames(NicknameStore.getAll());
+            engine.addPersistentNicknames(NicknameStore.getAll());
         }
-        for (String verified : BuchstabierbieneClient.engine().observeSentMessage(chatBody, online)) {
+        for (String verified : engine.observeSentMessage(chatBody, online)) {
             NicknameStore.rememberVerifiedNickname(verified);
         }
+
         boolean hadAssisted = !assistedWordsInCurrentMessage.isEmpty();
+        int assistedBasic = assistedBasicWordsInCurrentMessage.size();
+        int assistedContext = assistedContextWordsInCurrentMessage.size();
+        EnumMap<LearnerProfile.ErrorCategory, Integer> catHits = new EnumMap<>(LearnerProfile.ErrorCategory.class);
+        catHits.putAll(assistedCategoriesInCurrentMessage);
         List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody, assistedWordsInCurrentMessage);
-        assistedWordsInCurrentMessage.clear();
-        Minecraft mc = Minecraft.getInstance();
-        if (!mastered.isEmpty()) {
-            playGentleChime(1.35f);
-            if (mc.gui != null && mc.gui.toastManager() != null) {
-                mc.gui.toastManager().addToast(new BeePraiseToast(mastered, BienenHeft.getMasteredCount(mastered.get(0))));
+        clearCurrentMessageTracking();
+
+        int wordCount = TextTokenizer.tokenize(chatBody).size();
+        List<SpellEngine.Issue> unresolvedIssues = engine.checkMessage(chatBody, online);
+
+        // Adaptive scaffolding observation (anti-bias: includes assisted + unresolved issues; own sent messages only)
+        boolean playedChime = false;
+        if (engine.isReady() && wordCount > 0) {
+            int unresolvedBasic = 0;
+            int unresolvedContext = 0;
+            for (SpellEngine.Issue issue : unresolvedIssues) {
+                if (issue.ruleId() != null && !issue.ruleId().isBlank()) {
+                    unresolvedContext++;
+                } else {
+                    unresolvedBasic++;
+                }
+                LearnerProfile.ErrorCategory cat = LearnerProfile.classifyIssue(issue);
+                if (cat != null) {
+                    catHits.merge(cat, 1, Integer::sum);
+                }
             }
+            int basicErrors = assistedBasic + unresolvedBasic;
+            int contextErrors = assistedContext + unresolvedContext;
+            LearnerProfile.TransitionEvent event = LearnerProfileStore.observe(
+                new LearnerProfile.Observation(wordCount, basicErrors, contextErrors, catHits, now, LocalDate.now())
+            );
+            engine.setScaffoldingLevel(LearnerProfileStore.levelNumber());
+            if (event != null && event.promoted() && event.firstTimeReached()) {
+                playGentleChime(1.2f);
+                playedChime = true;
+                BeePraiseToast.show(BeePraiseToast.forLevelUp(event.current().level()));
+            }
+        }
+
+        if (!mastered.isEmpty()) {
+            if (!playedChime) {
+                playGentleChime(1.35f);
+            }
+            BeePraiseToast.show(new BeePraiseToast(mastered, BienenHeft.getMasteredCount(mastered.get(0))));
             return;
         }
 
         // Clean-message streak celebration (5 consecutive error-free messages of >= 3 words, 5 min cooldown)
-        int wordCount = TextTokenizer.tokenize(chatBody).size();
         boolean hadIssues = hadAssisted
             || FamilyFriendlyFilter.check(chatBody, ModConfig.get().safeFamilyFriendlyMode()).isPresent()
-            || !BuchstabierbieneClient.engine().checkMessage(chatBody, online).isEmpty();
+            || !unresolvedIssues.isEmpty();
         if (BienenHeft.recordSentChatCleanliness(wordCount, hadIssues)) {
-            playGentleChime(1.35f);
-            if (mc.gui != null && mc.gui.toastManager() != null) {
-                mc.gui.toastManager().addToast(BeePraiseToast.forCleanStreak(BienenHeft.CLEAN_STREAK_GOAL));
+            if (!playedChime) {
+                playGentleChime(1.35f);
+            }
+            BeePraiseToast.show(BeePraiseToast.forCleanStreak(BienenHeft.CLEAN_STREAK_GOAL));
+        }
+    }
+
+    private void recordAssistedIssue(SpellEngine.Issue issue) {
+        if (issue == null) return;
+        String typedLower = (issue.typed() != null) ? issue.typed().toLowerCase(Locale.GERMAN) : "";
+        boolean isContext = issue.ruleId() != null && !issue.ruleId().isBlank();
+        boolean firstTime = isContext
+            ? assistedContextWordsInCurrentMessage.add(typedLower)
+            : assistedBasicWordsInCurrentMessage.add(typedLower);
+        if (firstTime) {
+            LearnerProfile.ErrorCategory cat = LearnerProfile.classifyIssue(issue);
+            if (cat != null) {
+                assistedCategoriesInCurrentMessage.merge(cat, 1, Integer::sum);
             }
         }
+    }
+
+    private void clearCurrentMessageTracking() {
+        assistedWordsInCurrentMessage.clear();
+        assistedBasicWordsInCurrentMessage.clear();
+        assistedContextWordsInCurrentMessage.clear();
+        assistedCategoriesInCurrentMessage.clear();
     }
 
     private void onTextChanged(String newText, SpellEngine engine) {
@@ -796,8 +1114,12 @@ public final class BeeChatBar {
                         : newTokens.contains(sugLow) && !oldTokens.contains(sugLow);
                     if (matched) {
                         assistedWordsInCurrentMessage.add(sugLow);
+                        recordAssistedIssue(lastActiveIssue);
                         boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
                         BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
+                        if (lastActiveIssue.ruleId() != null && !lastActiveIssue.ruleId().isBlank()) {
+                            BienenHeft.recordRuleTriggered(lastActiveIssue.ruleId());
+                        }
                         showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: „" + sug.word() + "“");
                         playGentleChime(1.15f);
                         lastActiveIssue = null;
@@ -809,7 +1131,7 @@ public final class BeeChatBar {
         }
 
         if (newText.isBlank()) {
-            this.assistedWordsInCurrentMessage.clear();
+            clearCurrentMessageTracking();
         }
         tracker.onTextChanged(newText, engine, false);
     }
@@ -828,8 +1150,12 @@ public final class BeeChatBar {
 
         lastActiveIssue = null;
         assistedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
+        recordAssistedIssue(issue);
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
         BienenHeft.recordImproved(issue.typed(), replacement, false);
+        if (issue.ruleId() != null && !issue.ruleId().isBlank()) {
+            BienenHeft.recordRuleTriggered(issue.ruleId());
+        }
         showPraise((alreadyInHeft ? "Verbessert: „" : "Ins Heft: „") + replacement + "“");
         playGentleChime(1.1f);
 
@@ -1138,7 +1464,7 @@ public final class BeeChatBar {
      * 2) Repeating the same >= 8-char message within 3 minutes (even across intervening messages like "???"), OR
      * 3) Rapid-fire bursting (>= 3 messages sent within the last 10 seconds) while already typing another one.
      */
-    private static String detectMultiMessageSpamHint(String text, long now) {
+    private static MultiSpamHint detectMultiMessageSpamHint(String text, long now) {
         if (RECENT_SENT.isEmpty()) return null;
         int start = TextTokenizer.extractChatBodyStart(text);
         if (start < 0 || start >= text.length()) return null;
@@ -1154,7 +1480,10 @@ public final class BeeChatBar {
                     if (norm.charAt(i) == '?') qCount++;
                 }
                 if (qCount >= 2 || lastOwn.normalizedBody.endsWith("?")) {
-                    return "Hab kurz Geduld — andere tippen oder lesen vielleicht gerade!";
+                    return new MultiSpamHint(
+                        "Hab kurz Geduld — andere tippen oder lesen vielleicht gerade!",
+                        BannerHelpTopic.PATIENCE
+                    );
                 }
             }
             return null;
@@ -1165,7 +1494,10 @@ public final class BeeChatBar {
         if (norm.length() >= 8) {
             for (SentRecord rec : RECENT_SENT) {
                 if (now - rec.timestampMs <= REPEAT_SPAM_WINDOW_MS && norm.equals(rec.normalizedBody)) {
-                    return "Das hast du eben schon geschrieben — zu oft kann andere nerven!";
+                    return new MultiSpamHint(
+                        "Das hast du eben schon geschrieben — einmal reicht meist!",
+                        BannerHelpTopic.SPAM
+                    );
                 }
             }
         }
@@ -1176,7 +1508,10 @@ public final class BeeChatBar {
             }
         }
         if (recentBurst >= 3) {
-            return "Viele Nachrichten schnell hintereinander können andere nerven!";
+            return new MultiSpamHint(
+                "Kurz Luft holen — sonst rutscht der Chat schnell weg!",
+                BannerHelpTopic.SPAM
+            );
         }
         return null;
     }

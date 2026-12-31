@@ -15,7 +15,7 @@ public final class TextTokenizer {
         "https?://\\S+|www\\.\\S+|xaero-waypoint:.*$|<(?:click|hover|color|gradient|rainbow|font|insertion|key|lang|score|selector|nbt):[^>]+>",
         Pattern.CASE_INSENSITIVE
     );
-    private static final Pattern LAUGH_PATTERN = Pattern.compile("^(?:[hjm]?[aeo]{1,2}){2,}h?$|^l+o+l+$|^x+d+$|^h+e+h+e+$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LAUGH_PATTERN = Pattern.compile("^(?:[hj]?[aeo]{1,2}){2,}h?$|^m+u+a*h+a+(?:h+a+)*$|^l+o+l+$|^x+d+$|^h+e+h+e+$", Pattern.CASE_INSENSITIVE);
     private static final Pattern MESSAGE_CMD = Pattern.compile("^/(?:g|l|s|sc|tc|pc|ac|staff|tm|teammsg|say|msg|tell|w|whisper|r|reply|me)\\s+", Pattern.CASE_INSENSITIVE);
     private static final Set<String> DYNAMIC_CHAT_COMMANDS = ConcurrentHashMap.newKeySet();
 

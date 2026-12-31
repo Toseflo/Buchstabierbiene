@@ -9,6 +9,7 @@ Akazienholz
 Allay
 allays
 Amethyst
+Amethystgeode
 Amethysthöhle
 Ancientcity
 Andesit
@@ -194,7 +195,7 @@ gelootet
 gemergt
 gemutet
 generft
-geode
+Geode
 gepingt
 geportet
 gepusht

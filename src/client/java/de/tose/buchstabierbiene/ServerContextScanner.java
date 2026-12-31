@@ -5,6 +5,7 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.commands.arguments.MessageArgument;
+import de.tose.buchstabierbiene.core.ServerVocabMemory;
 import de.tose.buchstabierbiene.core.SpellEngine;
 import de.tose.buchstabierbiene.core.TextTokenizer;
 import net.minecraft.client.Minecraft;
@@ -22,6 +23,7 @@ import net.minecraft.world.scores.Scoreboard;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -30,16 +32,20 @@ import java.util.*;
  * 1) Custom dimensions (levels)
  * 2) Scoreboard sidebar title & entries (e.g. "Welt: Bauwelt")
  * 3) Server command tree literals under /warp, /server, /welt, /world, /mv, /event
+ *    plus silent plugin namespace prefixes (<plugin>:<cmd>) and long root commands
  * 4) Optional server resource-pack word list: assets/buchstabierbiene/server_words.txt
  */
 public final class ServerContextScanner {
     private static final Set<String> VANILLA_DIMS = Set.of("overworld", "the_nether", "the_end");
     private static final Set<String> WORLD_COMMANDS = Set.of("warp", "warps", "server", "welt", "welten", "world", "mv", "event");
+    private static final Set<String> GENERIC_COMMAND_NAMESPACES = Set.of("minecraft", "bukkit", "spigot", "paper", "vanilla");
     private static final Identifier RESOURCE_PACK_WORDS = Identifier.fromNamespaceAndPath(BuchstabierbieneClient.MOD_ID, "server_words.txt");
 
     private static ClientPacketListener lastConnection = null;
+    private static volatile String activeServerKey = "";
     private static long lastScanMs = 0L;
     private static long lastPackScanMs = 0L;
+    private static long lastVocabSaveMs = 0L;
 
     private ServerContextScanner() {}
 
@@ -68,22 +74,72 @@ public final class ServerContextScanner {
     }
 
     /**
-     * Ultra-cheap reference check so disconnecting or switching servers immediately wipes RAM-only
-     * session state (even before the player opens the chat bar).
+     * Computes the anonymous, normalized server/world key for the active connection.
+     */
+    private static String currentServerKey(Minecraft mc) {
+        if (mc == null) return "";
+        String raw;
+        if (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null && !mc.getCurrentServer().ip.isBlank()) {
+            raw = mc.getCurrentServer().ip;
+        } else if (mc.isLocalServer() && mc.getSingleplayerServer() != null) {
+            raw = "sp:" + mc.getSingleplayerServer().getWorldData().getLevelName();
+        } else {
+            raw = "unknown";
+        }
+        return ServerVocabStore.normalizeServerKey(raw);
+    }
+
+    /**
+     * Immediately persists the active server's vocabulary state (e.g. after manual removal in WordListScreen).
+     */
+    public static void flushActiveServerVocabNow() {
+        final String key = activeServerKey;
+        if (key == null || key.isEmpty()) return;
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return;
+        lastVocabSaveMs = System.currentTimeMillis();
+        BuchstabierbieneClient.runAsyncIo(() -> {
+            ServerVocabStore.saveForServer(key, engine.exportServerVocabState());
+            engine.markServerVocabClean();
+        });
+    }
+
+    /**
+     * Ultra-cheap reference check so disconnecting or switching servers immediately saves dirty
+     * anonymous server vocabulary for the previous server, wipes RAM-only session state, and loads
+     * persisted server vocabulary for the new server.
      */
     public static void ensureSessionCurrent() {
         SpellEngine engine = BuchstabierbieneClient.engine();
         if (!engine.isReady()) return;
-        ClientPacketListener conn = Minecraft.getInstance().getConnection();
+        Minecraft mc = Minecraft.getInstance();
+        ClientPacketListener conn = mc.getConnection();
         if (conn != lastConnection) {
+            final String prevKey = activeServerKey;
+            final String nextKey = (conn != null) ? currentServerKey(mc) : "";
             lastConnection = conn;
+            activeServerKey = nextKey;
             lastScanMs = 0L;
             lastPackScanMs = 0L;
-            // Sequence session reset on the IO executor so previously queued chat/UI tasks from the old server
-            // finish before clearing, preventing stale server vocabulary from leaking into the new server!
+            lastVocabSaveMs = System.currentTimeMillis();
+            final long todayEpochDay = LocalDate.now().toEpochDay();
+
+            // Sequence session save + reset + load on the single-threaded IO executor so previously queued
+            // chat/UI tasks from the old server finish before clearing, preventing stale server vocab leakage!
             BuchstabierbieneClient.runAsyncIo(() -> {
+                if (prevKey != null && !prevKey.isEmpty() && engine.hasDirtyServerVocab()) {
+                    ServerVocabStore.saveForServer(prevKey, engine.exportServerVocabState());
+                    engine.markServerVocabClean();
+                }
                 engine.clearSessionState();
                 TextTokenizer.clearDynamicChatCommands();
+                if (!nextKey.isEmpty()) {
+                    ServerVocabMemory.PersistedServerState loaded = ServerVocabStore.loadForServer(nextKey);
+                    if (loaded != null) {
+                        engine.importServerVocabState(loaded);
+                    }
+                    engine.recordServerActivity(todayEpochDay);
+                }
             });
         }
     }
@@ -134,8 +190,9 @@ public final class ServerContextScanner {
             }
         } catch (Exception ignored) {}
 
-        // Snapshot command-tree literals & chat commands on the main thread (prevents ConcurrentModificationException)
+        // Snapshot command-tree literals, plugin terms & chat commands on the main thread (prevents ConcurrentModificationException)
         Set<String> chatCmdsSnapshot = null;
+        Set<String> pluginTermsSnapshot = null;
         var cmdRoot = conn.getCommands() != null ? conn.getCommands().getRoot() : null;
         if (cmdRoot != null) {
             try {
@@ -149,8 +206,22 @@ public final class ServerContextScanner {
                     }
                 }
                 Set<String> chatCmds = new HashSet<>();
+                Set<String> pluginTerms = new HashSet<>();
                 for (CommandNode<?> node : cmdRoot.getChildren()) {
                     if (!(node instanceof LiteralCommandNode<?> lit)) continue;
+                    String literal = lit.getLiteral();
+                    int colon = literal.indexOf(':');
+                    if (colon > 0) {
+                        String ns = literal.substring(0, colon);
+                        if (ns.length() >= 3 && ns.length() <= 24 && isAsciiLettersOnly(ns)) {
+                            String nsLow = ns.toLowerCase(Locale.ROOT);
+                            if (!GENERIC_COMMAND_NAMESPACES.contains(nsLow)) {
+                                pluginTerms.add(nsLow);
+                            }
+                        }
+                    } else if (colon < 0 && literal.length() >= 5 && literal.length() <= 22 && isAsciiLettersOnly(literal)) {
+                        pluginTerms.add(literal.toLowerCase(Locale.ROOT));
+                    }
                     boolean hasLiteralSub = false;
                     boolean hasMessageArg = false;
                     for (CommandNode<?> child : node.getChildren()) {
@@ -169,10 +240,11 @@ public final class ServerContextScanner {
                         }
                     }
                     if (hasMessageArg && !hasLiteralSub) {
-                        chatCmds.add(lit.getLiteral().toLowerCase(Locale.ROOT));
+                        chatCmds.add(literal.toLowerCase(Locale.ROOT));
                     }
                 }
                 chatCmdsSnapshot = chatCmds;
+                pluginTermsSnapshot = pluginTerms;
             } catch (Exception ignored) {}
         }
 
@@ -180,7 +252,13 @@ public final class ServerContextScanner {
         if (scanPack) {
             lastPackScanMs = now;
         }
+        boolean saveVocab = (now - lastVocabSaveMs >= 30_000L) && !activeServerKey.isEmpty();
+        if (saveVocab) {
+            lastVocabSaveMs = now;
+        }
+        final String currentKey = activeServerKey;
         final Set<String> finalChatCmds = chatCmdsSnapshot;
+        final Set<String> finalPluginTerms = pluginTermsSnapshot;
 
         BuchstabierbieneClient.runAsyncIo(() -> {
             for (String txt : uiTexts) {
@@ -189,10 +267,28 @@ public final class ServerContextScanner {
             if (finalChatCmds != null) {
                 TextTokenizer.setDynamicChatCommands(finalChatCmds);
             }
+            if (finalPluginTerms != null) {
+                engine.replaceSessionPluginTerms(finalPluginTerms);
+            }
             if (scanPack) {
                 loadResourcePackWords(mc, engine);
             }
+            if (saveVocab && !currentKey.isEmpty() && engine.hasDirtyServerVocab()) {
+                ServerVocabStore.saveForServer(currentKey, engine.exportServerVocabState());
+                engine.markServerVocabClean();
+            }
         });
+    }
+
+    private static boolean isAsciiLettersOnly(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void loadResourcePackWords(Minecraft mc, SpellEngine engine) {

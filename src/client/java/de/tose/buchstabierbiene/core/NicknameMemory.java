@@ -51,6 +51,47 @@ public final class NicknameMemory {
         persistentNicknames.add(lower);
     }
 
+    public List<String> listPersistentSnapshot() {
+        List<String> out = new ArrayList<>(persistentNicknames);
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return List.copyOf(out);
+    }
+
+    public List<String> listSessionSnapshot() {
+        List<String> out = new ArrayList<>();
+        synchronized (sessionNicknames) {
+            for (String n : sessionNicknames) {
+                if (!persistentNicknames.contains(n)) {
+                    out.add(n);
+                }
+            }
+        }
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return List.copyOf(out);
+    }
+
+    public boolean removeEverywhere(String lower) {
+        if (lower == null || lower.isBlank()) return false;
+        String key = lower.trim().toLowerCase(Locale.GERMAN);
+        boolean removed = persistentNicknames.remove(key);
+        synchronized (sessionNicknames) {
+            removed |= sessionNicknames.remove(key);
+        }
+        greetedCounts.remove(key);
+        return removed;
+    }
+
+    public boolean promoteSessionToPersistent(String lower) {
+        if (lower == null || lower.isBlank()) return false;
+        String key = lower.trim().toLowerCase(Locale.GERMAN);
+        if (key.length() < 3) return false;
+        synchronized (sessionNicknames) {
+            sessionNicknames.remove(key);
+        }
+        greetedCounts.remove(key);
+        return persistentNicknames.add(key);
+    }
+
     public void clearSession() {
         sessionNicknames.clear();
         greetedCounts.clear();

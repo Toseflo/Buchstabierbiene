@@ -2,6 +2,8 @@ package de.tose.buchstabierbiene;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import de.tose.buchstabierbiene.core.LearnerProfile;
+import de.tose.buchstabierbiene.core.ProgressStats;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -9,31 +11,63 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
 import java.util.*;
 
 /**
  * The child's personal "Bienen-Heft" (learning notebook).
  * Builds individually from the child's own chat messages (no fixed word list, 100% local).
- * Prevents Bienchen farming via cooldowns, rewards self-typing and true spaced retention (3 min, 3x).
+ * Prevents Bienchen farming via long-term spaced-repetition cooldowns, rewards self-typing and true retention.
  */
 public final class BienenHeft {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path HEFT_PATH = FabricLoader.getInstance().getConfigDir().resolve("buchstabierbiene").resolve("heft.json");
 
-    private static final long COOLDOWN_HONEYCOMB_2_MS = 30_000L;   // 30s before 2nd honeycomb
-    private static final long COOLDOWN_HONEYCOMB_3_MS = 180_000L;  // 3 min before final 3rd ("Kann ich!") honeycomb
+    private static final long COOLDOWN_HONEYCOMB_2_MS = 15 * 60_000L;     // 15 min before 2nd honeycomb
+    private static final long COOLDOWN_HONEYCOMB_3_MS = 12 * 3_600_000L;  // 12 hours / next day before 3rd ("Kann ich!") honeycomb
     public static final int MASTERY_GOAL = 3;
+    public static final int RULE_MASTERY_GOAL = 3;
     public static final int CLEAN_STREAK_GOAL = 5;
+    public static final int MAX_WORD_MASTERY_BEES_PER_DAY = 3;
+    public static final int MAX_CHAT_MASTERY_BEES_PER_DAY = 5;
+    public static final int MAX_REWARDED_CLOZE_ROUNDS_PER_DAY = 6;
     private static final long CLEAN_STREAK_COOLDOWN_MS = 5 * 60_000L; // 5 min cooldown between clean-streak celebrations
 
     private static int cleanMessageStreak = 0;
     private static long lastCleanStreakMs = 0L;
+    private static int lastPracticeBeesAwarded = 0;
 
-    /** Spaced-repetition cooldown: 0s for 1st honeycomb, 30s for 2nd, 3 minutes for final 3rd honeycomb! */
+    /** Spaced-repetition cooldown: 0s for 1st honeycomb, 15 min for 2nd, 12 hours for final 3rd honeycomb! */
     public static long requiredCooldownMs(WordEntry entry) {
         if (entry == null || entry.timesMastered <= 0) return 0L;
         if (entry.timesMastered == 1) return COOLDOWN_HONEYCOMB_2_MS;
         return COOLDOWN_HONEYCOMB_3_MS;
+    }
+
+    /**
+     * Long-term spaced-repetition cooldown for grammar/sound rules (including unlimited prestige levels >= 3):
+     * 0 → immediate, 1 → 15 min, 2 → 12 h, 3 → 3 days (★2), 4 → 7 days (★3), >= 5 → 14 days (★4+).
+     */
+    public static long requiredRuleCooldownMs(int currentLevel) {
+        if (currentLevel <= 0) return 0L;
+        if (currentLevel == 1) return 15 * 60_000L;
+        if (currentLevel == 2) return 12 * 3_600_000L;
+        if (currentLevel == 3) return 3L * 86_400_000L;
+        if (currentLevel == 4) return 7L * 86_400_000L;
+        return 14L * 86_400_000L;
+    }
+
+    /** Growing sentence count per rule level: 0 → 3, 1 → 4, 2 → 5, >= 3 → 6 sentences. */
+    public static int sentencesForRuleLevel(int currentLevel) {
+        if (currentLevel <= 0) return 3;
+        if (currentLevel == 1) return 4;
+        if (currentLevel == 2) return 5;
+        return 6;
+    }
+
+    /** Required first-try correct answers to advance a rule (2/3, 3/4, 4/5, 5/6). */
+    public static int passThresholdForRuleCount(int count) {
+        return Math.max(1, count - 1);
     }
 
     public static final class WordEntry {
@@ -60,25 +94,108 @@ public final class BienenHeft {
         }
     }
 
+    public static final class RuleProgress {
+        public int timesTriggeredInChat;
+        public int honeycombs;
+        public long lastPracticedMs;
+        public boolean needsReview;
+
+        public RuleProgress() {}
+
+        public boolean isMastered() {
+            return honeycombs >= RULE_MASTERY_GOAL;
+        }
+    }
+
+    public record RulePracticeResult(
+            boolean honeycombFilled,
+            int beesAwarded,
+            int cooldownSeconds,
+            int totalHoneycombs,
+            boolean mastered
+    ) {}
+
     private static final class StoreData {
         int totalBienchen = 0;
         String lastPracticeDate = "";
         int practicedToday = 0;
+        int wordMasteryBeesToday = 0;
+        int chatMasteryBeesToday = 0;
+        int rewardedTrainingRoundsToday = 0;
+        int totalClozeRoundsCompleted = 0;
+        int totalCleanMessages = 0;
+        int totalImprovedWords = 0;
+        int totalWordPractices = 0;
+        int totalActiveDays = 0;
+        String lastActiveDate = "";
         Map<String, WordEntry> entries = new LinkedHashMap<>();
+        Map<String, RuleProgress> ruleProgress = new LinkedHashMap<>();
+        Map<String, ProgressStats.DailyProgress> dailyProgress = new LinkedHashMap<>();
     }
 
-    private static void incrementPracticedToday() {
-        String today = java.time.LocalDate.now().toString();
+    private static int safeCurrentLevelNumber() {
+        try {
+            return LearnerProfileStore.levelNumber();
+        } catch (Throwable ignored) {
+            return 1;
+        }
+    }
+
+    private static LearnerProfile.Level safeCurrentLevel() {
+        try {
+            LearnerProfile.Level lvl = LearnerProfileStore.level();
+            return lvl != null ? lvl : LearnerProfile.Level.DISCOVERER;
+        } catch (Throwable ignored) {
+            return LearnerProfile.Level.DISCOVERER;
+        }
+    }
+
+    private static boolean safeAdaptiveScaffolding() {
+        try {
+            ModConfig cfg = ModConfig.get();
+            return cfg != null && cfg.adaptiveScaffolding;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static ProgressStats.DailyProgress touchToday() {
+        LocalDate today = LocalDate.now();
+        String key = today.toString();
+        if (data.dailyProgress == null) {
+            data.dailyProgress = new LinkedHashMap<>();
+        }
+        if (!key.equals(data.lastActiveDate) || data.dailyProgress.size() > 370) {
+            ProgressStats.pruneOlderThan(data.dailyProgress, today);
+        }
+        if (!key.equals(data.lastActiveDate)) {
+            data.totalActiveDays++;
+            data.lastActiveDate = key;
+        }
+        ProgressStats.DailyProgress dp = data.dailyProgress.computeIfAbsent(key, k -> new ProgressStats.DailyProgress());
+        dp.activeLevel = Math.max(dp.activeLevel, safeCurrentLevelNumber());
+        return dp;
+    }
+
+    private static void ensureToday() {
+        String today = LocalDate.now().toString();
         if (!today.equals(data.lastPracticeDate)) {
             data.lastPracticeDate = today;
             data.practicedToday = 0;
+            data.wordMasteryBeesToday = 0;
+            data.chatMasteryBeesToday = 0;
+            data.rewardedTrainingRoundsToday = 0;
         }
+    }
+
+    private static void incrementPracticedToday() {
+        ensureToday();
         data.practicedToday++;
     }
 
     public static synchronized int getPracticedTodayCount() {
-        String today = java.time.LocalDate.now().toString();
-        return today.equals(data.lastPracticeDate) ? data.practicedToday : 0;
+        ensureToday();
+        return data.practicedToday;
     }
 
     private static StoreData data = new StoreData();
@@ -88,7 +205,25 @@ public final class BienenHeft {
             try {
                 String json = Files.readString(HEFT_PATH, StandardCharsets.UTF_8);
                 StoreData loaded = GSON.fromJson(json, StoreData.class);
-                if (loaded != null && loaded.entries != null) {
+                if (loaded != null) {
+                    if (loaded.entries == null) {
+                        loaded.entries = new LinkedHashMap<>();
+                    }
+                    if (loaded.ruleProgress == null) {
+                        loaded.ruleProgress = new LinkedHashMap<>();
+                    }
+                    if (loaded.lastPracticeDate == null) {
+                        loaded.lastPracticeDate = "";
+                    }
+                    if (loaded.dailyProgress == null) {
+                        loaded.dailyProgress = new LinkedHashMap<>();
+                    }
+                    if (loaded.lastActiveDate == null) {
+                        loaded.lastActiveDate = "";
+                    }
+                    if (loaded.dailyProgress.size() > 370) {
+                        ProgressStats.pruneOlderThan(loaded.dailyProgress, LocalDate.now());
+                    }
                     data = loaded;
                 }
             } catch (Exception e) {
@@ -132,14 +267,18 @@ public final class BienenHeft {
                 entry.timesMastered = Math.max(0, entry.timesMastered - 1);
             }
         }
+        ProgressStats.DailyProgress dp = touchToday();
+        dp.improvedWords++;
+        data.totalImprovedWords++;
         save();
         return false;
     }
 
     /**
      * Checks a sent message for previously tricky words that the child now wrote correctly
-     * on their own! Uses the same staged cooldowns (0s / 30s / 3min) and skips words that were
-     * just 1-click-inserted in the same message. Awards +1 honeycomb and +2 Bienchen until mastered (3x).
+     * on their own! Uses the same staged cooldowns (0s / 15 min / 12 h) and skips words that were
+     * just 1-click-inserted in the same message. Awards +1 honeycomb and +1 Bienchen (capped at
+     * {@link #MAX_CHAT_MASTERY_BEES_PER_DAY} per day) until mastered (3x).
      */
     public static synchronized List<String> checkMasteredInSentMessage(String message, Set<String> excludeWords) {
         if (message == null || message.isBlank() || data.entries.isEmpty()) {
@@ -167,16 +306,25 @@ public final class BienenHeft {
         }
         boolean changed = false;
         long now = System.currentTimeMillis();
+        ensureToday();
 
         for (String w : uniqueWords) {
             if (w.isEmpty() || (excludeWords != null && excludeWords.contains(w))) continue;
             WordEntry entry = data.entries.get(w);
             if (entry != null && !entry.isMastered() && entry.timesHelped > 0) {
                 if (remainingPracticeCooldownSeconds(entry) == 0) {
+                    ProgressStats.DailyProgress dp = touchToday();
                     entry.timesMastered++;
                     entry.lastSeenMs = now;
                     entry.lastBeeMs = now;
-                    data.totalBienchen += 2;
+                    if (entry.isMastered()) {
+                        dp.masteredWords++;
+                    }
+                    if (data.chatMasteryBeesToday < MAX_CHAT_MASTERY_BEES_PER_DAY) {
+                        data.totalBienchen += 1;
+                        data.chatMasteryBeesToday++;
+                        dp.beesEarned += 1;
+                    }
                     praised.add(entry.word);
                     changed = true;
                 }
@@ -189,10 +337,37 @@ public final class BienenHeft {
     }
 
     /**
-     * Records a successful voluntary practice attempt inside the Bienen-Heft ("Schau - Merk - Tipp!").
-     * Awards 1 honeycomb + 1 Bienchen with a 2-minute per-word cooldown so the child truly remembers it.
-     *
-     * @return remaining cooldown seconds (>0) if practiced too recently, or 0 on success
+     * Records a single genuine chat mastery of a previously practiced word (+1 honeycomb, +1 ★ up to 5/day).
+     */
+    public static synchronized boolean recordChatMastery(String word) {
+        if (word == null || word.isBlank()) return false;
+        WordEntry entry = data.entries.get(word.toLowerCase(Locale.GERMAN));
+        if (entry == null || entry.isMastered() || entry.timesHelped <= 0) return false;
+        if (remainingPracticeCooldownSeconds(entry) > 0) return false;
+
+        long now = System.currentTimeMillis();
+        ensureToday();
+        ProgressStats.DailyProgress dp = touchToday();
+        entry.timesMastered++;
+        entry.lastSeenMs = now;
+        entry.lastBeeMs = now;
+        if (entry.isMastered()) {
+            dp.masteredWords++;
+        }
+        boolean awarded = false;
+        if (data.chatMasteryBeesToday < MAX_CHAT_MASTERY_BEES_PER_DAY) {
+            data.totalBienchen += 1;
+            data.chatMasteryBeesToday++;
+            dp.beesEarned += 1;
+            awarded = true;
+        }
+        save();
+        return awarded;
+    }
+
+    /**
+     * Returns remaining spaced-repetition cooldown seconds before the next honeycomb for a word
+     * (0 if ready now or already mastered).
      */
     public static int remainingPracticeCooldownSeconds(WordEntry entry) {
         if (entry == null || entry.isMastered() || entry.lastBeeMs <= 0L) return 0;
@@ -203,17 +378,49 @@ public final class BienenHeft {
         return (int) Math.ceil((reqCd - elapsed) / 1000.0);
     }
 
+    /** Human-readable long-term cooldown format (e.g. "3 Tage", "1 Tag", "8 Std.", "14 Min.", "45s"). */
     public static String formatCooldown(int seconds) {
         if (seconds <= 0) return "";
+        if (seconds >= 86_400) {
+            int days = seconds / 86_400;
+            return days == 1 ? "1 Tag" : days + " Tage";
+        }
+        if (seconds >= 3_600) {
+            int hours = seconds / 3_600;
+            return hours + " Std.";
+        }
         if (seconds >= 60) {
             int mins = seconds / 60;
-            int secs = seconds % 60;
-            return mins + ":" + (secs < 10 ? "0" : "") + secs;
+            return mins + " Min.";
         }
         return seconds + "s";
     }
 
+    /** Compact cooldown format for 2-column training cards (e.g. "3T", "8h", "12m", "45s"). */
+    public static String formatCooldownShort(int seconds) {
+        if (seconds <= 0) return "";
+        if (seconds >= 86_400) {
+            return (seconds / 86_400) + "T";
+        }
+        if (seconds >= 3_600) {
+            return (seconds / 3_600) + "h";
+        }
+        if (seconds >= 60) {
+            return (seconds / 60) + "m";
+        }
+        return seconds + "s";
+    }
+
+    /**
+     * Records a successful voluntary practice attempt inside the Bienen-Heft ("Schau - Merk - Tipp!").
+     * Anti-farming: fills honeycombs (up to 3/3) without awarding per-step Bienchen on honeycombs 1 & 2,
+     * and grants a small capped mastery bonus (+1 ★, max {@link #MAX_WORD_MASTERY_BEES_PER_DAY}/day)
+     * only when a word reaches full mastery (3/3).
+     *
+     * @return remaining cooldown seconds (>0) if practiced too recently, or 0 on success
+     */
     public static synchronized int recordPracticeSuccess(String word) {
+        lastPracticeBeesAwarded = 0;
         if (word == null || word.isBlank()) return 0;
         String key = word.toLowerCase(Locale.GERMAN);
         WordEntry entry = data.entries.get(key);
@@ -225,13 +432,35 @@ public final class BienenHeft {
         }
 
         long now = System.currentTimeMillis();
+        ensureToday();
+        ProgressStats.DailyProgress dp = touchToday();
         entry.timesMastered++;
         entry.lastSeenMs = now;
         entry.lastBeeMs = now;
-        data.totalBienchen++;
+        dp.wordPractices++;
+        data.totalWordPractices++;
+        if (entry.isMastered()) {
+            dp.masteredWords++;
+            if (data.wordMasteryBeesToday < MAX_WORD_MASTERY_BEES_PER_DAY) {
+                data.totalBienchen += 1;
+                data.wordMasteryBeesToday++;
+                lastPracticeBeesAwarded = 1;
+                dp.beesEarned += 1;
+            }
+        }
         incrementPracticedToday();
         save();
         return 0;
+    }
+
+    /** Alias for {@link #recordPracticeSuccess(String)} for consistent naming. */
+    public static synchronized int recordPracticeCorrect(String correctWord) {
+        return recordPracticeSuccess(correctWord);
+    }
+
+    /** Returns how many Bienchen (0 or 1) the most recent {@link #recordPracticeSuccess(String)} call awarded. */
+    public static synchronized int getLastPracticeBeesAwarded() {
+        return lastPracticeBeesAwarded;
     }
 
     public static synchronized void removeWord(String word) {
@@ -255,8 +484,8 @@ public final class BienenHeft {
 
     /**
      * Tracks consecutive error-free chat messages (with >= 3 words).
-     * Every 5 clean messages (with a 5-minute cooldown), awards +1 Bienchen so even children
-     * who already write everything correctly still see the dancing bee celebrate occasionally!
+     * Every 5 clean messages (with a 5-minute cooldown), awards +2 Bienchen so children
+     * who write carefully without errors are genuinely rewarded!
      */
     public static synchronized boolean recordSentChatCleanliness(int wordCount, boolean hadAnyIssueOrAssist) {
         if (hadAnyIssueOrAssist) {
@@ -266,19 +495,285 @@ public final class BienenHeft {
         if (wordCount < 3) {
             return false; // Ignore tiny "hi"/"ok" messages without breaking the streak
         }
+        ProgressStats.DailyProgress dp = touchToday();
+        dp.cleanMessages++;
+        data.totalCleanMessages++;
+        boolean rewarded = false;
         cleanMessageStreak++;
         if (cleanMessageStreak >= CLEAN_STREAK_GOAL) {
             long now = System.currentTimeMillis();
             if (lastCleanStreakMs == 0L || now - lastCleanStreakMs >= CLEAN_STREAK_COOLDOWN_MS) {
                 cleanMessageStreak = 0;
                 lastCleanStreakMs = now;
-                data.totalBienchen++;
-                save();
-                return true;
+                data.totalBienchen += 2;
+                dp.beesEarned += 2;
+                rewarded = true;
+            } else {
+                cleanMessageStreak = CLEAN_STREAK_GOAL;
             }
-            cleanMessageStreak = CLEAN_STREAK_GOAL;
         }
-        return false;
+        save();
+        return rewarded;
+    }
+
+    // =========================================================================
+    // Cloze-Training ("Lückentext") & Confusion-Rule Progress (un-gameable!)
+    // =========================================================================
+
+    private static String normalizeRuleId(String ruleId) {
+        return (ruleId == null) ? "" : ruleId.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Records that a grammar/confusion rule was triggered in chat so the Training tab
+     * automatically prioritizes it for the child. For already mastered rules, the Meisterwabe
+     * stays intact and only gets a gentle {@code needsReview} flag for optional review.
+     */
+    public static synchronized void recordRuleTriggered(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) return;
+        RuleProgress rp = data.ruleProgress.computeIfAbsent(key, k -> new RuleProgress());
+        rp.timesTriggeredInChat++;
+        if (rp.isMastered()) {
+            rp.needsReview = true;
+        }
+        save();
+    }
+
+    /**
+     * Returns true if a mastered rule was encountered again in chat and gently invites a quick review
+     * (without ever removing honeycombs or downgrading the Meisterwabe).
+     */
+    public static synchronized boolean getRuleNeedsReview(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) return false;
+        RuleProgress rp = data.ruleProgress.get(key);
+        return rp != null && rp.isMastered() && rp.needsReview;
+    }
+
+    /**
+     * Returns rule IDs that were triggered in chat and are not yet mastered (honeycombs < 3),
+     * ordered by most frequently triggered first, followed by mastered rules flagged with
+     * {@code needsReview} so the 5-sentence honey round gently refreshes them.
+     */
+    public static synchronized Set<String> getPriorityRuleIds() {
+        List<Map.Entry<String, RuleProgress>> unmasteredPriority = new ArrayList<>();
+        List<Map.Entry<String, RuleProgress>> masteredReview = new ArrayList<>();
+        for (Map.Entry<String, RuleProgress> e : data.ruleProgress.entrySet()) {
+            RuleProgress rp = e.getValue();
+            if (rp == null) continue;
+            if (rp.timesTriggeredInChat > 0 && rp.honeycombs < RULE_MASTERY_GOAL) {
+                unmasteredPriority.add(e);
+            } else if (rp.isMastered() && rp.needsReview) {
+                masteredReview.add(e);
+            }
+        }
+        Comparator<Map.Entry<String, RuleProgress>> cmp = (a, b) -> {
+            int trigCmp = Integer.compare(b.getValue().timesTriggeredInChat, a.getValue().timesTriggeredInChat);
+            if (trigCmp != 0) return trigCmp;
+            return Integer.compare(a.getValue().honeycombs, b.getValue().honeycombs);
+        };
+        unmasteredPriority.sort(cmp);
+        masteredReview.sort(cmp);
+        Set<String> result = new LinkedHashSet<>();
+        for (Map.Entry<String, RuleProgress> e : unmasteredPriority) {
+            result.add(e.getKey());
+        }
+        for (Map.Entry<String, RuleProgress> e : masteredReview) {
+            result.add(e.getKey());
+        }
+        return result;
+    }
+
+    /** Returns 0..3 honeycombs earned for the given rule (3 = mastered!). */
+    public static synchronized int getRuleHoneycombs(String ruleId) {
+        return Math.min(RULE_MASTERY_GOAL, getRuleLevel(ruleId));
+    }
+
+    /** Returns the uncapped rule mastery level (0, 1, 2, 3, 4, ...; >= 3 means mastered / prestige!). */
+    public static synchronized int getRuleLevel(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) return 0;
+        RuleProgress rp = data.ruleProgress.get(key);
+        return rp != null ? Math.max(0, rp.honeycombs) : 0;
+    }
+
+    /** Returns prestige level of the Meisterwabe: 0 before mastery, ★1 at level 3, ★2 at level 4, ★3 at level 5, ... */
+    public static int getRulePrestigeLevel(String ruleId) {
+        int level = getRuleLevel(ruleId);
+        return level >= RULE_MASTERY_GOAL ? (level - 2) : 0;
+    }
+
+    /** Returns how many times the child encountered this rule in chat. */
+    public static synchronized int getRuleChatTriggers(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) return 0;
+        RuleProgress rp = data.ruleProgress.get(key);
+        return rp != null ? Math.max(0, rp.timesTriggeredInChat) : 0;
+    }
+
+    /**
+     * Returns remaining spaced-repetition cooldown seconds before the next honeycomb or prestige upgrade
+     * for a rule (0 if ready now). Applies to both unmastered levels (1..2) and prestige levels (>= 3).
+     */
+    public static synchronized int remainingRuleCooldownSeconds(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) return 0;
+        RuleProgress rp = data.ruleProgress.get(key);
+        if (rp == null || rp.honeycombs <= 0 || rp.lastPracticedMs <= 0L) return 0;
+        long reqCd = requiredRuleCooldownMs(rp.honeycombs);
+        if (reqCd <= 0L) return 0;
+        long elapsed = System.currentTimeMillis() - rp.lastPracticedMs;
+        if (elapsed >= reqCd) return 0;
+        return (int) Math.ceil((reqCd - elapsed) / 1000.0);
+    }
+
+    /**
+     * Records a completed 5-sentence (or custom) cloze training round.
+     * Awards +2 ★ for >= 4/5 correct, +1 ★ for 3/5 correct, up to
+     * {@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY} rewarded rounds per day.
+     *
+     * @return number of Bienchen awarded (0, 1, or 2)
+     */
+    public static synchronized int recordClozeRoundCompleted(int correct, int total) {
+        ensureToday();
+        ProgressStats.DailyProgress dp = touchToday();
+        data.totalClozeRoundsCompleted++;
+        dp.clozeRounds++;
+        incrementPracticedToday();
+
+        int baseBees = 0;
+        if (total > 0) {
+            if (total >= 5) {
+                if (correct >= 4) baseBees = 2;
+                else if (correct >= 3) baseBees = 1;
+            } else {
+                if (correct * 5 >= total * 4) baseBees = 2;
+                else if (correct * 5 >= total * 3) baseBees = 1;
+            }
+        }
+
+        int awarded = 0;
+        if (baseBees > 0 && data.rewardedTrainingRoundsToday < MAX_REWARDED_CLOZE_ROUNDS_PER_DAY) {
+            data.rewardedTrainingRoundsToday++;
+            data.totalBienchen += baseBees;
+            awarded = baseBees;
+            dp.beesEarned += awarded;
+        }
+        save();
+        return awarded;
+    }
+
+    /**
+     * Records a successful single-rule practice (passing threshold reached on first try).
+     * Fills +1 honeycomb or levels up the unlimited Meisterwabe (★1 → ★2 → ★3 …) once the
+     * spaced-repetition cooldown has elapsed. Awards +1 ★ for levels 1–2 and +2 ★ for reaching
+     * the Meisterwabe (level 3) and every further prestige upgrade (level >= 4), against the
+     * daily fair training limit ({@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY}).
+     * Never deducts honeycombs or sets cooldowns on failure (caller only invokes on pass).
+     */
+    public static synchronized RulePracticeResult recordRulePracticeSuccess(String ruleId) {
+        String key = normalizeRuleId(ruleId);
+        if (key.isEmpty()) {
+            return new RulePracticeResult(false, 0, 0, 0, false);
+        }
+        ensureToday();
+        ProgressStats.DailyProgress dp = touchToday();
+        RuleProgress rp = data.ruleProgress.computeIfAbsent(key, k -> new RuleProgress());
+
+        int remCd = remainingRuleCooldownSeconds(key);
+        if (remCd > 0) {
+            rp.needsReview = false;
+            dp.clozeRounds++;
+            incrementPracticedToday();
+            save();
+            return new RulePracticeResult(false, 0, remCd, rp.honeycombs, rp.isMastered());
+        }
+
+        rp.honeycombs = Math.max(0, rp.honeycombs) + 1;
+        rp.lastPracticedMs = System.currentTimeMillis();
+        rp.needsReview = false;
+        dp.clozeRounds++;
+        int rewardAmount = rp.honeycombs >= RULE_MASTERY_GOAL ? 2 : 1;
+        int awarded = 0;
+        if (data.rewardedTrainingRoundsToday < MAX_REWARDED_CLOZE_ROUNDS_PER_DAY) {
+            data.rewardedTrainingRoundsToday++;
+            data.totalBienchen += rewardAmount;
+            awarded = rewardAmount;
+            dp.beesEarned += awarded;
+        }
+        incrementPracticedToday();
+        save();
+        return new RulePracticeResult(true, awarded, 0, rp.honeycombs, rp.isMastered());
+    }
+
+    /** Returns how many rewarded training rounds (cloze rounds / rule honeycombs) remain today. */
+    public static synchronized int getRemainingRewardedRoundsToday() {
+        ensureToday();
+        return Math.max(0, MAX_REWARDED_CLOZE_ROUNDS_PER_DAY - data.rewardedTrainingRoundsToday);
+    }
+
+    /** Returns the number of language rules that have reached all 3 honeycombs. */
+    public static synchronized int getMasteredRuleCount() {
+        int count = 0;
+        for (RuleProgress rp : data.ruleProgress.values()) {
+            if (rp != null && rp.isMastered()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Returns the total number of completed cloze training rounds. */
+    public static synchronized int getTotalClozeRoundsCompleted() {
+        return data.totalClozeRoundsCompleted;
+    }
+
+    /** Returns an aggregated positive progress summary for the requested time range. */
+    public static synchronized ProgressStats.PeriodSummary getProgressSummary(ProgressStats.Range range) {
+        LocalDate today = LocalDate.now();
+        Map<String, ProgressStats.DailyProgress> map = data.dailyProgress != null ? data.dailyProgress : Map.of();
+        return switch (range != null ? range : ProgressStats.Range.WEEK_7D) {
+            case WEEK_7D -> ProgressStats.summarizeWeek(map, today);
+            case MONTH_30D -> ProgressStats.summarizeMonth(map, today);
+            case YEAR_12M -> ProgressStats.summarizeYear(map, today);
+            case ALL_TIME -> ProgressStats.summarizeAllTime(
+                data.totalActiveDays,
+                data.totalBienchen,
+                data.totalCleanMessages,
+                getMasteredWords().size(),
+                data.totalClozeRoundsCompleted + data.totalWordPractices,
+                data.totalImprovedWords
+            );
+        };
+    }
+
+    public static synchronized int getTotalActiveDays() {
+        return Math.max(0, data.totalActiveDays);
+    }
+
+    public static synchronized int getTotalCleanMessages() {
+        return Math.max(0, data.totalCleanMessages);
+    }
+
+    public static synchronized int getTotalImprovedWords() {
+        return Math.max(0, data.totalImprovedWords);
+    }
+
+    public static synchronized int getTotalWordPractices() {
+        return Math.max(0, data.totalWordPractices);
+    }
+
+    /** Returns up to 12 recent/frequent practice words for adaptive sound-rule selection in ClozeTrainer. */
+    public static synchronized Set<String> getRecentMistakeWords() {
+        Set<String> words = new LinkedHashSet<>();
+        for (WordEntry e : getPracticeWords()) {
+            if (e.word != null && !e.word.isBlank()) {
+                words.add(e.word);
+                if (words.size() >= 12) break;
+            }
+        }
+        return words;
     }
 
     public static synchronized boolean hasWord(String word) {
@@ -339,9 +834,15 @@ public final class BienenHeft {
         sb.append("Stand: ").append(formattedDate).append('\n');
         sb.append("==================================================\n\n");
 
+        int masteredRules = getMasteredRuleCount();
+        int clozeRounds = data.totalClozeRoundsCompleted;
+
         sb.append("Rang: ").append(rankName).append(" (").append(bees).append(" Bienchen gesammelt)\n");
         sb.append("Gemeisterte Wörter: ").append(mastered.size())
-          .append(" | Aktuelle Übungswörter: ").append(practice.size()).append("\n\n");
+          .append(" | Aktuelle Übungswörter: ").append(practice.size()).append('\n');
+        sb.append("Sprachregeln gemeistert: ").append(masteredRules)
+          .append(" | Lückentext-Runden geübt: ").append(clozeRounds).append('\n');
+        sb.append(buildScaffoldingSummaryLine()).append('\n');
 
         if (mastered.isEmpty() && practice.isEmpty()) {
             sb.append("Das Bienen-Heft ist noch ganz frisch — sobald erste\n");
@@ -369,6 +870,25 @@ public final class BienenHeft {
             }
         }
 
+        List<String> recentMastered = mastered.stream()
+            .map(e -> e.word)
+            .filter(w -> w != null && !w.isBlank())
+            .limit(5)
+            .toList();
+        sb.append(ProgressStats.buildExportProgressSection(
+            data.dailyProgress != null ? data.dailyProgress : Map.of(),
+            date != null ? date : LocalDate.now(),
+            data.totalActiveDays,
+            bees,
+            data.totalCleanMessages,
+            mastered.size(),
+            clozeRounds + data.totalWordPractices,
+            data.totalImprovedWords,
+            recentMastered,
+            safeCurrentLevel(),
+            safeAdaptiveScaffolding()
+        ));
+
         sb.append("--------------------------------------------------\n");
         sb.append("Tipp für Eltern & Lehrkräfte:\n");
         sb.append("Diese Wörter stammen aus dem eigenen Schreiben im\n");
@@ -377,6 +897,23 @@ public final class BienenHeft {
         sb.append("ein gemeinsamer Blick auf die knifflige Stelle.\n\n");
         sb.append("(100 % lokal gespeichert — Buchstabierbiene)\n");
         return sb.toString();
+    }
+
+    private static String buildScaffoldingSummaryLine() {
+        try {
+            ModConfig cfg = ModConfig.get();
+            if (cfg != null && cfg.adaptiveScaffolding) {
+                var level = LearnerProfileStore.level();
+                if (level != null && level.label() != null && !level.label().isBlank()) {
+                    return "Aktuelle Tipp-Tiefe: " + level.label() + " (wächst automatisch mit)\n";
+                }
+            } else if (cfg != null) {
+                return "Aktuelle Tipp-Tiefe: Alle Tipps dauerhaft aktiv\n";
+            }
+        } catch (Throwable ignored) {
+            // Graceful fallback when called in headless unit tests without FabricLoader
+        }
+        return "Aktuelle Tipp-Tiefe: Alle Tipps dauerhaft aktiv\n";
     }
 
     /**

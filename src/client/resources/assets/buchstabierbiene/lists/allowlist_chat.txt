@@ -142,6 +142,7 @@ minimap
 moinsen
 moinsens
 mom
+momentchen
 msg
 nabend
 nachti
