@@ -69,7 +69,9 @@ public final class BienenHeftScreen extends Screen {
     private static final int PROGRESS_STRIPE = 0xFFA855F7;
     private static final int UNSOLVED_BLANK_PILL_W = 26;
 
-    private enum HeftTab { WORDS, TRAINING, MASTERED, PROGRESS }
+    private enum HeftTab { TRAINING, WORDS, PROGRESS }
+
+    private enum WordFilter { PRACTICE, MASTERED }
 
     private enum TrainingFilter {
         ALL("Alle"),
@@ -107,15 +109,31 @@ public final class BienenHeftScreen extends Screen {
         }
     }
 
+    private record MetricHitRect(int x, int y, int w, int h, ProgressStats.ChartMetric metric) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
+    private record WordFilterHitRect(int x, int y, int w, int h, WordFilter filter) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
     private final Screen parent;
-    private HeftTab activeTab = HeftTab.WORDS;
+    private HeftTab activeTab = HeftTab.TRAINING;
+    private WordFilter wordFilter = WordFilter.PRACTICE;
     private TrainingFilter trainingFilter = TrainingFilter.ALL;
     private ProgressStats.Range progressRange = ProgressStats.Range.WEEK_7D;
+    private ProgressStats.ChartMetric progressMetric = ProgressStats.ChartMetric.ACCURACY;
     private boolean showHelp = false;
     private boolean showRanks = false;
+    private boolean showStripes = false;
     private String pendingDeleteWord = null;
     private int scrollOffset = 0;
     private int rankPillX, rankPillY, rankPillW, rankPillH;
+    private int stripesCardX, stripesCardY, stripesCardW, stripesCardH;
     private String hoveredCooldownTip = null;
     private int hoveredCooldownX = 0, hoveredCooldownY = 0;
     private String progressTooltip = null;
@@ -156,9 +174,8 @@ public final class BienenHeftScreen extends Screen {
     private boolean draggingScrollbar = false;
     private double scrollDragOffsetY = 0.0;
 
-    private BookmarkTabButton practiceTab;
     private BookmarkTabButton trainingTab;
-    private BookmarkTabButton masteredTab;
+    private BookmarkTabButton wordsTab;
     private BookmarkTabButton progressTab;
     private PaperButton practiceCheckBtn;
     private PaperButton practicePeekBtn;
@@ -175,10 +192,44 @@ public final class BienenHeftScreen extends Screen {
     private final List<HitRect> rowRects = new ArrayList<>();
     private final List<RuleHitRect> ruleRowRects = new ArrayList<>();
     private final List<FilterHitRect> trainingFilterRects = new ArrayList<>();
+    private final List<WordFilterHitRect> wordFilterRects = new ArrayList<>();
     private final List<RangeHitRect> progressRangeRects = new ArrayList<>();
+    private final List<MetricHitRect> metricCardRects = new ArrayList<>();
 
     public BienenHeftScreen(Screen parent) {
         this(parent, null);
+    }
+
+    /** Opens "Mein Bienen-Heft" directly on the Training tab. */
+    public static BienenHeftScreen openTrainingTab(Screen parent) {
+        BienenHeftScreen s = new BienenHeftScreen(parent, null);
+        s.activeTab = HeftTab.TRAINING;
+        return s;
+    }
+
+    /** Opens "Mein Bienen-Heft" directly on the Wörter tab (Zum Üben / Kann ich). */
+    public static BienenHeftScreen openWordsTab(Screen parent) {
+        BienenHeftScreen s = new BienenHeftScreen(parent, null);
+        s.activeTab = HeftTab.WORDS;
+        s.wordFilter = WordFilter.PRACTICE;
+        return s;
+    }
+
+    /** Opens "Mein Bienen-Heft" directly on the Fortschritt tab with the requested range and metric. */
+    public static BienenHeftScreen openProgressTab(Screen parent, ProgressStats.Range range, ProgressStats.ChartMetric metric) {
+        BienenHeftScreen s = new BienenHeftScreen(parent, null);
+        s.activeTab = HeftTab.PROGRESS;
+        s.progressRange = range != null ? range : ProgressStats.Range.WEEK_7D;
+        s.progressMetric = metric != null ? metric : ProgressStats.ChartMetric.ACCURACY;
+        return s;
+    }
+
+    /** Opens "Mein Bienen-Heft" directly on the kid-friendly "Was deine Biene im Chat prüft" info page. */
+    public static BienenHeftScreen openStripesInfo(Screen parent) {
+        BienenHeftScreen s = new BienenHeftScreen(parent, null);
+        s.activeTab = HeftTab.PROGRESS;
+        s.showStripes = true;
+        return s;
     }
 
     public BienenHeftScreen(Screen parent, String initialRuleId) {
@@ -207,10 +258,10 @@ public final class BienenHeftScreen extends Screen {
         clozeNextBtn = null;
         wordsBtn = null;
 
-        bookW = Math.min(376, this.width - 28);
-        bookH = Math.min(236, this.height - 34);
+        bookW = Math.min(404, this.width - 28);
+        bookH = Math.min(296, this.height - 34);
         bookX = (this.width - bookW) / 2;
-        bookY = Math.max(26, (this.height - bookH) / 2 + 8);
+        bookY = Math.max(24, (this.height - bookH) / 2 + 8);
 
         pageX = bookX + 12;
         pageY = bookY + 3;
@@ -218,49 +269,37 @@ public final class BienenHeftScreen extends Screen {
         pageH = bookH - 9;
         marginX = pageX + 14;
 
-        // 4 compact bookmark tabs above the notebook (fits cleanly inside pageW - 12 = 346px at 480x270)
+        // 3 clean, spacious bookmark tabs above the notebook: Training | Wörter | Fortschritt
         int availTabW = pageW - 12;
-        int tabGap = 3;
-        int netTabW = Math.max(120, availTabW - tabGap * 3);
-        int tab1W = netTabW * 25 / 100;
-        int tab2W = netTabW * 22 / 100;
-        int tab3W = netTabW * 27 / 100;
-        int tab4W = netTabW - tab1W - tab2W - tab3W;
+        int tabGap = 4;
+        int netTabW = Math.max(120, availTabW - tabGap * 2);
+        int tab1W = netTabW / 3;
+        int tab2W = netTabW / 3;
+        int tab3W = netTabW - tab1W - tab2W;
         int tabStartX = pageX + 6;
 
-        practiceTab = this.addRenderableWidget(new BookmarkTabButton(
-            tabStartX, pageY, tab1W, 0xFFF59E0B,
-            Component.empty(),
-            () -> {
-                activeTab = HeftTab.WORDS;
-                showHelp = false;
-                showRanks = false;
-                practicing = null;
-                inClozeSession = false;
-                scrollOffset = 0;
-                this.init();
-            }
-        ));
         trainingTab = this.addRenderableWidget(new BookmarkTabButton(
-            tabStartX + tab1W + tabGap, pageY, tab2W, TRAINING_STRIPE,
+            tabStartX, pageY, tab1W, TRAINING_STRIPE,
             Component.empty(),
             () -> {
                 activeTab = HeftTab.TRAINING;
                 showHelp = false;
                 showRanks = false;
+                showStripes = false;
                 practicing = null;
                 inClozeSession = false;
                 scrollOffset = 0;
                 this.init();
             }
         ));
-        masteredTab = this.addRenderableWidget(new BookmarkTabButton(
-            tabStartX + tab1W + tabGap + tab2W + tabGap, pageY, tab3W, 0xFF22C55E,
+        wordsTab = this.addRenderableWidget(new BookmarkTabButton(
+            tabStartX + tab1W + tabGap, pageY, tab2W, 0xFFF59E0B,
             Component.empty(),
             () -> {
-                activeTab = HeftTab.MASTERED;
+                activeTab = HeftTab.WORDS;
                 showHelp = false;
                 showRanks = false;
+                showStripes = false;
                 practicing = null;
                 inClozeSession = false;
                 scrollOffset = 0;
@@ -268,12 +307,13 @@ public final class BienenHeftScreen extends Screen {
             }
         ));
         progressTab = this.addRenderableWidget(new BookmarkTabButton(
-            tabStartX + tab1W + tabGap + tab2W + tabGap + tab3W + tabGap, pageY, tab4W, PROGRESS_STRIPE,
+            tabStartX + tab1W + tabGap + tab2W + tabGap, pageY, tab3W, PROGRESS_STRIPE,
             Component.empty(),
             () -> {
                 activeTab = HeftTab.PROGRESS;
                 showHelp = false;
                 showRanks = false;
+                showStripes = false;
                 practicing = null;
                 inClozeSession = false;
                 scrollOffset = 0;
@@ -289,6 +329,7 @@ public final class BienenHeftScreen extends Screen {
             () -> {
                 showHelp = !showHelp;
                 showRanks = false;
+                showStripes = false;
                 practicing = null;
                 inClozeSession = false;
                 this.init();
@@ -297,7 +338,7 @@ public final class BienenHeftScreen extends Screen {
 
         int footerY = pageY + pageH - 24;
 
-        if (showHelp || showRanks) {
+        if (showHelp || showRanks || showStripes) {
             practiceInput = null;
             exportBtn = null;
             this.addRenderableWidget(new PaperButton(
@@ -307,10 +348,11 @@ public final class BienenHeftScreen extends Screen {
             ));
             this.addRenderableWidget(new PaperButton(
                 pageX + pageW - 114, footerY, 104, 20,
-                Component.literal(showRanks ? "‹ Zurück" : "Verstanden!"), true,
+                Component.literal((showRanks || showStripes) ? "‹ Zurück" : "Verstanden!"), true,
                 () -> {
                     showHelp = false;
                     showRanks = false;
+                    showStripes = false;
                     this.init();
                 }
             ));
@@ -478,12 +520,12 @@ public final class BienenHeftScreen extends Screen {
             practiceTypingStarted = false;
 
             if (activeTab == HeftTab.TRAINING) {
-                // Compact 1-line top Honey Action button for 5-sentence round (saves vertical room for 2-column grid)
+                // Clear 2-line Honey Mix hero button (explains immediately: mixed quiz for stars, independent from rule combs!)
                 int heroX = marginX + 6;
                 int heroY = pageY + 42;
                 int heroW = (pageX + pageW - 10) - heroX;
                 this.addRenderableWidget(new HoneyRoundHeroButton(
-                    heroX, heroY, heroW, 24,
+                    heroX, heroY, heroW, 28,
                     this::startFiveSentenceRound
                 ));
             }
@@ -515,7 +557,9 @@ public final class BienenHeftScreen extends Screen {
                 this::handleExportClick
             ));
 
-            BienenHeft.WordEntry nextReady = (activeTab == HeftTab.WORDS) ? findNextReadyPracticeWord(null) : null;
+            BienenHeft.WordEntry nextReady = (activeTab == HeftTab.WORDS && wordFilter == WordFilter.PRACTICE)
+                ? findNextReadyPracticeWord(null)
+                : null;
             int rightBtnX = rightEdge - rightW;
             if (nextReady != null) {
                 this.addRenderableWidget(new PaperButton(
@@ -572,6 +616,7 @@ public final class BienenHeftScreen extends Screen {
             this.activeTab = HeftTab.TRAINING;
             this.showHelp = false;
             this.showRanks = false;
+            this.showStripes = false;
             this.practicing = null;
             beginClozeSession(false, null, qs);
             this.init();
@@ -588,6 +633,7 @@ public final class BienenHeftScreen extends Screen {
             this.activeTab = HeftTab.TRAINING;
             this.showHelp = false;
             this.showRanks = false;
+            this.showStripes = false;
             this.practicing = null;
             beginClozeSession(true, ruleId, qs);
             this.init();
@@ -809,15 +855,14 @@ public final class BienenHeftScreen extends Screen {
     }
 
     private void updateTabStates() {
-        if (practiceTab != null && trainingTab != null && masteredTab != null && progressTab != null) {
-            practiceTab.setSelected(activeTab == HeftTab.WORDS);
+        if (trainingTab != null && wordsTab != null && progressTab != null) {
             trainingTab.setSelected(activeTab == HeftTab.TRAINING);
-            masteredTab.setSelected(activeTab == HeftTab.MASTERED);
+            wordsTab.setSelected(activeTab == HeftTab.WORDS);
             progressTab.setSelected(activeTab == HeftTab.PROGRESS);
-            practiceTab.setMessage(Component.literal("Wörter (" + BienenHeft.getPracticeWords().size() + ")"));
             trainingTab.setMessage(Component.literal("Training"));
             trainingTab.setNotificationDot(!BienenHeft.getPriorityRuleIds().isEmpty());
-            masteredTab.setMessage(Component.literal("Kann ich (" + BienenHeft.getMasteredWords().size() + ")"));
+            int practiceCount = BienenHeft.getPracticeWords().size();
+            wordsTab.setMessage(Component.literal(practiceCount > 0 ? "Wörter (" + practiceCount + ")" : "Wörter"));
             progressTab.setMessage(Component.literal("Fortschritt"));
         }
     }
@@ -832,14 +877,11 @@ public final class BienenHeftScreen extends Screen {
         g.fill(0, 0, this.width, this.height, DIM_BG);
 
         // Inactive bookmark tabs behind the notebook
-        if (practiceTab != null && !practiceTab.isSelected()) {
-            practiceTab.extractRenderState(g, mouseX, mouseY, partialTick);
-        }
         if (trainingTab != null && !trainingTab.isSelected()) {
             trainingTab.extractRenderState(g, mouseX, mouseY, partialTick);
         }
-        if (masteredTab != null && !masteredTab.isSelected()) {
-            masteredTab.extractRenderState(g, mouseX, mouseY, partialTick);
+        if (wordsTab != null && !wordsTab.isSelected()) {
+            wordsTab.extractRenderState(g, mouseX, mouseY, partialTick);
         }
         if (progressTab != null && !progressTab.isSelected()) {
             progressTab.extractRenderState(g, mouseX, mouseY, partialTick);
@@ -860,10 +902,11 @@ public final class BienenHeftScreen extends Screen {
 
         // Header
         boolean happyBee = (System.currentTimeMillis() < celebrateUntilMs)
-            || (activeTab == HeftTab.MASTERED && !BienenHeft.getMasteredWords().isEmpty())
+            || (activeTab == HeftTab.WORDS && wordFilter == WordFilter.MASTERED && !BienenHeft.getMasteredWords().isEmpty())
             || (inClozeSession && clozeFinished && clozeFirstTryCorrect >= 2);
         BeeSprite.drawBee(g, pageX + 16, pageY + 7, 2, happyBee);
-        g.text(this.font, "Mein Bienen-Heft", pageX + 52, pageY + 11, INK, false);
+        String headerTitle = "Mein Bienen-Heft";
+        g.text(this.font, headerTitle, pageX + 52, pageY + 11, INK, false);
 
         int stars = BienenHeft.getTotalStars();
         int masteredCount = BienenHeft.getMasteredWords().size();
@@ -881,6 +924,37 @@ public final class BienenHeftScreen extends Screen {
         int pillX = pageX + pageW - pillW - 32;
         int maxStatsW = Math.max(60, pillX - (pageX + 52) - 6);
         g.text(this.font, this.font.plainSubstrByWidth(statsLine, maxStatsW), pageX + 52, pageY + 23, MUTED_INK, false);
+
+        // Compact clickable "Tipps X/3 ›" pill in the header (accessible from ALL 3 tabs, decoupled from Fortschritt!)
+        boolean adaptiveNow = ModConfig.get().adaptiveScaffolding;
+        LearnerProfile.Level curLvl = LearnerProfileStore.level();
+        int curTipTier = adaptiveNow ? (curLvl != null ? curLvl.level() : 1) : 3;
+        int tipPillStartX = pageX + 52 + this.font.width(headerTitle) + 6;
+        int tipAvailW = pillX - tipPillStartX - 5;
+        String tipPillLbl = "Tipps " + curTipTier + "/3 ›";
+        int tipW = this.font.width(tipPillLbl) + 8;
+        if (tipW > tipAvailW) {
+            tipPillLbl = curTipTier + "/3 ›";
+            tipW = this.font.width(tipPillLbl) + 8;
+        }
+        boolean tipHover = false;
+        if (tipAvailW >= tipW && tipW >= 24) {
+            int tipY = pageY + 8;
+            int tipH = 13;
+            stripesCardX = tipPillStartX;
+            stripesCardY = tipY;
+            stripesCardW = tipW;
+            stripesCardH = tipH;
+            tipHover = mouseX >= tipPillStartX && mouseX <= tipPillStartX + tipW
+                && mouseY >= tipY && mouseY <= tipY + tipH;
+            int tBg = (showStripes || tipHover) ? 0xFFE0F2FE : 0xFFF3EFE2;
+            int tBd = (showStripes || tipHover) ? 0xFF0284C7 : 0xFFCDB996;
+            int tInk = (showStripes || tipHover) ? 0xFF0369A1 : 0xFF6B5B4B;
+            HoneyUi.drawRoundedBox(g, tipPillStartX, tipY, tipW, tipH, tBg, tBd);
+            g.text(this.font, tipPillLbl, tipPillStartX + 4, tipY + 3, tInk, false);
+        } else {
+            stripesCardW = 0;
+        }
 
         // Crisp clickable rank pill + slim golden progress bar to next rank (left of "?" help button)
         int pillY = pageY + 9;
@@ -907,15 +981,6 @@ public final class BienenHeftScreen extends Screen {
         g.fill(marginX, headerBottom + 2, marginX + 1, pageY + pageH - 28, MARGIN_LINE);
 
         int listY = headerBottom + 4;
-        if (!showHelp && !showRanks && practicing == null && !inClozeSession
-            && activeTab == HeftTab.WORDS && !BienenHeft.getPracticeWords().isEmpty()) {
-            // Subtle 1-line orientation strip: left = how to practice, right = what the 3 honeycombs mean
-            g.text(this.font, "Klick auf ein Wort zum Üben", marginX + 6, listY + 1, MUTED_INK, false);
-            String legend = "3 volle Waben = Kann ich!";
-            int lw = this.font.width(legend);
-            g.text(this.font, legend, pageX + pageW - lw - 12, listY + 1, MUTED_INK, false);
-            listY += 11;
-        }
         int listH = (pageY + pageH - 28) - listY;
 
         hoveredCooldownTip = null;
@@ -924,6 +989,8 @@ public final class BienenHeftScreen extends Screen {
             renderHelpPage(g, listY, listH);
         } else if (showRanks) {
             renderRanksPage(g, listY, listH, stars);
+        } else if (showStripes) {
+            renderStripesPage(g, listY, listH);
         } else if (practicing != null) {
             renderPracticeView(g, listY, listH);
         } else if (inClozeSession) {
@@ -994,6 +1061,17 @@ public final class BienenHeftScreen extends Screen {
             g.text(this.font, fitTip, tx + 5, ty + 4, 0xFFFEF08A, false);
         }
 
+        // Hover tooltip on header "Tipps X/3 ›" pill
+        if (tipHover) {
+            String rawTip = "Was deine Biene im Chat prüft (Klick für Infos)";
+            String tip = this.font.plainSubstrByWidth(rawTip, Math.max(120, this.width - 22));
+            int tw = this.font.width(tip) + 10;
+            int tx = Math.min(this.width - tw - 6, Math.max(6, stripesCardX));
+            int ty = stripesCardY + stripesCardH + 4;
+            HoneyUi.drawRoundedBox(g, tx, ty, tw, 15, 0xFF2B2118, 0xFF38BDF8);
+            g.text(this.font, tip, tx + 5, ty + 4, 0xFFBAE6FD, false);
+        }
+
         // Hover tooltip on rank pill showing progress toward next rank
         if (rankHover) {
             int missing = Math.max(1, rankStatus.nextGoal() - stars);
@@ -1025,7 +1103,7 @@ public final class BienenHeftScreen extends Screen {
         int gapX = 6;
         int gapY = 2;
         int colW = (totalW - gapX) / 2;
-        int rowH = 21;
+        int rowH = Math.min(28, Math.max(20, (areaH - 20) / 6 - 2));
         int gridTop = topY + 16;
 
         for (int i = 0; i < rankCount; i++) {
@@ -1040,23 +1118,182 @@ public final class BienenHeftScreen extends Screen {
             int border = current ? 0xFFD97706 : (reached ? 0xFF86C596 : 0xFFDCCCAE);
             HoneyUi.drawRoundedBox(g, cx, cy, colW, rowH, bg, border);
 
+            int textTop = cy + Math.max(2, (rowH - 18) / 2);
             String badge = reached ? "✓" : (current ? "★" : String.valueOf(i + 1));
             int badgeColor = reached ? TIP_GREEN : (current ? 0xFFB45309 : MUTED_INK);
-            g.text(this.font, badge, cx + 5, cy + 2, badgeColor, false);
+            g.text(this.font, badge, cx + 5, textTop, badgeColor, false);
 
             String rawName = (current && status.goldenTier() >= 1)
                 ? status.displayName()
                 : ProgressStats.RANK_NAMES[i];
             int textX = cx + 19;
             int availTextW = Math.max(24, colW - 23);
-            g.text(this.font, this.font.plainSubstrByWidth(rawName, availTextW), textX, cy + 2, (reached || current) ? INK : MUTED_INK, false);
+            g.text(this.font, this.font.plainSubstrByWidth(rawName, availTextW), textX, textTop, (reached || current) ? INK : MUTED_INK, false);
 
             String sub = current
                 ? "Du bist hier! (" + stars + "/" + status.nextGoal() + " ★)"
                 : (reached ? "Geschafft!" : "Ab " + ProgressStats.RANK_GOALS[i] + " ★");
             int subColor = current ? 0xFF92400E : (reached ? TIP_GREEN : MUTED_INK);
-            g.text(this.font, this.font.plainSubstrByWidth(sub, availTextW), textX, cy + 11, subColor, false);
+            g.text(this.font, this.font.plainSubstrByWidth(sub, availTextW), textX, textTop + 9, subColor, false);
         }
+    }
+
+    private void renderStripesPage(GuiGraphicsExtractor g, int topY, int areaH) {
+        int left = marginX + 8;
+        int right = pageX + pageW - 10;
+        int totalW = right - left;
+
+        boolean adaptive = ModConfig.get().adaptiveScaffolding;
+        LearnerProfile.Level level = LearnerProfileStore.level();
+        int currentLevel = adaptive ? (level != null ? level.level() : 1) : 3;
+
+        g.text(this.font, "Was deine Biene im Chat prüft", left, topY + 2, 0xFF92400E, false);
+        String statusLbl = adaptive ? "Automatisch aktiv" : "Alle 3 fest an";
+        g.text(this.font, statusLbl, right - this.font.width(statusLbl), topY + 2,
+            adaptive ? TIP_GREEN : MUTED_INK, false);
+        g.fill(left, topY + 13, right, topY + 14, RULE_LINE);
+
+        boolean twoLineExplain = areaH >= 165;
+        int explainH = twoLineExplain ? 26 : 14;
+        int explainY = topY + areaH - explainH - 1;
+        int cardsTop = topY + 16;
+        int cardsAvail = Math.max(108, (explainY - 4) - cardsTop);
+        int gap = 4;
+        int cardH = Math.max(34, (cardsAvail - gap * 2) / 3);
+
+        // Left vertical Bienen-Pfad (connects the 3 tip packages cleanly with crisp pixel-art checkmarks)
+        int pathX = left + 9;
+        int cardLeft = left + 22;
+        int cardW = Math.max(120, right - cardLeft);
+        int firstCenterY = cardsTop + cardH / 2;
+        int lastCenterY = cardsTop + 2 * (cardH + gap) + cardH / 2;
+        g.fill(pathX - 1, firstCenterY, pathX + 1, lastCenterY, 0xFFD97706);
+
+        String[] titles = {
+            "1 · Alltagswörter",
+            "2 · + Wort-Paare",
+            "3 · + Profi-Tipps"
+        };
+        String[] descs = {
+            "Grund-Tipps in Ruhe — ohne knifflige Grammatik:",
+            "+ 8 wichtige Paare & Flüchtigkeits-Schutz im Heft:",
+            "+ Alle 17 Satzregeln & zusammengesetzte Wörter:"
+        };
+        String[][] chips = {
+            {"heuser → Häuser", "fil → viel", "Keine Regelflut"},
+            {"seid ↔ seit", "viel ↔ fiel", "Vertipper-Schutz"},
+            {"das ↔ dass", "ihr helft", "Baumhaus"}
+        };
+        int[] chipBgs = {0xFFFFFBEB, 0xFFE0F2FE, 0xFFF3E8FF};
+        int[] chipBorders = {0xFFD97706, 0xFF38BDF8, 0xFFC084FC};
+        int[] chipInks = {0xFF78350F, 0xFF0369A1, 0xFF6B21A8};
+
+        for (int i = 0; i < 3; i++) {
+            int tier = i + 1;
+            int cy = cardsTop + i * (cardH + gap);
+            int centerY = cy + cardH / 2;
+            boolean isCurrent = (tier == currentLevel);
+            boolean isIncluded = (tier < currentLevel);
+
+            // Path node on the left: mini bee on current highest package, crisp pixel checkmark on included, number on future
+            if (isCurrent) {
+                HoneyUi.drawRoundedBox(g, pathX - 9, centerY - 8, 18, 16, 0xFFFEF08A, 0xFFD97706);
+                BeeSprite.drawBee(g, pathX - 7, centerY - 6, 1, false);
+            } else if (isIncluded) {
+                HoneyUi.drawRoundedBox(g, pathX - 7, centerY - 7, 14, 14, 0xFFDCFCE7, 0xFF22C55E);
+                drawPixelCheckmark(g, pathX, centerY, TIP_GREEN);
+            } else {
+                HoneyUi.drawRoundedBox(g, pathX - 7, centerY - 7, 14, 14, 0xFFF4ECDA, 0xFFC8B594);
+                String num = String.valueOf(tier);
+                g.text(this.font, num, pathX - this.font.width(num) / 2, centerY - 4, MUTED_INK, false);
+            }
+
+            // Package card on the right (no mysterious 3-stripe rectangles!)
+            int bg = isCurrent ? 0xFFFEF3C7 : (isIncluded ? 0xFFEDF7EE : 0xFFFFFBF0);
+            int border = isCurrent ? 0xFFD97706 : (isIncluded ? 0xFF86C596 : 0xFFDCCCAE);
+            HoneyUi.drawRoundedBox(g, cardLeft, cy, cardW, cardH, bg, border);
+
+            String badgeText;
+            int badgeBg, badgeBorder, badgeInk;
+            if (!adaptive) {
+                badgeText = "Fest aktiv ✓";
+                badgeBg = 0xFFDCFCE7;
+                badgeBorder = 0xFF22C55E;
+                badgeInk = TIP_GREEN;
+            } else if (isCurrent) {
+                badgeText = "Aktuell aktiv";
+                badgeBg = 0xFFFDE68A;
+                badgeBorder = 0xFFD97706;
+                badgeInk = 0xFF92400E;
+            } else if (isIncluded) {
+                badgeText = "Aktiv ✓";
+                badgeBg = 0xFFDCFCE7;
+                badgeBorder = 0xFF22C55E;
+                badgeInk = TIP_GREEN;
+            } else {
+                badgeText = "Später automatisch";
+                badgeBg = 0xFFF3E8FF;
+                badgeBorder = PROGRESS_STRIPE;
+                badgeInk = 0xFF6B21A8;
+            }
+            int bw = this.font.width(badgeText) + 8;
+            int bx = right - bw - 5;
+            int by = cy + 3;
+            HoneyUi.drawRoundedBox(g, bx, by, bw, 13, badgeBg, badgeBorder);
+            g.text(this.font, badgeText, bx + 4, by + 3, badgeInk, false);
+
+            int titleX = cardLeft + 7;
+            int maxTitleW = Math.max(40, bx - titleX - 4);
+            g.text(this.font, this.font.plainSubstrByWidth(titles[i], maxTitleW),
+                titleX, cy + 5, isCurrent ? 0xFF78350F : INK, false);
+
+            // Description + colorful concrete example chips (adapts cleanly to compact 480x270 vs desktop!)
+            int chipRowY;
+            if (cardH >= 48) {
+                g.text(this.font, this.font.plainSubstrByWidth(descs[i], cardW - 14),
+                    cardLeft + 7, cy + 19, MUTED_INK, false);
+                chipRowY = cy + 31;
+            } else {
+                chipRowY = cy + 19;
+            }
+            int cx = cardLeft + 7;
+            for (String chip : chips[i]) {
+                int cw = this.font.width(chip) + 8;
+                if (cx + cw > right - 5) break;
+                HoneyUi.drawRoundedBox(g, cx, chipRowY, cw, 13, chipBgs[i], chipBorders[i]);
+                g.text(this.font, chip, cx + 4, chipRowY + 3, chipInks[i], false);
+                cx += cw + 4;
+            }
+        }
+
+        // Clear, calm explanation of WHERE the automatic selection comes from (chat writing, 100% local, editable in settings)
+        if (twoLineExplain) {
+            HoneyUi.drawRoundedBox(g, left, explainY, totalW, explainH, 0xFFF4EFE0, 0xFFDCCCAE);
+            String qLbl = "Wie wählt die Biene? ";
+            g.text(this.font, qLbl, left + 7, explainY + 4, 0xFF92400E, false);
+            int qW = this.font.width(qLbl);
+            String a1 = "Sie schaut beim Chatten still mit (nur lokal).";
+            g.text(this.font, this.font.plainSubstrByWidth(a1, Math.max(40, totalW - 14 - qW)),
+                left + 7 + qW, explainY + 4, MUTED_INK, false);
+            String a2 = "Sitzen Wörter sicher, kommen mehr Tipps — jederzeit umstellbar!";
+            g.text(this.font, this.font.plainSubstrByWidth(a2, totalW - 14),
+                left + 7, explainY + 15, TIP_GREEN, false);
+        } else {
+            String compactExplain = "Wächst beim Chatten lokal mit — in Einstellungen umstellbar!";
+            String fitFoot = this.font.plainSubstrByWidth(compactExplain, totalW);
+            g.text(this.font, fitFoot, left + (totalW - this.font.width(fitFoot)) / 2, explainY + 3, TIP_GREEN, false);
+        }
+    }
+
+    /** Draws a crisp 7x5 pixel-art checkmark centered at (cx, cy), replacing Minecraft's spindly Unicode ✓ glyph. */
+    private static void drawPixelCheckmark(GuiGraphicsExtractor g, int cx, int cy, int color) {
+        g.fill(cx - 3, cy,     cx - 2, cy + 2, color);
+        g.fill(cx - 2, cy + 1, cx - 1, cy + 3, color);
+        g.fill(cx - 1, cy + 2, cx,     cy + 4, color);
+        g.fill(cx,     cy + 1, cx + 1, cy + 3, color);
+        g.fill(cx + 1, cy,     cx + 2, cy + 2, color);
+        g.fill(cx + 2, cy - 1, cx + 3, cy + 1, color);
+        g.fill(cx + 3, cy - 2, cx + 4, cy,     color);
     }
 
     private void renderHelpPage(GuiGraphicsExtractor g, int topY, int areaH) {
@@ -1083,9 +1320,9 @@ public final class BienenHeftScreen extends Screen {
 
         // Step 3 (Training tab, clean-chat collector & daily start star)
         int y3 = y2 + 34;
-        g.text(this.font, "3. Training, Fortschritt & Sterne ★:", left, y3, INK, false);
-        g.text(this.font, this.font.plainSubstrByWidth("Im Tab „Training“ warten 5-Satz-Runden (+1–2 ★) & Regeln!", maxW), left + 8, y3 + 10, 0xFF0369A1, false);
-        g.text(this.font, this.font.plainSubstrByWidth("5 fehlerfreie Nachrichten sammeln = +2 ★ · 1. Übung/Tag = +1 ★!", maxW), left + 8, y3 + 20, TIP_GREEN, false);
+        g.text(this.font, "3. Training, Mix & Sterne ★:", left, y3, INK, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Im Tab „Training“: Bunter 5-Satz-Mix (+1–2 ★) & Einzelregeln!", maxW), left + 8, y3 + 10, 0xFF0369A1, false);
+        g.text(this.font, this.font.plainSubstrByWidth("5 fehlerfreie Nachrichten = +2 ★ · 1. Übung/Tag = +1 ★!", maxW), left + 8, y3 + 20, TIP_GREEN, false);
 
         // Step 4 (Empowering AI-literacy note: even the bee can make mistakes!)
         int y4 = y3 + 34;
@@ -1108,67 +1345,22 @@ public final class BienenHeftScreen extends Screen {
         ruleRowRects.clear();
         trainingFilterRects.clear();
         progressRangeRects.clear();
+        metricCardRects.clear();
         lastMaxScroll = 0;
         draggingScrollbar = false;
 
         int contentLeft = marginX + 6;
         int contentRight = pageX + pageW - 10;
         int contentW = contentRight - contentLeft;
-        if (contentW < 100 || listH < 120) return;
+        if (contentW < 100 || listH < 100) return;
 
         ProgressStats.PeriodSummary summary = BienenHeft.getProgressSummary(progressRange);
         boolean adaptive = ModConfig.get().adaptiveScaffolding;
         LearnerProfile.Level level = LearnerProfileStore.level();
-        int levelNum = level != null ? level.level() : 1;
-        String levelLabel = level != null ? level.label() : LearnerProfile.Level.DISCOVERER.label();
+        int levelNum = adaptive ? (level != null ? level.level() : 1) : 3;
 
-        // 1) y = 0..33 (34px): Bienenstreifen-Karte (mitwachsende Tipp-Tiefe)
-        int levelCardY = listY;
-        int levelCardH = 34;
-        boolean levelHover = mouseX >= contentLeft && mouseX <= contentRight
-            && mouseY >= levelCardY && mouseY <= levelCardY + levelCardH;
-        HoneyUi.drawRoundedBox(g, contentLeft, levelCardY, contentW, levelCardH,
-            levelHover ? 0xFFFEF7E0 : 0xFFFFFBF0, 0xFFD97706);
-
-        int stripesX = contentLeft + 7;
-        int stripesY = levelCardY + 4;
-        BeeSprite.drawBeeStripes(g, stripesX, stripesY, adaptive ? levelNum : 3, true);
-
-        String modeBadge = adaptive ? "Automatisch" : "Fest gewählt";
-        int badgeW = this.font.width(modeBadge) + 10;
-        int badgeX = contentRight - badgeW - 6;
-        int badgeY = levelCardY + 3;
-        HoneyUi.drawRoundedBox(g, badgeX, badgeY, badgeW, 13,
-            adaptive ? 0xFFF3E8FF : 0xFFEDE0C4,
-            adaptive ? PROGRESS_STRIPE : 0xFFB89F78);
-        g.text(this.font, modeBadge, badgeX + 5, badgeY + 3, adaptive ? 0xFF6B21A8 : 0xFF5C4028, false);
-
-        int titleX = stripesX + 29;
-        int maxTitleW = Math.max(40, badgeX - titleX - 6);
-        g.text(this.font, this.font.plainSubstrByWidth(levelLabel, maxTitleW), titleX, levelCardY + 5, 0xFF78350F, false);
-
-        String levelDesc;
-        if (!adaptive) {
-            levelDesc = "Alle Tipps sind gerade fest eingeschaltet (Einstellungen).";
-        } else if (levelNum <= 1) {
-            levelDesc = "Die Biene hilft dir in Ruhe bei wichtigen Alltagswörtern.";
-        } else if (levelNum == 2) {
-            levelDesc = "Stark! Jetzt übt die Biene auch knifflige Paare (seid/seit).";
-        } else {
-            levelDesc = "Sprach-Profi! Jetzt bekommst du alle feinen Deutsch-Tipps.";
-        }
-        g.text(this.font, this.font.plainSubstrByWidth(levelDesc, contentW - 14), contentLeft + 7, levelCardY + 19, MUTED_INK, false);
-
-        if (levelHover) {
-            progressTooltip = adaptive
-                ? "Deine Bienenstreifen wachsen ganz automatisch mit deinem Schreiben mit!"
-                : "In den Einstellungen kannst du „Mitwachsende Tipps“ einschalten.";
-            progressTooltipX = contentLeft + contentW / 2;
-            progressTooltipY = levelCardY + 2;
-        }
-
-        // 2) y = 38..53 (16px): Zeitraum-Leiste
-        int rangeY = listY + 38;
+        // 1) y = 1..15 (15px): Zeitraum-Leiste (100% pure Fortschritt — Tipp-Pakete live cleanly in the header!)
+        int rangeY = listY + 1;
         int rangeH = 15;
         int rx = contentLeft;
         for (ProgressStats.Range r : ProgressStats.Range.values()) {
@@ -1190,38 +1382,64 @@ public final class BienenHeftScreen extends Screen {
             g.text(this.font, activeDaysLbl, activeDaysX, rangeY + 4, MUTED_INK, false);
         }
 
-        // 3) y = 57..84 (28px): 4 goldene Stat-Kacheln
-        int tileY = listY + 57;
+        // 2) y = 19..46 (28px): 4 clickable metric tiles (Sicherheit | Sterne | Gemeistert | Geübt)
+        int tileY = listY + 19;
         int tileH = 28;
         int tileGap = 4;
         int baseTileW = (contentW - tileGap * 3) / 4;
+        int overallAcc = summary.overallAccuracyPercent();
+
+        ProgressStats.ChartMetric[] metrics = {
+            ProgressStats.ChartMetric.ACCURACY,
+            ProgressStats.ChartMetric.STARS,
+            ProgressStats.ChartMetric.MASTERED,
+            ProgressStats.ChartMetric.PRACTICED
+        };
         String[] tileValues = {
+            overallAcc >= 0 ? (overallAcc + " %") : "—",
             summary.beesEarned() + " ★",
-            String.valueOf(summary.cleanMessages()),
             String.valueOf(summary.masteredWords()),
             String.valueOf(summary.practicedCount())
         };
-        String[] tileLabels = {"Sterne", "Fehlerfrei", "Gemeistert", "Geübt"};
-        int[] tileAccents = {0xFFF59E0B, 0xFF22C55E, PROGRESS_STRIPE, TRAINING_STRIPE};
+        String[] tileLabels = {"Sicherheit", "Sterne", "Gemeistert", "Geübt"};
+        int[] tileAccents = {0xFF16A34A, 0xFFF59E0B, PROGRESS_STRIPE, TRAINING_STRIPE};
+        int[] tileActiveBgs = {0xFFEDF7EE, 0xFFFEF3C7, 0xFFF5ECFF, 0xFFEBF7FE};
+        int[] tileActiveBorders = {0xFF16A34A, 0xFFD97706, 0xFF9333EA, 0xFF0284C7};
+        int[] tileValInks = {0xFF166534, 0xFF92400E, 0xFF6B21A8, 0xFF0369A1};
         String[] tileTips = {
-            "Gesammelte Sterne ★ durch Schreiben & Üben",
-            "Fehlerfreie Chat-Nachrichten (ab 3 Wörtern)",
-            "Wörter mit 3 vollen Honigwaben (Kann ich!)",
-            "Abgeschlossene Honigrunden & Wort-Übungen"
+            "Schreib-Sicherheit: Anteil direkt richtiger Wörter (Klick für Kurve)",
+            "Gesammelte Sterne ★ durch Schreiben & Üben (Klick für Balken)",
+            "Wörter mit 3 vollen Honigwaben (Klick für Balken)",
+            "Abgeschlossene Honigrunden & Wort-Übungen (Klick für Balken)"
         };
+
         int tx = contentLeft;
         for (int i = 0; i < 4; i++) {
             int tw = (i == 3) ? (contentRight - tx) : baseTileW;
+            boolean isActive = (progressRange != ProgressStats.Range.ALL_TIME) && (progressMetric == metrics[i]);
             boolean tHover = mouseX >= tx && mouseX <= tx + tw && mouseY >= tileY && mouseY <= tileY + tileH;
-            HoneyUi.drawRoundedBox(g, tx, tileY, tw, tileH,
-                tHover ? 0xFFFEF3C7 : 0xFFFFFBF0,
-                tHover ? 0xFFD97706 : 0xFFE2CCA2);
-            g.fill(tx + 2, tileY + 1, tx + tw - 2, tileY + 3, tileAccents[i]);
+
+            int bg = isActive ? tileActiveBgs[i] : (tHover ? 0xFFFDF4D7 : 0xFFFFFBF0);
+            int border = isActive ? tileActiveBorders[i] : (tHover ? 0xFFD97706 : 0xFFE2CCA2);
+            HoneyUi.drawRoundedBox(g, tx, tileY, tw, tileH, bg, border);
+            g.fill(tx + 1, tileY + 1, tx + tw - 1, tileY + (isActive ? 4 : 3), tileAccents[i]);
+
             String val = this.font.plainSubstrByWidth(tileValues[i], tw - 6);
             String lbl = this.font.plainSubstrByWidth(tileLabels[i], tw - 6);
-            int valColor = (i == 0) ? 0xFF92400E : INK;
-            g.text(this.font, val, tx + (tw - this.font.width(val)) / 2, tileY + 5, valColor, false);
-            g.text(this.font, lbl, tx + (tw - this.font.width(lbl)) / 2, tileY + 16, MUTED_INK, false);
+            int valColor = isActive ? tileValInks[i] : (i == 0 && overallAcc >= 0 ? 0xFF166534 : (i == 1 ? 0xFF92400E : INK));
+            g.text(this.font, val, tx + (tw - this.font.width(val)) / 2, tileY + 6, valColor, false);
+            g.text(this.font, lbl, tx + (tw - this.font.width(lbl)) / 2, tileY + 17, isActive ? INK : MUTED_INK, false);
+
+            if (isActive) {
+                // Centered 5x3 pixel pointer directly below the active tile pointing toward the chart
+                int px = tx + tw / 2;
+                int py = tileY + tileH;
+                g.fill(px - 2, py, px + 3, py + 1, border);
+                g.fill(px - 1, py + 1, px + 2, py + 2, border);
+                g.fill(px, py + 2, px + 1, py + 3, border);
+            }
+
+            metricCardRects.add(new MetricHitRect(tx, tileY, tw, tileH, metrics[i]));
             if (tHover) {
                 progressTooltip = tileTips[i];
                 progressTooltipX = tx + tw / 2;
@@ -1230,29 +1448,33 @@ public final class BienenHeftScreen extends Screen {
             tx += tw + tileGap;
         }
 
-        // 4) y = 88..141 (54px): Honig-Balkendiagramm OR Bienenstock-Meilenstein-Karte
-        int chartY = listY + 88;
-        int chartH = 54;
+        // 3) Generous dynamic-height chart / all-time card (~91px at 480x270 up to ~149px on large windows!)
+        int footerY = listY + listH - 9;
+        int chartY = listY + 51;
+        int chartH = Math.max(48, (footerY - 3) - chartY);
         HoneyUi.drawRoundedBox(g, contentLeft, chartY, contentW, chartH, 0xFFFFFBF0, 0xFFDCCCAE);
 
         if (progressRange == ProgressStats.Range.ALL_TIME) {
-            renderAllTimeMilestoneCard(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, totalStars, rankStatus);
+            renderAllTimeMilestoneCard(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, chartH, totalStars, rankStatus);
+        } else if (progressMetric == ProgressStats.ChartMetric.ACCURACY) {
+            renderAccuracyLineChart(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, chartH, summary);
         } else {
-            renderHoneyBarChart(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, summary);
+            renderMetricBarChart(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, chartH, summary, progressMetric);
         }
 
-        // 5) y = 144..155 (11px): Ermutigender Fußsatz
+        // 5) Encouraging bottom footer line
         boolean anyLifetime = BienenHeft.getTotalActiveDays() > 0
             || totalStars > 0
+            || BienenHeft.getTotalWordsChecked() > 0
             || !BienenHeft.getPracticeWords().isEmpty()
             || !BienenHeft.getMasteredWords().isEmpty();
         String footer = ProgressStats.encouragingFooter(progressRange, summary, levelNum, anyLifetime);
         String fitFooter = this.font.plainSubstrByWidth(footer, contentW);
         int footerX = contentLeft + (contentW - this.font.width(fitFooter)) / 2;
-        g.text(this.font, fitFooter, footerX, listY + 145, TIP_GREEN, false);
+        g.text(this.font, fitFooter, footerX, footerY, TIP_GREEN, false);
     }
 
-    private void renderHoneyBarChart(
+    private void renderAccuracyLineChart(
         GuiGraphicsExtractor g,
         int mouseX,
         int mouseY,
@@ -1260,32 +1482,305 @@ public final class BienenHeftScreen extends Screen {
         int contentRight,
         int contentW,
         int chartY,
+        int chartH,
         ProgressStats.PeriodSummary summary
     ) {
-        int baseY = chartY + 39;
-        g.fill(contentLeft + 8, chartY + 23, contentRight - 8, chartY + 24, 0xFFF3EAD4);
+        List<ProgressStats.Bucket> buckets = summary.buckets();
+        int minWords = Math.max(1, summary.minWordsForDot());
+        int n = buckets.size();
+
+        List<Integer> validIndices = new ArrayList<>();
+        int minValidPct = 100;
+        for (int i = 0; i < n; i++) {
+            ProgressStats.Bucket b = buckets.get(i);
+            if (b.hasValidAccuracy(minWords)) {
+                validIndices.add(i);
+                minValidPct = Math.min(minValidPct, b.accuracyPercent());
+            }
+        }
+
+        // Friendly cold-start card when no bucket meets the minimum word count yet
+        if (validIndices.isEmpty()) {
+            int centerY = chartY + chartH / 2;
+            BeeSprite.drawMiniBee(g, contentLeft + 12, centerY - 7);
+            int textLeft = contentLeft + 34;
+            int maxTextW = Math.max(60, contentRight - textLeft - 8);
+            String line1 = "Schreib-Sicherheit startet ab " + minWords + " Wörtern im Chat!";
+            String line2 = "Klick oben auf Sterne ★, Gemeistert oder Geübt für Balken.";
+            g.text(this.font, this.font.plainSubstrByWidth(line1, maxTextW), textLeft, centerY - 10, INK, false);
+            g.text(this.font, this.font.plainSubstrByWidth(line2, maxTextW), textLeft, centerY + 2, MUTED_INK, false);
+            return;
+        }
+
+        // Adaptive Y-axis bounds (yMin..100)
+        int rawFloor = (int) Math.floor((minValidPct - 5.0) / 10.0) * 10;
+        int yMin = Math.max(0, Math.min(80, rawFloor));
+        int yMid = (100 + yMin) / 2;
+
+        // Calm header strip inside chart when there is vertical headroom
+        if (chartH >= 72) {
+            int delta = summary.accuracyTrendDelta();
+            int overallAcc = summary.overallAccuracyPercent();
+            int rightReserve = 0;
+            if (delta >= 2) {
+                String badge = "↗ +" + delta + " seit Start";
+                int bw = this.font.width(badge) + 8;
+                int bx = contentRight - bw - 6;
+                HoneyUi.drawRoundedBox(g, bx, chartY + 3, bw, 12, 0xFFDCFCE7, 0xFF22C55E);
+                g.text(this.font, badge, bx + 4, chartY + 5, 0xFF166534, false);
+                rightReserve = bw + 10;
+            } else if (overallAcc >= 0) {
+                String avgLbl = "Ø " + overallAcc + " von 100";
+                int aw = this.font.width(avgLbl);
+                g.text(this.font, avgLbl, contentRight - aw - 7, chartY + 5, MUTED_INK, false);
+                rightReserve = aw + 12;
+            }
+            String title = "Schreib-Sicherheit (richtig von 100)";
+            int maxTitleW = Math.max(40, contentW - 16 - rightReserve);
+            g.text(this.font, this.font.plainSubstrByWidth(title, maxTitleW), contentLeft + 8, chartY + 5, 0xFF166534, false);
+        }
+
+        int plotTop = chartY + (chartH >= 72 ? 19 : 7);
+        int axisY = chartY + chartH - 11;
+        int plotBottom = axisY - 4;
+        int plotH = Math.max(18, plotBottom - plotTop);
+        int plotLeft = contentLeft + 28;
+        int plotRight = contentRight - 8;
+        int plotW = Math.max(40, plotRight - plotLeft);
+
+        // 3 gentle horizontal gridlines & right-aligned Y-axis labels
+        int midY = plotTop + plotH / 2;
+        g.fill(plotLeft, plotTop, plotRight, plotTop + 1, 0xFFEDE2C8);
+        g.fill(plotLeft, midY, plotRight, midY + 1, 0xFFEDE2C8);
+        g.fill(plotLeft, plotBottom, plotRight, plotBottom + 1, 0xFFE2CCA2);
+
+        String topLbl = "100%";
+        g.text(this.font, topLbl, plotLeft - 3 - this.font.width(topLbl), plotTop - 3, MUTED_INK, false);
+        if (chartH >= 68) {
+            String midLbl = yMid + "%";
+            g.text(this.font, midLbl, plotLeft - 3 - this.font.width(midLbl), midY - 3, MUTED_INK, false);
+        }
+        String botLbl = yMin + "%";
+        g.text(this.font, botLbl, plotLeft - 3 - this.font.width(botLbl), plotBottom - 4, MUTED_INK, false);
+
+        double slotW = (double) plotW / Math.max(1, n);
+        int[] xs = new int[n];
+        double[] ys = new double[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = plotLeft + (int) Math.round((i + 0.5) * slotW);
+            ProgressStats.Bucket b = buckets.get(i);
+            if (b.hasValidAccuracy(minWords)) {
+                double norm = Math.max(0.0, Math.min(1.0, (b.accuracyPercent() - yMin) / (double) (100 - yMin)));
+                ys[i] = plotBottom - norm * plotH;
+            } else {
+                ys[i] = plotBottom;
+            }
+        }
+
+        // Single valid point: calm dotted horizontal preview line
+        if (validIndices.size() == 1) {
+            int onlyIdx = validIndices.get(0);
+            int py = (int) Math.round(ys[onlyIdx]);
+            for (int x = plotLeft; x < plotRight; x++) {
+                if (((x - plotLeft) % 6) < 2) {
+                    g.fill(x, py, x + 1, py + 1, 0x6616A34A);
+                }
+            }
+        } else {
+            // Xiaolin-Wu smooth column-sweep curve for adjacent segments + calm dashed bridge across gaps
+            for (int k = 0; k + 1 < validIndices.size(); k++) {
+                int idxA = validIndices.get(k);
+                int idxB = validIndices.get(k + 1);
+                int x0 = xs[idxA];
+                int x1 = xs[idxB];
+                double y0 = ys[idxA];
+                double y1 = ys[idxB];
+                boolean adjacent = (idxB == idxA + 1);
+
+                if (adjacent) {
+                    int prevCoreY = (int) Math.floor(y0);
+                    for (int x = x0; x <= x1; x++) {
+                        double t = (x1 == x0) ? 0.0 : (x - x0) / (double) (x1 - x0);
+                        double yf = y0 + t * (y1 - y0);
+                        int yFloor = (int) Math.floor(yf);
+                        double frac = yf - yFloor;
+
+                        // Soft 2-step emerald area fill under curve
+                        int fillTop = Math.min(plotBottom, yFloor + 1);
+                        if (fillTop < plotBottom) {
+                            int midFill = fillTop + (plotBottom - fillTop) / 2;
+                            if (midFill > fillTop) {
+                                g.fill(x, fillTop, x + 1, midFill, 0x3022C55E);
+                            }
+                            if (plotBottom > midFill) {
+                                g.fill(x, midFill, x + 1, plotBottom, 0x1222C55E);
+                            }
+                        }
+
+                        // Vertical bridge protection on steep slopes
+                        if (x > x0 && Math.abs(yFloor - prevCoreY) > 1) {
+                            int bridgeTop = Math.max(plotTop, Math.min(prevCoreY, yFloor));
+                            int bridgeBot = Math.min(plotBottom, Math.max(prevCoreY, yFloor) + 1);
+                            g.fill(x, bridgeTop, x + 1, bridgeBot, 0xFF16A34A);
+                        }
+                        prevCoreY = yFloor;
+
+                        // Smooth 2px Xiaolin-Wu emerald line with subpixel AA edges
+                        if (yFloor >= plotTop - 1 && yFloor <= plotBottom) {
+                            g.fill(x, yFloor, x + 1, yFloor + 1, withAlpha(0x16A34A, 1.0 - frac));
+                        }
+                        if (yFloor + 1 >= plotTop && yFloor + 1 <= plotBottom) {
+                            g.fill(x, yFloor + 1, x + 1, yFloor + 2, 0xFF16A34A);
+                        }
+                        if (yFloor + 2 >= plotTop && yFloor + 2 <= plotBottom && frac > 0.05) {
+                            g.fill(x, yFloor + 2, x + 1, yFloor + 3, withAlpha(0x16A34A, frac));
+                        }
+                    }
+                } else {
+                    // Calm dashed bridge across rest days / pauses (never plunges to 0!)
+                    for (int x = x0; x <= x1; x++) {
+                        if (((x - x0) % 6) < 3) {
+                            double t = (x1 == x0) ? 0.0 : (x - x0) / (double) (x1 - x0);
+                            int yi = Math.max(plotTop, Math.min(plotBottom, (int) Math.round(y0 + t * (y1 - y0))));
+                            g.fill(x, yi, x + 1, yi + 1, 0x9916A34A);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Hover slot detection
+        int hoveredIdx = -1;
+        if (mouseX >= plotLeft && mouseX <= plotRight && mouseY >= plotTop - 5 && mouseY <= axisY + 9) {
+            int rawIdx = (int) Math.floor((mouseX - plotLeft) / slotW);
+            hoveredIdx = Math.max(0, Math.min(n - 1, rawIdx));
+        }
+
+        if (hoveredIdx >= 0 && buckets.get(hoveredIdx).hasValidAccuracy(minWords)) {
+            g.fill(xs[hoveredIdx], plotTop, xs[hoveredIdx] + 1, plotBottom, 0x3316A34A);
+        }
+
+        // Draw points, milestone diamonds, partial-word dots & X-axis labels
+        for (int i = 0; i < n; i++) {
+            ProgressStats.Bucket b = buckets.get(i);
+            boolean isHovered = (i == hoveredIdx);
+            if (b.hasValidAccuracy(minWords)) {
+                int py = (int) Math.round(ys[i]);
+                drawRoundDataPoint(g, xs[i], py, b.todayOrCurrent(), isHovered);
+                if (b.levelUpHere()) {
+                    int dy = (py - 7 >= chartY + 3) ? (py - 7) : (py + 7);
+                    drawMilestoneDiamond(g, xs[i], dy);
+                }
+            } else if (b.totalWordsChecked() > 0) {
+                int dotColor = isHovered ? 0xFFD97706 : 0xFFDCCCAE;
+                g.fill(xs[i] - 1, plotBottom - 2, xs[i] + 2, plotBottom + 1, dotColor);
+            } else {
+                g.fill(xs[i], plotBottom - 1, xs[i] + 1, plotBottom + 1, isHovered ? 0xFFD4BE94 : 0xFFE5D5B5);
+            }
+
+            if (progressRange == ProgressStats.Range.WEEK_7D) {
+                String lbl = b.shortLabel();
+                int lw = this.font.width(lbl);
+                g.text(this.font, lbl, xs[i] - lw / 2, axisY, b.todayOrCurrent() ? 0xFFB45309 : MUTED_INK, false);
+            } else if (progressRange == ProgressStats.Range.YEAR_12M && !b.monthAxisLabel().isEmpty()) {
+                String lbl = b.monthAxisLabel();
+                int lw = this.font.width(lbl);
+                int lx = Math.max(plotLeft, Math.min(plotRight - lw, xs[i] - lw / 2));
+                g.text(this.font, lbl, lx, axisY, b.todayOrCurrent() ? 0xFFB45309 : MUTED_INK, false);
+            }
+        }
+
+        if (progressRange == ProgressStats.Range.MONTH_30D) {
+            drawMonthAxisMarkers(g, plotLeft, plotW, axisY);
+        }
+
+        if (hoveredIdx >= 0) {
+            ProgressStats.Bucket b = buckets.get(hoveredIdx);
+            progressTooltip = formatAccuracyBucketTooltip(b, minWords);
+            progressTooltipX = xs[hoveredIdx];
+            progressTooltipY = chartY + 4;
+        }
+    }
+
+    private void renderMetricBarChart(
+        GuiGraphicsExtractor g,
+        int mouseX,
+        int mouseY,
+        int contentLeft,
+        int contentRight,
+        int contentW,
+        int chartY,
+        int chartH,
+        ProgressStats.PeriodSummary summary,
+        ProgressStats.ChartMetric metric
+    ) {
+        int barMain, barTop, barShade, barHoverBorder, barHoverFill, titleColor;
+        String headerTitle;
+        switch (metric) {
+            case MASTERED -> {
+                barMain = PROGRESS_STRIPE;
+                barTop = 0xFFC084FC;
+                barShade = 0xFF7E22CE;
+                barHoverBorder = 0xFF6B21A8;
+                barHoverFill = 0xFFD8B4FE;
+                titleColor = 0xFF6B21A8;
+                headerTitle = "Gemeisterte Wörter (3/3 Honigwaben)";
+            }
+            case PRACTICED -> {
+                barMain = TRAINING_STRIPE;
+                barTop = 0xFF7DD3FC;
+                barShade = 0xFF0284C7;
+                barHoverBorder = 0xFF0369A1;
+                barHoverFill = 0xFFBAE6FD;
+                titleColor = 0xFF0369A1;
+                headerTitle = "Übungsrunden & Wort-Übungen";
+            }
+            default -> {
+                barMain = 0xFFF59E0B;
+                barTop = 0xFFFBBF24;
+                barShade = 0xFFD97706;
+                barHoverBorder = 0xFFB45309;
+                barHoverFill = 0xFFFDE047;
+                titleColor = 0xFF92400E;
+                headerTitle = "Gesammelte Sterne ★";
+            }
+        }
+
+        if (chartH >= 72) {
+            g.text(this.font, this.font.plainSubstrByWidth(headerTitle, contentW - 16),
+                contentLeft + 8, chartY + 5, titleColor, false);
+        }
+
+        int topPad = chartH >= 72 ? 18 : 7;
+        int axisY = chartY + chartH - 11;
+        int baseY = axisY - 3;
+        int maxBarH = Math.max(16, baseY - (chartY + topPad));
+
+        int midLineY = chartY + topPad + maxBarH / 2;
+        g.fill(contentLeft + 8, midLineY, contentRight - 8, midLineY + 1, 0xFFF3EAD4);
         g.fill(contentLeft + 8, baseY, contentRight - 8, baseY + 1, 0xFFE5D5B5);
 
         List<ProgressStats.Bucket> buckets = summary.buckets();
         if (buckets.isEmpty()) return;
 
-        int maxScore = 1;
+        int maxVal = 1;
         for (ProgressStats.Bucket b : buckets) {
-            if (b.activityScore() > maxScore) {
-                maxScore = b.activityScore();
+            int val = metricBucketValue(b, metric);
+            if (val > maxVal) {
+                maxVal = val;
             }
         }
 
         int innerLeft = contentLeft + 10;
-        int innerW = contentW - 20;
+        int innerRight = contentRight - 10;
+        int innerW = Math.max(40, innerRight - innerLeft);
         double slotW = (double) innerW / buckets.size();
         int barW = switch (progressRange) {
-            case WEEK_7D -> Math.min(26, Math.max(14, (int) (slotW * 0.56)));
-            case MONTH_30D -> Math.min(20, Math.max(10, (int) (slotW * 0.62)));
-            default -> Math.min(18, Math.max(10, (int) (slotW * 0.64)));
+            case WEEK_7D -> Math.min(26, Math.max(14, (int) (slotW * 0.54)));
+            case MONTH_30D -> Math.min(16, Math.max(8, (int) (slotW * 0.62)));
+            default -> Math.min(10, Math.max(5, (int) (slotW * 0.68)));
         };
 
-        int axisY = chartY + 42;
         for (int i = 0; i < buckets.size(); i++) {
             ProgressStats.Bucket b = buckets.get(i);
             int slotStart = innerLeft + (int) Math.round(i * slotW);
@@ -1294,33 +1789,41 @@ public final class BienenHeftScreen extends Screen {
             int bx = slotCenter - barW / 2;
 
             boolean barHover = mouseX >= slotStart && mouseX < slotEnd
-                && mouseY >= chartY + 3 && mouseY <= chartY + 51;
+                && mouseY >= chartY + 3 && mouseY <= chartY + chartH - 2;
 
-            if (b.activityScore() > 0) {
-                int barH = Math.max(5, (int) Math.round((b.activityScore() / (double) maxScore) * 30.0));
+            int val = metricBucketValue(b, metric);
+            if (val > 0) {
+                int barH = Math.max(4, (int) Math.round((val / (double) maxVal) * maxBarH));
                 int by = baseY - barH;
                 if (barHover) {
-                    g.fill(bx - 1, by - 1, bx + barW + 1, baseY + 1, 0xFFB45309);
-                    g.fill(bx, by, bx + barW, baseY, 0xFFFDE047);
+                    g.fill(bx - 1, by - 1, bx + barW + 1, baseY + 1, barHoverBorder);
+                    g.fill(bx, by, bx + barW, baseY, barHoverFill);
                 } else {
-                    g.fill(bx, by, bx + barW, baseY, 0xFFF59E0B);
-                    g.fill(bx, by, bx + barW, Math.min(baseY, by + 2), 0xFFFBBF24);
-                    g.fill(bx + barW - 1, by + 1, bx + barW, baseY, 0xFFD97706);
+                    g.fill(bx, by, bx + barW, baseY, barMain);
+                    g.fill(bx, by, bx + barW, Math.min(baseY, by + 2), barTop);
+                    if (barW >= 6) {
+                        g.fill(bx + barW - 1, by + 1, bx + barW, baseY, barShade);
+                    }
                 }
                 if (b.todayOrCurrent()) {
-                    g.fill(bx, baseY, bx + barW, baseY + 1, 0xFFB45309);
+                    g.fill(bx, baseY, bx + barW, baseY + 1, barHoverBorder);
                 }
             } else {
                 // Rest day: gentle warm cream dot on baseline — never red, never a punishing "0"!
                 int dotColor = barHover ? 0xFFD4BE94 : 0xFFE5D5B5;
-                g.fill(slotCenter - 2, baseY - 3, slotCenter + 2, baseY, dotColor);
+                g.fill(slotCenter - 1, baseY - 2, slotCenter + 2, baseY, dotColor);
             }
 
-            if (progressRange == ProgressStats.Range.WEEK_7D || progressRange == ProgressStats.Range.YEAR_12M) {
+            if (progressRange == ProgressStats.Range.WEEK_7D) {
                 String lbl = b.shortLabel();
                 int lw = this.font.width(lbl);
                 int lblColor = b.todayOrCurrent() ? 0xFFB45309 : MUTED_INK;
                 g.text(this.font, lbl, slotCenter - lw / 2, axisY, lblColor, false);
+            } else if (progressRange == ProgressStats.Range.YEAR_12M && !b.monthAxisLabel().isEmpty()) {
+                String lbl = b.monthAxisLabel();
+                int lw = this.font.width(lbl);
+                int lx = Math.max(innerLeft, Math.min(innerRight - lw, slotCenter - lw / 2));
+                g.text(this.font, lbl, lx, axisY, b.todayOrCurrent() ? 0xFFB45309 : MUTED_INK, false);
             }
 
             if (barHover) {
@@ -1331,26 +1834,95 @@ public final class BienenHeftScreen extends Screen {
         }
 
         if (progressRange == ProgressStats.Range.MONTH_30D) {
-            g.text(this.font, "vor 30T", innerLeft, axisY, MUTED_INK, false);
-            String m20 = "vor 20T";
-            g.text(this.font, m20, innerLeft + innerW / 3 - this.font.width(m20) / 2, axisY, MUTED_INK, false);
-            String m10 = "vor 10T";
-            g.text(this.font, m10, innerLeft + (innerW * 2) / 3 - this.font.width(m10) / 2, axisY, MUTED_INK, false);
-            String todayLbl = "Heute";
-            g.text(this.font, todayLbl, innerLeft + innerW - this.font.width(todayLbl), axisY, 0xFFB45309, false);
+            drawMonthAxisMarkers(g, innerLeft, innerW, axisY);
         }
+    }
+
+    private void drawMonthAxisMarkers(GuiGraphicsExtractor g, int left, int width, int axisY) {
+        g.text(this.font, "vor 30T", left, axisY, MUTED_INK, false);
+        String m20 = "vor 20T";
+        g.text(this.font, m20, left + width / 3 - this.font.width(m20) / 2, axisY, MUTED_INK, false);
+        String m10 = "vor 10T";
+        g.text(this.font, m10, left + (width * 2) / 3 - this.font.width(m10) / 2, axisY, MUTED_INK, false);
+        String todayLbl = "Heute";
+        g.text(this.font, todayLbl, left + width - this.font.width(todayLbl), axisY, 0xFFB45309, false);
+    }
+
+    private static int metricBucketValue(ProgressStats.Bucket b, ProgressStats.ChartMetric metric) {
+        return switch (metric) {
+            case STARS -> b.beesEarned();
+            case MASTERED -> b.masteredWords();
+            case PRACTICED -> b.practicedCount();
+            case ACCURACY -> Math.max(0, b.accuracyPercent());
+        };
+    }
+
+    private static int withAlpha(int rgb, double alpha) {
+        int a = Math.max(0, Math.min(255, (int) Math.round(alpha * 255.0)));
+        return (a << 24) | (rgb & 0x00FFFFFF);
+    }
+
+    private static void drawRoundDataPoint(GuiGraphicsExtractor g, int cx, int cy, boolean isToday, boolean hovered) {
+        if (hovered) {
+            g.fill(cx - 2, cy - 3, cx + 3, cy + 4, 0xFFB45309);
+            g.fill(cx - 3, cy - 2, cx + 4, cy + 3, 0xFFB45309);
+            g.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFFFDE047);
+            g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFF16A34A);
+            g.fill(cx, cy, cx + 1, cy + 1, 0xFFFEF08A);
+            return;
+        }
+        g.fill(cx - 1, cy - 2, cx + 2, cy + 3, 0xFFFFFBF0);
+        g.fill(cx - 2, cy - 1, cx + 3, cy + 2, 0xFFFFFBF0);
+        int core = isToday ? 0xFFD97706 : 0xFF16A34A;
+        int shine = isToday ? 0xFFFEF08A : 0xFF86EFAC;
+        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, core);
+        g.fill(cx, cy - 1, cx + 1, cy, shine);
+    }
+
+    private static void drawMilestoneDiamond(GuiGraphicsExtractor g, int cx, int cy) {
+        int border = 0xFFB45309;
+        int core = 0xFFFACC15;
+        g.fill(cx, cy - 2, cx + 1, cy + 3, border);
+        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, border);
+        g.fill(cx - 2, cy, cx + 3, cy + 1, border);
+        g.fill(cx, cy - 1, cx + 1, cy + 2, core);
+        g.fill(cx - 1, cy, cx + 2, cy + 1, core);
+        g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+    }
+
+    private static String formatAccuracyBucketTooltip(ProgressStats.Bucket b, int minWords) {
+        if (b.hasValidAccuracy(minWords)) {
+            StringBuilder sb = new StringBuilder();
+            sb.append(b.fullLabel()).append(": ")
+              .append(b.accuracyPercent()).append(" von 100 richtig · ")
+              .append(b.totalWordsChecked()).append(" Wörter");
+            if (b.cleanMessages() > 0) {
+                sb.append(" · ").append(b.cleanMessages()).append(" fehlerfrei");
+            }
+            if (b.levelUpHere()) {
+                sb.append(" · ★ Tipps ").append(b.maxActiveLevel()).append("/3 freigeschaltet!");
+            }
+            return sb.toString();
+        }
+        if (b.totalWordsChecked() > 0) {
+            int w = b.totalWordsChecked();
+            return b.fullLabel() + ": " + w + (w == 1 ? " Wort" : " Wörter")
+                + " geschrieben (ab " + minWords + " Wörtern erscheint ein Punkt)";
+        }
+        return b.fullLabel() + ": Ruhetag — Pausen gehören zum Lernen!";
     }
 
     private static String formatBucketTooltip(ProgressStats.Bucket b) {
         if (!b.hasActivity()) {
             return b.fullLabel() + ": Ruhetag — Pausen gehören zum Lernen!";
         }
-        List<String> parts = new ArrayList<>(4);
+        List<String> parts = new ArrayList<>(5);
         if (b.beesEarned() > 0) parts.add(b.beesEarned() + " ★");
         if (b.cleanMessages() > 0) parts.add(b.cleanMessages() + " fehlerfrei");
         if (b.masteredWords() > 0) parts.add(b.masteredWords() + " gemeistert");
         if (b.practicedCount() > 0) parts.add(b.practicedCount() + "× geübt");
         if (parts.isEmpty() && b.improvedWords() > 0) parts.add(b.improvedWords() + " verbessert");
+        if (parts.isEmpty() && b.totalWordsChecked() > 0) parts.add(b.totalWordsChecked() + " Wörter");
         return b.fullLabel() + ": " + String.join(" · ", parts);
     }
 
@@ -1362,6 +1934,7 @@ public final class BienenHeftScreen extends Screen {
         int contentRight,
         int contentW,
         int chartY,
+        int chartH,
         int totalStars,
         ProgressStats.RankStatus rankStatus
     ) {
@@ -1378,50 +1951,83 @@ public final class BienenHeftScreen extends Screen {
         g.text(this.font, rightHead, innerRight - rightHeadW, chartY + 5,
             rankStatus.goldenTier() >= 1 ? TIP_GREEN : MUTED_INK, false);
 
-        int barY = chartY + 16;
-        g.fill(innerLeft, barY, innerRight, barY + 6, 0xFFE8D8B5);
+        int barY = chartY + 15;
+        g.fill(innerLeft, barY, innerRight, barY + 5, 0xFFE8D8B5);
         float progress = (rankStatus.nextGoal() <= rankStatus.currentFloor()) ? 1.0f
             : Math.min(1.0f, Math.max(0.06f, (float) (totalStars - rankStatus.currentFloor()) / (rankStatus.nextGoal() - rankStatus.currentFloor())));
         int fillW = Math.max(4, Math.round(innerW * progress));
-        g.fill(innerLeft, barY, innerLeft + fillW, barY + 6, 0xFFF59E0B);
+        g.fill(innerLeft, barY, innerLeft + fillW, barY + 5, 0xFFF59E0B);
         g.fill(innerLeft, barY, innerLeft + fillW, barY + 2, 0xFFFBBF24);
 
-        int pillY = chartY + 27;
-        int pillH = 21;
-        int pillGap = 4;
-        int basePillW = (innerW - pillGap * 2) / 3;
+        // 2x2 milestone grid: Aktive Lerntage | Wörter geschrieben | Fehlerfreie Nachr. | Regeln ✦
+        int gridTop = chartY + 23;
+        int gridAvailH = Math.max(28, (chartY + chartH - 4) - gridTop);
+        int gapX = 5;
+        int gapY = gridAvailH >= 60 ? 5 : 2;
+        int cellW = (innerW - gapX) / 2;
+        int cellH = Math.min(34, Math.max(13, (gridAvailH - gapY) / 2));
+        int totalGridH = cellH * 2 + gapY;
+        int startY = gridTop + Math.max(0, (gridAvailH - totalGridH) / 2);
 
         int activeDays = BienenHeft.getTotalActiveDays();
+        int wordsChecked = BienenHeft.getTotalWordsChecked();
+        int cleanMsgs = BienenHeft.getTotalCleanMessages();
         int masteredRules = BienenHeft.getMasteredRuleCount();
-        int improvedWords = BienenHeft.getTotalImprovedWords();
 
-        String[] pillTexts = {
+        String[] values = {
+            String.valueOf(activeDays),
+            String.valueOf(wordsChecked),
+            String.valueOf(cleanMsgs),
+            String.valueOf(masteredRules)
+        };
+        String[] labels = {
+            "Aktive Lerntage",
+            "Wörter geschrieben",
+            "Fehlerfreie Nachr.",
+            "Regeln ✦"
+        };
+        String[] compactLines = {
             activeDays + (activeDays == 1 ? " Lerntag" : " Lerntage"),
-            masteredRules + (masteredRules == 1 ? " Regel ✦" : " Regeln ✦"),
-            improvedWords + " verbessert"
+            wordsChecked + " Wörter geschr.",
+            cleanMsgs + " fehlerfreie Nachr.",
+            masteredRules + (masteredRules == 1 ? " Regel ✦" : " Regeln ✦")
         };
-        int[] pillBgs = {0xFFFEF3C7, TIP_CARD_BG, 0xFFEDF7EE};
-        int[] pillBorders = {0xFFE2CCA2, TIP_CARD_BORDER, 0xFF86C596};
-        int[] pillInks = {0xFF78350F, TIP_CARD_INK, TIP_GREEN};
-        String[] pillTips = {
+        int[] bgs = {0xFFFEF3C7, 0xFFEDF7EE, 0xFFF5ECFF, TIP_CARD_BG};
+        int[] borders = {0xFFE2CCA2, 0xFF86C596, 0xFFD8B4FE, TIP_CARD_BORDER};
+        int[] inks = {0xFF78350F, TIP_GREEN, 0xFF6B21A8, TIP_CARD_INK};
+        String[] tips = {
             "Aktive Tage mit Schreiben oder Üben — jeder Tag zählt!",
-            "Gemeisterte Sprachregeln im Training (3/3 Waben)",
-            "Bewusst selbst verbesserte Wörter aus dem Chat"
+            "Im Chat geschriebene & geprüfte Wörter insgesamt",
+            "Fehlerfreie Chat-Nachrichten (ab 3 Wörtern)",
+            "Gemeisterte Sprachregeln im Training (3/3 Waben)"
         };
 
-        int px = innerLeft;
-        for (int i = 0; i < 3; i++) {
-            int pw = (i == 2) ? (innerRight - px) : basePillW;
-            boolean pHover = mouseX >= px && mouseX <= px + pw && mouseY >= pillY && mouseY <= pillY + pillH;
-            HoneyUi.drawRoundedBox(g, px, pillY, pw, pillH, pillBgs[i], pHover ? 0xFFD97706 : pillBorders[i]);
-            String fit = this.font.plainSubstrByWidth(pillTexts[i], pw - 8);
-            g.text(this.font, fit, px + (pw - this.font.width(fit)) / 2, pillY + 7, pillInks[i], false);
-            if (pHover) {
-                progressTooltip = pillTips[i];
-                progressTooltipX = px + pw / 2;
-                progressTooltipY = pillY;
+        boolean twoLine = cellH >= 24;
+        for (int i = 0; i < 4; i++) {
+            int col = i % 2;
+            int row = i / 2;
+            int cx = innerLeft + col * (cellW + gapX);
+            int cw = (col == 1) ? (innerRight - cx) : cellW;
+            int cy = startY + row * (cellH + gapY);
+            boolean pHover = mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + cellH;
+            HoneyUi.drawRoundedBox(g, cx, cy, cw, cellH, bgs[i], pHover ? 0xFFD97706 : borders[i]);
+
+            if (twoLine) {
+                int textTop = cy + Math.max(3, (cellH - 19) / 2);
+                String val = this.font.plainSubstrByWidth(values[i], cw - 10);
+                String lbl = this.font.plainSubstrByWidth(labels[i], cw - 10);
+                g.text(this.font, val, cx + (cw - this.font.width(val)) / 2, textTop, inks[i], false);
+                g.text(this.font, lbl, cx + (cw - this.font.width(lbl)) / 2, textTop + 10, MUTED_INK, false);
+            } else {
+                String fit = this.font.plainSubstrByWidth(compactLines[i], cw - 8);
+                g.text(this.font, fit, cx + (cw - this.font.width(fit)) / 2, cy + (cellH - 8) / 2, inks[i], false);
             }
-            px += pw + pillGap;
+
+            if (pHover) {
+                progressTooltip = tips[i];
+                progressTooltipX = cx + cw / 2;
+                progressTooltipY = cy;
+            }
         }
     }
 
@@ -1431,8 +2037,8 @@ public final class BienenHeftScreen extends Screen {
         dismissRects.clear();
         rowRects.clear();
 
-        // Compact hero button sits at (pageY + 42, h = 24), ending at listY + 23
-        int heroBottom = (listY - 1) + 24;
+        // Clear 2-line hero button sits at (pageY + 42, h = 28), ending at listY + 27
+        int heroBottom = (listY - 1) + 28;
         int filterY = heroBottom + 2;
         int filterH = 15;
 
@@ -2072,36 +2678,72 @@ public final class BienenHeftScreen extends Screen {
         rowRects.clear();
         ruleRowRects.clear();
         trainingFilterRects.clear();
+        wordFilterRects.clear();
 
-        boolean showMastered = (activeTab == HeftTab.MASTERED);
+        // Compact 2-pill filter strip inside Wörter tab: [ Zum Üben (X) ]  [ Kann ich (Y) ✓ ]
+        int practiceCount = BienenHeft.getPracticeWords().size();
+        int masteredCount = BienenHeft.getMasteredWords().size();
+        int filterY = listY;
+        int filterH = 15;
+        int fx = marginX + 6;
+        WordFilter[] filters = {WordFilter.PRACTICE, WordFilter.MASTERED};
+        String[] filterLabels = {
+            "Zum Üben (" + practiceCount + ")",
+            "Kann ich (" + masteredCount + ") ✓"
+        };
+        for (int i = 0; i < 2; i++) {
+            WordFilter f = filters[i];
+            String fl = filterLabels[i];
+            int fw = this.font.width(fl) + 10;
+            boolean active = (wordFilter == f);
+            boolean fHover = mouseX >= fx && mouseX <= fx + fw && mouseY >= filterY && mouseY <= filterY + filterH;
+            int bg = active ? (f == WordFilter.MASTERED ? 0xFFDCFCE7 : 0xFFFEF3C7) : (fHover ? 0xFFEFE3C8 : 0xFFF4ECDA);
+            int border = active ? (f == WordFilter.MASTERED ? 0xFF22C55E : 0xFFD97706) : (fHover ? 0xFFB89F78 : 0xFFD6C29F);
+            int ink = active ? (f == WordFilter.MASTERED ? TIP_GREEN : 0xFF92400E) : (fHover ? INK : MUTED_INK);
+            HoneyUi.drawRoundedBox(g, fx, filterY, fw, filterH, bg, border);
+            g.text(this.font, fl, fx + 5, filterY + 4, ink, false);
+            wordFilterRects.add(new WordFilterHitRect(fx, filterY, fw, filterH, f));
+            fx += fw + 4;
+        }
+        boolean showMastered = (wordFilter == WordFilter.MASTERED);
+        String legend = showMastered ? "Klick „Nochmal“ zum Auffrischen" : "3 volle Waben = Kann ich!";
+        int lw = this.font.width(legend);
+        int legendX = pageX + pageW - 10 - lw;
+        if (legendX >= fx + 4) {
+            g.text(this.font, legend, legendX, filterY + 4, MUTED_INK, false);
+        }
+
+        int rowsTop = filterY + filterH + 3;
+        int rowsH = Math.max(24, (listY + listH) - rowsTop);
+
         List<BienenHeft.WordEntry> entries = showMastered
             ? BienenHeft.getMasteredWords()
             : BienenHeft.getPracticeWords();
 
         if (entries.isEmpty()) {
-            for (int ly = listY + 16; ly < listY + listH - 8; ly += 24) {
+            for (int ly = rowsTop + 16; ly < rowsTop + rowsH - 8; ly += 24) {
                 g.fill(pageX + 8, ly, pageX + pageW - 10, ly + 1, RULE_LINE);
             }
             String emptyMsg;
             if (showMastered) {
                 emptyMsg = "Schreib ein Wort 3-mal richtig, dann füllen sich alle 3 Waben!";
-            } else if (!BienenHeft.getMasteredWords().isEmpty()) {
-                emptyMsg = "Super! Alle Wörter geschafft — schau bei „Kann ich schon“!";
+            } else if (masteredCount > 0) {
+                emptyMsg = "Super! Alle Wörter geschafft — schau bei „Kann ich“!";
             } else {
-                emptyMsg = "Dein Heft ist noch ganz frisch! Schreib einfach im Chat los.";
+                emptyMsg = "Noch keine Übungswörter — schau gern im Tab „Training“ vorbei!";
             }
             String fit = this.font.plainSubstrByWidth(emptyMsg, pageW - 36);
-            g.text(this.font, fit, pageX + (pageW - this.font.width(fit)) / 2 + 4, listY + listH / 2 - 4, MUTED_INK, false);
+            g.text(this.font, fit, pageX + (pageW - this.font.width(fit)) / 2 + 4, rowsTop + rowsH / 2 - 4, MUTED_INK, false);
             return;
         }
 
         int rowH = 26;
-        int visibleRows = Math.max(1, listH / rowH);
+        int visibleRows = Math.max(1, rowsH / rowH);
         int maxScroll = Math.max(0, entries.size() - visibleRows);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
         int rightPad = maxScroll > 0 ? 14 : 8;
-        int y = listY;
+        int y = rowsTop;
         String combTooltip = null;
         for (int i = scrollOffset; i < Math.min(entries.size(), scrollOffset + visibleRows); i++) {
             BienenHeft.WordEntry e = entries.get(i);
@@ -2227,8 +2869,8 @@ public final class BienenHeftScreen extends Screen {
 
         if (maxScroll > 0) {
             scrollTrackX = pageX + pageW - 10;
-            scrollTrackY = listY + 2;
-            scrollTrackH = listH - 4;
+            scrollTrackY = rowsTop + 2;
+            scrollTrackH = rowsH - 4;
             lastMaxScroll = maxScroll;
             scrollThumbH = Math.max(18, (int) ((double) visibleRows / entries.size() * scrollTrackH));
             scrollThumbY = scrollTrackY + (int) ((double) scrollOffset / maxScroll * (scrollTrackH - scrollThumbH));
@@ -2384,12 +3026,26 @@ public final class BienenHeftScreen extends Screen {
             && event.y() >= rankPillY && event.y() <= rankPillY + rankPillH) {
             showRanks = !showRanks;
             showHelp = false;
+            showStripes = false;
             practicing = null;
             inClozeSession = false;
             this.init();
             return true;
         }
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null && !inClozeSession && !showHelp && !showRanks) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
+            && stripesCardW > 0
+            && event.x() >= stripesCardX && event.x() <= stripesCardX + stripesCardW
+            && event.y() >= stripesCardY && event.y() <= stripesCardY + stripesCardH) {
+            showStripes = !showStripes;
+            showHelp = false;
+            showRanks = false;
+            practicing = null;
+            inClozeSession = false;
+            playGentleChime(1.08f);
+            this.init();
+            return true;
+        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && practicing == null && !inClozeSession && !showHelp && !showRanks && !showStripes) {
             // Grab or click anywhere on the scrollbar track
             if (lastMaxScroll > 0
                 && event.x() >= scrollTrackX - 3 && event.x() <= scrollTrackX + 9
@@ -2408,6 +3064,19 @@ public final class BienenHeftScreen extends Screen {
                     if (rr.contains(event.x(), event.y())) {
                         if (progressRange != rr.range) {
                             progressRange = rr.range;
+                            playGentleChime(1.08f);
+                        }
+                        return true;
+                    }
+                }
+                for (MetricHitRect mr : metricCardRects) {
+                    if (mr.contains(event.x(), event.y())) {
+                        boolean changed = (progressMetric != mr.metric) || (progressRange == ProgressStats.Range.ALL_TIME);
+                        progressMetric = mr.metric;
+                        if (progressRange == ProgressStats.Range.ALL_TIME) {
+                            progressRange = ProgressStats.Range.MONTH_30D;
+                        }
+                        if (changed) {
                             playGentleChime(1.08f);
                         }
                         return true;
@@ -2433,7 +3102,19 @@ public final class BienenHeftScreen extends Screen {
                 }
                 return super.mouseClicked(event, doubleClick);
             }
-            boolean showMastered = (activeTab == HeftTab.MASTERED);
+            for (WordFilterHitRect wf : wordFilterRects) {
+                if (wf.contains(event.x(), event.y())) {
+                    if (wordFilter != wf.filter) {
+                        wordFilter = wf.filter;
+                        pendingDeleteWord = null;
+                        scrollOffset = 0;
+                        playGentleChime(1.08f);
+                        this.init();
+                    }
+                    return true;
+                }
+            }
+            boolean showMastered = (wordFilter == WordFilter.MASTERED);
             for (HitRect d : dismissRects) {
                 if (d.contains(event.x(), event.y())) {
                     if (showMastered) {
@@ -2501,12 +3182,13 @@ public final class BienenHeftScreen extends Screen {
 
     @Override
     public void onClose() {
-        // Esc steps back out of sub-views (practice / cloze / help / ranks) before closing the entire notebook!
-        if (practicing != null || inClozeSession || showHelp || showRanks) {
+        // Esc steps back out of sub-views (practice / cloze / help / ranks / stripes) before closing the entire notebook!
+        if (practicing != null || inClozeSession || showHelp || showRanks || showStripes) {
             practicing = null;
             inClozeSession = false;
             showHelp = false;
             showRanks = false;
+            showStripes = false;
             this.init();
             return;
         }
@@ -2592,7 +3274,7 @@ public final class BienenHeftScreen extends Screen {
         private final Runnable onPressAction;
 
         HoneyRoundHeroButton(int x, int y, int w, int h, Runnable onPressAction) {
-            super(x, y, w, h, Component.literal("5-Satz-Honigrunde starten"));
+            super(x, y, w, h, Component.literal("Bunter 5-Satz-Mix"));
             this.onPressAction = onPressAction;
         }
 
@@ -2613,7 +3295,7 @@ public final class BienenHeftScreen extends Screen {
             Font f = Minecraft.getInstance().font;
             int rem = BienenHeft.getRemainingRewardedRoundsToday();
             String badge = rem > 0
-                ? "+2 ★ · " + rem + "/" + BienenHeft.MAX_REWARDED_CLOZE_ROUNDS_PER_DAY + " heute"
+                ? "+2 ★ · noch " + rem + "× heute"
                 : "Frei üben";
             int bw = f.width(badge) + 10;
             int bx = x + w - bw - 6;
@@ -2623,9 +3305,15 @@ public final class BienenHeftScreen extends Screen {
                 rem > 0 ? 0xFF92400E : 0xFFB89F78);
             g.text(f, badge, bx + 5, pillY + 3, INK, false);
 
-            String title = "★ 5-Satz-Honigrunde starten ›";
-            int titleMaxW = Math.max(40, bx - (x + 8) - 6);
-            g.text(f, f.plainSubstrByWidth(title, titleMaxW), x + 8, y + (h - 8) / 2, 0xFF78350F, false);
+            int textMaxW = Math.max(40, bx - (x + 8) - 6);
+            String title = "★ Bunter 5-Satz-Mix ›";
+            String subtitle = "Gemischtes Sterne-Quiz · ohne Regel-Waben";
+            if (h >= 26) {
+                g.text(f, f.plainSubstrByWidth(title, textMaxW), x + 8, y + 5, 0xFF78350F, false);
+                g.text(f, f.plainSubstrByWidth(subtitle, textMaxW), x + 8, y + 16, MUTED_INK, false);
+            } else {
+                g.text(f, f.plainSubstrByWidth(title, textMaxW), x + 8, y + (h - 8) / 2, 0xFF78350F, false);
+            }
         }
 
         @Override

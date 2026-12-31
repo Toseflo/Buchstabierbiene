@@ -31,23 +31,23 @@ Jedes Wort landet sofort in einer von drei Kategorien: **Grün** *(gültig im W�
 
 | Stufe | Was bleibt frei? | Was wird verbessert? |
 | :--- | :--- | :--- |
-| **Locker** | Auch starke Umgangssprache (`is`, `nich`, `net`, `willste`) | Nur echte Rechtschreib- & Tippfehler *(max. **2 Bienenstreifen**)* |
-| **Normal** *(Standard)* | Gängige Chat-Kurzformen (`hab`, `geht's`, `kannste`, `bittee`) | Echte Tippfehler + `is`, `nich`, `wat`, `dat` *(**3 mitwachsende Bienenstreifen**)* |
-| **Streng** | Nur sauberes Hochdeutsch & Minecraft-/Chat-Allowlists | Zusätzlich Kurzformen (`hab → habe`, `gibts → gibt's`, `aufm → auf dem`) + immer alle **3 Bienenstreifen** |
+| **Locker** | Auch starke Umgangssprache (`is`, `nich`, `net`, `willste`) | Nur echte Rechtschreib- & Tippfehler *(max. Tipp-Paket **`+ Wort-Paare`**)* |
+| **Normal** *(Standard)* | Gängige Chat-Kurzformen (`hab`, `geht's`, `kannste`, `bittee`) | Echte Tippfehler + `is`, `nich`, `wat`, `dat` *(**3 mitwachsende Tipp-Pakete**)* |
+| **Streng** | Nur sauberes Hochdeutsch & Minecraft-/Chat-Allowlists | Zusätzlich Kurzformen (`hab → habe`, `gibts → gibt's`, `aufm → auf dem`) + immer alle **3 Tipp-Pakete** |
 
-### 🌱 3 Bienenstreifen (mitwachsende Tipp-Stufen) — die Biene passt sich dem Kind an
+### 🌱 3 mitwachsende Tipp-Pakete — die Biene passt sich dem Kind an *(kein zweiter Rang!)*
 
-Nicht jedes Kind braucht am ersten Tag alle 17 Grammatik- und Verwechslungsregeln auf einmal. Deshalb beobachtet die Biene **100 % lokal** *(völlig ohne Noten, ohne Fehlerprozente im Heft und ohne Chat-Texte zu speichern)*, wie sicher das Kind bereits schreibt, und schaltet Regeln sanft über **3 Bienenstreifen** frei *(klare 4er-Trennung: **Honigwaben** `⬡⬡⬡` → Funkel-Meisterwabe `✦1, ✦2 …` pro Wort & Sprachregel, **Sterne (`★`)** als Sammelpunkte, **3 Bienenstreifen** mit eigenem gold-schwarzem Streifen-Symbol für die mitwachsende Tipp-Tiefe und **12 Bienenstock-Ränge** bis zur Goldenen Biene II, III …)*:
+Nicht jedes Kind braucht am ersten Tag alle 17 Grammatik- und Verwechslungsregeln auf einmal. Deshalb beobachtet die Biene **100 % lokal** *(völlig ohne Noten, ohne Fehlerprozente im Heft und ohne Chat-Texte zu speichern)*, wie sicher das Kind bereits schreibt, und schaltet Regeln sanft über **3 Tipp-Pakete** frei — bewusst **entkoppelt** vom einzigen Rang-Baum des Kindes (**Sterne `★` → 12 Bienenstock-Ränge** + **Honigwaben `⬡⬡⬡ → ✦`** je Wort & Regel):
 
-| Bienenstreifen | Fokus der Biene | Was aktiv ist |
+| Tipp-Paket | Fokus der Biene | Was aktiv ist |
 | :--- | :--- | :--- |
-| **1 Bienenstreifen · Basis-Entdecker** | In Ruhe Sicherheit bei wichtigen Alltagswörtern gewinnen — **keine Grammatik-Flut** | Alle Phonetik-, Tippfehler- & Lautregeln + getrennte Wörter mit Tippfehler (`fer gessen`) |
-| **2 Bienenstreifen · Sicherer Schreiber** | Alltagswörter sitzen — jetzt kommen die **8 wichtigsten Verwechslungs- & Verb-Regeln** dazu | + `seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `du + -st`, `sahen/Sachen` |
-| **3 Bienenstreifen · Sprach-Profi** | Feinschliff für sichere Schreiber | Alle **17 Satzregeln** (+ `das/dass`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `man/Mann`, `ist/isst`, `wir + -en`, `ihr + -t`) + Zusammenschreibung getrennter Nomen (`ein baum haus → Baumhaus`) |
+| **`1/3 · Alltagswörter`** | In Ruhe Sicherheit bei wichtigen Alltagswörtern gewinnen — **keine Grammatik-Flut** | Alle Phonetik-, Tippfehler- & Lautregeln + getrennte Wörter mit Tippfehler (`fer gessen`) |
+| **`2/3 · + Wort-Paare`** | Alltagswörter sitzen — jetzt kommen die **8 wichtigsten Verwechslungs- & Verb-Regeln** + Flüchtigkeits-Schutz dazu | + `seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `du + -st`, `sahen/Sachen` |
+| **`3/3 · + Profi-Tipps`** | Feinschliff für sichere Schreiber | Alle **17 Satzregeln** (+ `das/dass`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `man/Mann`, `ist/isst`, `wir + -en`, `ihr + -t`) + Zusammenschreibung getrennter Nomen (`ein baum haus → Baumhaus`) |
 
-- 💛 **Sanfte Pädagogik ohne Stress:** Ein neuer Bienenstreifen wird beim ersten Erreichen mit einem einmaligen kleinen Lob-Toast gefeiert; sollte die Biene einmal sanft eine Stufe zurückgehen, geschieht das **komplett still** ohne jede negative Meldung.
-- 🛡️ **Stabil gegen müde Abende & Sommerferien:** Die Biene glättet wortgewichtet über längere Zeit und verlangt vor einer Rückstufung mindestens **2 verschiedene Kalendertage** — ein müder Abend oder **21 Tage Sommerferien** verändern die Stufe nicht! Auch 1-Klick-Korrekturen verzerren die Stufe nicht.
-- ⚙️ **Volle Kontrolle & Fortschritt:** In den Einstellungen lassen sich die *Mitwachsenden Tipps* jederzeit ein-/ausschalten oder zurücksetzen. Alle Details zu den **3 Bienenstreifen**, den **fairen Sternen (`★`)**, den **12 Bienenstock-Rängen**, den **Langzeit-Timern** und dem **`Fortschritt`-Tab samt Eltern-Lob-Export** stehen übersichtlich in **[lernen-und-leveln.md](lernen-und-leveln.md)**.
+- 💛 **Sanfte Pädagogik ohne Stress:** Ein neu freigeschaltetes Tipp-Paket wird beim ersten Mal mit einem einmaligen kleinen Lob-Toast gefeiert; sollte die Biene einmal sanft ein Paket pausieren, geschieht das **komplett still** ohne jede negative Meldung.
+- 🛡️ **Stabil gegen müde Abende & Sommerferien:** Die Biene glättet wortgewichtet über längere Zeit und verlangt vor einer Rückschaltung mindestens **2 verschiedene Kalendertage** — ein müder Abend oder **21 Tage Sommerferien** verändern die aktiven Tipp-Pakete nicht! Auch 1-Klick-Korrekturen verzerren nichts.
+- ⚙️ **Volle Kontrolle & Fortschritt:** In den Einstellungen lassen sich die *Mitwachsenden Tipps* jederzeit ein-/ausschalten oder zurücksetzen. Alle Details zu den **3 Tipp-Paketen**, den **fairen Sternen (`★`)**, den **12 Bienenstock-Rängen**, den **Langzeit-Timern** und dem **`Fortschritt`-Tab samt Eltern-Lob-Export** stehen übersichtlich in **[lernen-und-leveln.md](lernen-und-leveln.md)**.
 
 ---
 

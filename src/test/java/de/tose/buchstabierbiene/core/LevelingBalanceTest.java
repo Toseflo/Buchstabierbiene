@@ -142,4 +142,42 @@ class LevelingBalanceTest {
         assertEquals(1550, t11.nextGoal());
         assertEquals(11, t11.goldenTier());
     }
+
+    @Test
+    void pureKeyboardSlip_detectsMechanicalSlipsAndPreservesSpellingErrors() {
+        // 1. Transpositions (non ei/ie, non eu/ue) -> true
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("ihc", "ich"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("huas", "Haus"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("keien", "keine"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("danek", "danke"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("nud", "und"));
+
+        // 2. Non-phonetic QWERTZ adjacent-key substitutions -> true
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("kommeb", "kommen"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("frnster", "Fenster"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("diamabten", "Diamanten"));
+
+        // 3. Fat-finger extra adjacent QWERTZ key -> true
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("hausd", "Haus"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("kommren", "kommen"));
+        assertTrue(GermanPhonetics.isPureKeyboardSlip("hallop", "hallo"));
+
+        // Genuine spelling/phonetic errors -> MUST be false (always enter Bienen-Heft immediately!)
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("speilen", "spielen"), "ei<->ie is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("veil", "viel"), "ei<->ie is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("feur", "Feuer"), "missing e is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("fogel", "Vogel"), "f/v is a phonetic error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("gipt", "gibt"), "b/p is a phonetic error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("hunt", "Hund"), "d/t is a phonetic error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("heuser", "Häuser"), "eu/äu is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("uber", "über"), "missing umlaut is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("spilen", "spielen"), "ie->i is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("spillen", "spielen"), "doubled consonant is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("dancke", "danke"), "ck hypercorrection is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("hertzen", "Herzen"), "tz hypercorrection is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("gehhen", "gehen"), "doubled h is a spelling error");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("bauem", "bauen"), "m/n is phonetic, not pure slip");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("fer gessen", "vergessen"), "compound join is not a single slip");
+        assertFalse(GermanPhonetics.isPureKeyboardSlip("haus", "Haus"), "identical lowercase is not a slip");
+    }
 }

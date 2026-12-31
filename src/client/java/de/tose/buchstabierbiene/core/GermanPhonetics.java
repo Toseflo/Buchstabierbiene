@@ -573,6 +573,85 @@ public final class GermanPhonetics {
         return adj.indexOf(b) >= 0;
     }
 
+    /**
+     * Returns true if the difference between {@code typed} and {@code correctWord} is purely
+     * a single mechanical keyboard slip (used from 2+ Bienenstreifen so one-off fast-typing slips
+     * do not clutter the Bienen-Heft until repeated, while genuine spelling errors are always recorded immediately):
+     * <ol>
+     *   <li>Single adjacent transposition (e.g. {@code ihc->ich}, {@code huas->Haus}, {@code keien->keine}),
+     *       explicitly excluding German {@code ei<->ie} and {@code eu<->ue} spelling confusions.</li>
+     *   <li>Single non-phonetic QWERTZ adjacent-key substitution ({@code substitutionCost == 0.72}, e.g.
+     *       {@code kommeb->kommen}, {@code frnster->Fenster}, {@code diamabten->Diamanten}; excludes
+     *       phonetic/umlaut pairs {@code f/v, w/v, d/t, b/p, g/k, s/z, s/ß, ä/e, ä/a, ö/o, ü/u, m/n, i/e}).</li>
+     *   <li>Single extra "fat-finger" QWERTZ neighbor key press (e.g. {@code hausd->Haus}, {@code kommren->kommen};
+     *       excludes doubled letters like {@code spillen->spielen}, silent {@code h} after vowels,
+     *       and {@code ck}/{@code tz} hypercorrections).</li>
+     * </ol>
+     */
+    public static boolean isPureKeyboardSlip(String typed, String correctWord) {
+        if (typed == null || correctWord == null) return false;
+        String t = typed.trim().toLowerCase(Locale.GERMAN);
+        String c = correctWord.trim().toLowerCase(Locale.GERMAN);
+        if (t.length() < 2 || c.length() < 2 || t.equals(c)) return false;
+        if (t.indexOf(' ') >= 0 || c.indexOf(' ') >= 0) return false;
+
+        int tl = t.length();
+        int cl = c.length();
+
+        // Case 1: Same length -> 1 non-phonetic QWERTZ substitution OR 1 adjacent transposition (not ei<->ie / eu<->ue)
+        if (tl == cl) {
+            int firstDiff = -1;
+            int secondDiff = -1;
+            for (int i = 0; i < tl; i++) {
+                if (t.charAt(i) != c.charAt(i)) {
+                    if (firstDiff < 0) firstDiff = i;
+                    else if (secondDiff < 0) secondDiff = i;
+                    else return false;
+                }
+            }
+            if (firstDiff < 0) return false;
+            if (secondDiff < 0) {
+                return substitutionCost(t.charAt(firstDiff), c.charAt(firstDiff)) == 0.72;
+            }
+            if (secondDiff == firstDiff + 1
+                    && t.charAt(firstDiff) == c.charAt(secondDiff)
+                    && t.charAt(secondDiff) == c.charAt(firstDiff)) {
+                char a = c.charAt(firstDiff);
+                char b = c.charAt(secondDiff);
+                if ((a == 'e' && b == 'i') || (a == 'i' && b == 'e')) return false;
+                if ((a == 'e' && b == 'u') || (a == 'u' && b == 'e')) return false;
+                return true;
+            }
+            return false;
+        }
+
+        // Case 2: Exactly 1 extra character -> fat-finger adjacent QWERTZ key (never doubled letters or spelling hypercorrections)
+        if (tl == cl + 1) {
+            int diffIdx = cl;
+            for (int i = 0; i < cl; i++) {
+                if (t.charAt(i) != c.charAt(i)) {
+                    diffIdx = i;
+                    break;
+                }
+            }
+            for (int i = diffIdx; i < cl; i++) {
+                if (t.charAt(i + 1) != c.charAt(i)) return false;
+            }
+            char extra = t.charAt(diffIdx);
+            char left = diffIdx > 0 ? c.charAt(diffIdx - 1) : 0;
+            char right = diffIdx < cl ? c.charAt(diffIdx) : 0;
+            if (extra == left || extra == right) return false; // Doubled letter (Schärfung/Dehnung)
+            if (extra == 'h' && left != 0 && isVowel(left)) return false; // Silent Dehnungs-h hypercorrection
+            if (extra == 'c' && right == 'k') return false; // ck hypercorrection (e.g. dancke)
+            if (extra == 't' && right == 'z') return false; // tz hypercorrection (e.g. hertzen)
+            boolean adjLeft = left != 0 && substitutionCost(extra, left) == 0.72;
+            boolean adjRight = right != 0 && substitutionCost(extra, right) == 0.72;
+            return adjLeft || adjRight;
+        }
+
+        return false;
+    }
+
     private static boolean isVowel(char c) {
         return "aeiouäöüy".indexOf(c) >= 0;
     }

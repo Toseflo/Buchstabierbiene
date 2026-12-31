@@ -2,6 +2,7 @@ package de.tose.buchstabierbiene;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import de.tose.buchstabierbiene.core.GermanPhonetics;
 import de.tose.buchstabierbiene.core.LearnerProfile;
 import de.tose.buchstabierbiene.core.ProgressStats;
 import net.fabricmc.loader.api.FabricLoader;
@@ -39,6 +40,8 @@ public final class BienenHeft {
 
     private static int lastPracticeBeesAwarded = 0;
     private static int lastChatMasteryStarsAwarded = 0;
+    /** RAM-only one-off mechanical keyboard-slip buffer (used from 2+ Bienenstreifen so accidental slips only enter the heft if repeated). */
+    private static final Set<String> RECENT_KEYBOARD_SLIPS = new HashSet<>();
 
     /** Spaced-repetition cooldown: 0s for 1st honeycomb, 15 min for 2nd, 12 hours for final 3rd honeycomb! */
     public static long requiredCooldownMs(WordEntry entry) {
@@ -136,6 +139,8 @@ public final class BienenHeft {
         int totalImprovedWords = 0;
         int totalWordPractices = 0;
         int totalActiveDays = 0;
+        int totalWordsChecked = 0;
+        int totalCorrectWordsChecked = 0;
         String lastActiveDate = "";
         Map<String, WordEntry> entries = new LinkedHashMap<>();
         Map<String, RuleProgress> ruleProgress = new LinkedHashMap<>();
@@ -276,15 +281,34 @@ public final class BienenHeft {
 
     /**
      * Records that the child improved a misspelled word (either by 1-click or by copying from the popup).
-     * Never awards Bienchen or honeycombs directly so deliberately mistyping & fixing cannot be gamed —
+     * Never awards stars or honeycombs directly so deliberately mistyping & fixing cannot be gamed —
      * honeycombs are only earned by writing the word from memory (in a sent chat message or in "Schau - Merk - Tipp!").
+     *
+     * From 2+ Bienenstreifen (or when adaptive scaffolding is disabled), one-off pure mechanical keyboard slips
+     * (transpositions excluding ei/ie, non-phonetic QWERTZ neighbors, fat-finger extra neighbor keys) are only
+     * buffered in RAM on first occurrence and only enter the Bienen-Heft (or demote a mastered word) if repeated.
      */
     public static synchronized boolean recordImproved(String typed, String correctWord, boolean selfTyped) {
         if (correctWord == null || correctWord.isBlank()) return false;
         long now = System.currentTimeMillis();
         String key = correctWord.toLowerCase(Locale.GERMAN);
         WordEntry entry = data.entries.get(key);
+        boolean filterOneOffSlips = (!safeAdaptiveScaffolding() || safeCurrentLevelNumber() >= 2)
+            && GermanPhonetics.isPureKeyboardSlip(typed, correctWord);
+
         if (entry == null) {
+            if (filterOneOffSlips && !RECENT_KEYBOARD_SLIPS.contains(key)) {
+                if (RECENT_KEYBOARD_SLIPS.size() >= 256) {
+                    RECENT_KEYBOARD_SLIPS.clear();
+                }
+                RECENT_KEYBOARD_SLIPS.add(key);
+                ProgressStats.DailyProgress dp = touchToday();
+                dp.improvedWords++;
+                data.totalImprovedWords++;
+                save();
+                return false;
+            }
+            RECENT_KEYBOARD_SLIPS.remove(key);
             entry = new WordEntry(correctWord, typed);
             data.entries.put(key, entry);
         } else {
@@ -292,7 +316,15 @@ public final class BienenHeft {
             entry.timesHelped++;
             entry.lastSeenMs = now;
             if (!selfTyped && entry.isMastered()) {
-                entry.timesMastered = Math.max(0, entry.timesMastered - 1);
+                if (filterOneOffSlips && !RECENT_KEYBOARD_SLIPS.contains(key)) {
+                    if (RECENT_KEYBOARD_SLIPS.size() >= 256) {
+                        RECENT_KEYBOARD_SLIPS.clear();
+                    }
+                    RECENT_KEYBOARD_SLIPS.add(key);
+                } else {
+                    RECENT_KEYBOARD_SLIPS.remove(key);
+                    entry.timesMastered = Math.max(0, entry.timesMastered - 1);
+                }
             }
         }
         ProgressStats.DailyProgress dp = touchToday();
@@ -805,9 +837,36 @@ public final class BienenHeft {
                 data.totalCleanMessages,
                 getMasteredWords().size(),
                 data.totalClozeRoundsCompleted + data.totalWordPractices,
-                data.totalImprovedWords
+                data.totalImprovedWords,
+                data.totalWordsChecked,
+                data.totalCorrectWordsChecked
             );
         };
+    }
+
+    /**
+     * Records basic-spelling word accuracy from a qualified sent chat message (>= 2 words).
+     * Context/grammar rules from higher Bienenstreifen tiers are excluded from {@code correctBasicWords}
+     * so leveling up never artificially lowers the child's writing-confidence curve.
+     */
+    public static synchronized void recordCheckedWords(int totalWords, int correctBasicWords) {
+        if (totalWords <= 0) return;
+        int clampedCorrect = Math.max(0, Math.min(totalWords, correctBasicWords));
+        ProgressStats.DailyProgress dp = touchToday();
+        dp.totalWordsChecked += totalWords;
+        dp.correctWordsChecked += clampedCorrect;
+        data.totalWordsChecked += totalWords;
+        data.totalCorrectWordsChecked += clampedCorrect;
+        save();
+    }
+
+    public static synchronized int getTotalWordsChecked() {
+        return Math.max(0, data.totalWordsChecked);
+    }
+
+    public static synchronized int getTotalCorrectWordsChecked() {
+        int words = Math.max(0, data.totalWordsChecked);
+        return Math.max(0, Math.min(words, data.totalCorrectWordsChecked));
     }
 
     public static synchronized int getTotalActiveDays() {
@@ -955,6 +1014,8 @@ public final class BienenHeft {
             mastered.size(),
             clozeRounds + data.totalWordPractices,
             data.totalImprovedWords,
+            data.totalWordsChecked,
+            data.totalCorrectWordsChecked,
             recentMastered,
             safeCurrentLevel(),
             safeAdaptiveScaffolding()
@@ -998,5 +1059,38 @@ public final class BienenHeft {
         Files.writeString(tmp, content, StandardCharsets.UTF_8);
         Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         return target;
+    }
+
+    /**
+     * Seeds deterministic in-memory demo progress for automated client screenshot GameTests.
+     * Does not touch production saves when used inside isolated GameTest worlds.
+     */
+    public static synchronized void seedDemoProgress(
+            int totalStars,
+            int totalActiveDays,
+            int totalCleanMessages,
+            int totalClozeRounds,
+            Map<LocalDate, ProgressStats.DailyProgress> dailyEntries,
+            Map<String, RuleProgress> ruleEntries
+    ) {
+        data.totalBienchen = Math.max(0, totalStars);
+        data.totalActiveDays = Math.max(0, totalActiveDays);
+        data.totalCleanMessages = Math.max(0, totalCleanMessages);
+        data.totalClozeRoundsCompleted = Math.max(0, totalClozeRounds);
+        data.totalWordsChecked = 0;
+        data.totalCorrectWordsChecked = 0;
+        data.dailyProgress = new LinkedHashMap<>();
+        if (dailyEntries != null) {
+            for (var e : dailyEntries.entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                data.dailyProgress.put(e.getKey().toString(), e.getValue());
+                data.totalWordsChecked += Math.max(0, e.getValue().totalWordsChecked);
+                data.totalCorrectWordsChecked += Math.max(0, Math.min(e.getValue().totalWordsChecked, e.getValue().correctWordsChecked));
+                data.lastActiveDate = e.getKey().toString();
+            }
+        }
+        if (ruleEntries != null) {
+            data.ruleProgress = new LinkedHashMap<>(ruleEntries);
+        }
     }
 }

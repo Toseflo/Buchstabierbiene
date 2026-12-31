@@ -1050,6 +1050,10 @@ public final class BeeChatBar {
                 new LearnerProfile.Observation(wordCount, basicErrors, contextErrors, catHits, now, LocalDate.now())
             );
             engine.setScaffoldingLevel(LearnerProfileStore.levelNumber());
+            if (wordCount >= LearnerProfile.MIN_QUALIFIED_WORDS) {
+                int correctBasicWords = Math.max(0, wordCount - Math.min(wordCount, basicErrors));
+                BienenHeft.recordCheckedWords(wordCount, correctBasicWords);
+            }
             if (event != null && event.promoted() && event.firstTimeReached()) {
                 playGentleChime(1.2f);
                 playedChime = true;

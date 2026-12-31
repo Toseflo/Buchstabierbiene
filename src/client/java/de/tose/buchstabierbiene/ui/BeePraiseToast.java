@@ -17,7 +17,8 @@ import java.util.Deque;
  * so it always appears crisply in front of F3 and HUD mods like MiniHUD.
  */
 public final class BeePraiseToast implements Toast {
-    private static final long DISPLAY_DURATION_MS = 3_600L;
+    private static final long DISPLAY_DURATION_MS = 5_000L;
+    private static final long LEVEL_UP_DURATION_MS = 6_500L;
     private static final long SLIDE_MS = 280L;
     private static final int BG = 0xF5143321;
     private static final int BORDER = 0xFF4ADE80;
@@ -33,6 +34,7 @@ public final class BeePraiseToast implements Toast {
     private final int filledHoneycombs;
     private final boolean showCombs;
     private final int toastWidth;
+    private final long displayDurationMs;
     private Toast.Visibility wantedVisibility = Toast.Visibility.SHOW;
 
     public BeePraiseToast(java.util.List<String> words, int firstWordFilledHoneycombs) {
@@ -69,13 +71,15 @@ public final class BeePraiseToast implements Toast {
         int subW = font.width(subtitle) + (showCombs ? 40 : 0);
         int textW = Math.max(font.width(title), subW);
         this.toastWidth = Math.max(164, Math.min(245, 34 + textW + 10));
+        this.displayDurationMs = DISPLAY_DURATION_MS;
     }
 
-    private BeePraiseToast(String title, String subtitle) {
+    private BeePraiseToast(String title, String subtitle, long displayDurationMs) {
         this.title = title;
         this.subtitle = subtitle;
         this.filledHoneycombs = 0;
         this.showCombs = false;
+        this.displayDurationMs = displayDurationMs;
         Font font = Minecraft.getInstance().font;
         int textW = Math.max(font.width(title), font.width(subtitle));
         this.toastWidth = Math.max(164, Math.min(260, 34 + textW + 10));
@@ -84,20 +88,23 @@ public final class BeePraiseToast implements Toast {
     public static BeePraiseToast forCleanStreak(int streakCount) {
         return new BeePraiseToast(
             "Super! " + streakCount + " Nachrichten fehlerfrei!",
-            "Deine Biene tanzt! +2 ★"
+            "Deine Biene tanzt! +2 ★",
+            DISPLAY_DURATION_MS
         );
     }
 
     public static BeePraiseToast forLevelUp(int newLevel) {
         if (newLevel == 2) {
             return new BeePraiseToast(
-                "Klasse! Du hast 2 Bienenstreifen!",
-                "Jetzt auch Tipps für knifflige Wort-Paare"
+                "Neue Tipps freigeschaltet!",
+                "Jetzt auch Wort-Paare (z. B. seid/seit)",
+                LEVEL_UP_DURATION_MS
             );
         }
         return new BeePraiseToast(
-            "Stark! Alle 3 Bienenstreifen!",
-            "Deine Biene zeigt dir jetzt alle Feinheiten"
+            "Alle Profi-Tipps freigeschaltet!",
+            "Deine Biene hilft jetzt bei allen Feinheiten",
+            LEVEL_UP_DURATION_MS
         );
     }
 
@@ -128,11 +135,12 @@ public final class BeePraiseToast implements Toast {
             double mult = (mc.gui.toastManager() != null)
                 ? Math.max(0.5, mc.gui.toastManager().getNotificationDisplayTimeMultiplier())
                 : 1.0;
-            long holdMs = Math.round(DISPLAY_DURATION_MS * mult);
-            totalMs = holdMs + SLIDE_MS * 2L;
 
-            if (activeToast != null && (now - activeShownAtMs) >= totalMs) {
-                activeToast = null;
+            if (activeToast != null) {
+                long activeTotalMs = Math.round(activeToast.displayDurationMs * mult) + SLIDE_MS * 2L;
+                if ((now - activeShownAtMs) >= activeTotalMs) {
+                    activeToast = null;
+                }
             }
             if (activeToast == null && !OVERLAY_QUEUE.isEmpty()) {
                 activeToast = OVERLAY_QUEUE.pollFirst();
@@ -140,6 +148,9 @@ public final class BeePraiseToast implements Toast {
             }
             current = activeToast;
             elapsed = now - activeShownAtMs;
+            totalMs = current != null
+                ? Math.round(current.displayDurationMs * mult) + SLIDE_MS * 2L
+                : 0L;
         }
         if (current == null) return;
 
@@ -182,7 +193,7 @@ public final class BeePraiseToast implements Toast {
     @Override
     public void update(ToastManager manager, long timeSinceLastVisible) {
         double mult = manager.getNotificationDisplayTimeMultiplier();
-        this.wantedVisibility = (timeSinceLastVisible >= DISPLAY_DURATION_MS * mult)
+        this.wantedVisibility = (timeSinceLastVisible >= this.displayDurationMs * mult)
             ? Toast.Visibility.HIDE
             : Toast.Visibility.SHOW;
     }

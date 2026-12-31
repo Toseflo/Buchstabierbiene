@@ -22,11 +22,11 @@ import java.util.Set;
  */
 public final class LearnerProfile {
 
-    /** Adaptive scaffolding difficulty levels ("Bienenstreifen"). */
+    /** Adaptive scaffolding tip-package levels (what the bee checks in chat — decoupled from star ranks). */
     public enum Level {
-        DISCOVERER(1, "1 Bienenstreifen · Basis-Entdecker", "Basis-Entdecker"),
-        PRACTICED(2, "2 Bienenstreifen · Sicherer Schreiber", "Sicherer Schreiber"),
-        LANGUAGE_PRO(3, "3 Bienenstreifen · Sprach-Profi", "Sprach-Profi");
+        DISCOVERER(1, "Tipps 1/3 · Alltagswörter", "Alltagswörter"),
+        PRACTICED(2, "Tipps 2/3 · + Wort-Paare", "+ Wort-Paare"),
+        LANGUAGE_PRO(3, "Tipps 3/3 · + Profi-Tipps", "+ Profi-Tipps");
 
         private final int level;
         private final String label;

@@ -38,11 +38,11 @@
 | | Was Buchstabierbiene besonders macht |
 | :--- | :--- |
 | ✨ **Lernen ohne Rotstift** | Über falsch geschriebenen Wörtern schwebt direkt der richtige Vorschlag. Bei eindeutigen Wörtern erscheint genau **1 klarer Vorschlag**, bei echten Alternativen wie `wi` → `wie` / `wir` oder `fellt` → `fällt` / `fehlt` / `Feld` bis zu **3**. Bei Verwechslungs-Paaren im Satz (`seid/seit`, `viel/fiel`, `tot/Tod`, `dass/das` …) zeigt die Biene zusätzlich einen kurzen **Merk-Hinweis** (`von „sein“`, `bei Zeit`) plus **`[?]`**, der direkt zur passenden Regel-Übung im Heft führt. Übernahme per Klick — oder für Geübtere direkt mit **`Tab`** (und `Strg + .`). |
-| 🌱 **3 Bienenstreifen (mitwachsende Tipps)** | Die Biene passt ihre Tipps **100 % lokal** an das Schreib-Tempo Ihres Kindes an — ohne Noten und ohne Fehlerprozente: **1 Bienenstreifen** (*Basis-Entdecker*: Alltagswörter & Lautfehler ohne Grammatik-Flut) → **2 Bienenstreifen** (*Sicherer Schreiber*: + 8 zentrale Regeln wie `seid/seit`, `viel/fiel`, `tot/Tod`) → **3 Bienenstreifen** (*Sprach-Profi*: alle 17 Satzregeln + getrennte Nomen). Stabil gegen müde Abende & Sommerferien, in den Einstellungen jederzeit ein-/ausschaltbar *(Details in **[docs/lernen-und-leveln.md](docs/lernen-und-leveln.md)**)*. |
+| 🌱 **3 mitwachsende Tipp-Pakete** | Die Biene passt **100 % lokal** an, *welche* Tipps sie im Chat zeigt — ganz ohne Noten und bewusst **getrennt** vom Stern-Rang Ihres Kindes: **`Alltagswörter`** *(Grund-Tipps ohne Grammatik-Flut)* → **`+ Wort-Paare`** *(+ 8 zentrale Regeln wie `seid/seit`, `viel/fiel`, `tot/Tod` & Flüchtigkeits-Schutz)* → **`+ Profi-Tipps`** *(alle 17 Satzregeln + getrennte Nomen)*. Stabil gegen müde Abende & Sommerferien, in den Einstellungen jederzeit ein-/ausschaltbar *(Details in **[docs/lernen-und-leveln.md](docs/lernen-und-leveln.md)**)*. |
 | ✏️ **Versteht typische Lautfehler** | Speziell für Kinder im Grundschulalter entwickelt: erkennt typische Fehler beim Schreibenlernen (`fil` → `viel`, `gipt` → `gibt`, `geshänk` → `Geschenk`) und hilft freundlich zur richtigen Schreibung. Normale Kleinschreibung (`haus`) bleibt immer in Ruhe — Großschreibung wird nur bei ohnehin korrigierten Wörtern gleich richtig mitvorgeschlagen. |
-| 📒 **Bienen-Heft, Training & Fortschritt** | Ein digitales Übungsheft mit **4 Tabs** direkt im Spiel: **`Wörter`** (knifflige Chat-Wörter immer nur richtig geschrieben mit gelbem Textmarker), **`Training`** (**27 Grundschul- & Verwechslungsregeln mit 190 Minecraft-Lückensätzen**), **`Kann ich`** und **`Fortschritt`** (aktuelle Bienenstreifen + rein positives **Honig-Balkendiagramm** für **7 Tage · 30 Tage · 1 Jahr · Gesamt** mit ruhigen Creme-Punkten an Ruhetagen). Der lokale **`Export .txt`** enthält zusätzlich konkrete **Lob-Ideen für Eltern**. |
-| ⭐ **Honigwaben, Sterne (`★`) & 12 Ränge** | Klare 4er-Trennung: **Honigwaben** (`⬡⬡⬡` → Funkel-Meisterwabe `✦1, ✦2 …`) zeigen den Langzeit-Fortschritt je Wort & Regel, **Sterne (`★`)** füllen die **12 Bienenstock-Ränge** (`0 → 450 ★` über ~1 Schulhalbjahr bis zur **Goldenen Biene**, danach endlos **Goldene Biene II, III …** alle `+100 ★`), und die **3 Bienenstreifen** steuern die Tipp-Tiefe. Sterne gibt es fair & ohne Fehler-Farming über fehlerfreie Nachrichten (ohne Reset), Tages-Start-Stern, 5-Satz-Honigrunden, Heft-Übungen & Chat-Meistern *(alle Regeln & Ränge in **[docs/lernen-und-leveln.md](docs/lernen-und-leveln.md)**)*. |
-| ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker** = max. 2 Bienenstreifen, **Normal** = wächst frei von 1 bis 3 Bienenstreifen, **Streng** = immer alle 3 Bienenstreifen) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
+| 📒 **Bienen-Heft, Training & Fortschritt** | Ein digitales, auf großen Bildschirmen automatisch mitwachsendes Übungsheft mit **3 klaren Tabs** direkt im Spiel: **`Training`** *(Start-Tab! Bunter 5-Satz-Mix für Sterne + **27 Grundschul- & Verwechslungsregeln mit 190 Minecraft-Lückensätzen**)*, **`Wörter`** *(Filter **`Zum Üben`** & **`Kann ich ✓`** — knifflige Chat-Wörter immer nur richtig geschrieben mit gelbem Textmarker)* und **`Fortschritt`** *(großer positiver Graph **„Schreib-Sicherheit“** — *wie viele von 100 Wörtern auf Anhieb richtig waren*, mit gestrichelter Ferienbrücke & goldenen Diamanten — plus **4 klickbare Kacheln** für `Sicherheit`, `Sterne ★`, `Gemeistert` und `Geübt` über **7 Tage · 30 Tage · 1 Jahr · Gesamt**)*. Direkt in der Kopfzeile zeigt der Knopf **`Tipps 1–3/3 ›`** von überall im Heft den vertikalen Bienen-Pfad mit Beispiel-Chips und Herkunfts-Erklärung. Der lokale **`Export .txt`** enthält zusätzlich konkrete **Lob-Ideen für Eltern**. |
+| ⭐ **1 Rang-Baum: Sterne (`★`), 12 Ränge & Honigwaben** | Keine verwirrenden Doppel-Ränge: **Sterne (`★`)** füllen den **einzigen Bienenstock-Weg** mit **12 Rängen** (`0 → 450 ★` über ~1 Schulhalbjahr bis zur **Goldenen Biene**, danach endlos **Goldene Biene II, III …** alle `+100 ★`), während **Honigwaben** (`⬡⬡⬡` → Funkel-Meisterwabe `✦1, ✦2 …`) zeigen, wie sicher ein einzelnes Wort oder eine Regel sitzt. Sterne gibt es fair & ohne Fehler-Farming über fehlerfreie Nachrichten (ohne Reset), Tages-Start-Stern, den Bunten 5-Satz-Mix, Einzelregel- & Heft-Übungen sowie Chat-Meistern *(alle Regeln & Ränge in **[docs/lernen-und-leveln.md](docs/lernen-und-leveln.md)**)*. |
+| ⌨️ **Selbst abtippen & 3 Strenge-Stufen** | Auf Wunsch wird das Wort nicht einfach ersetzt, sondern als Vorlage zum Selbst-Abtippen angezeigt. Zudem lässt sich die Strenge frei wählen (**Locker** = bis `+ Wort-Paare`, **Normal** = wächst frei über alle 3 Tipp-Pakete, **Streng** = immer alle 3 Tipp-Pakete aktiv) — und für Kinder in der Schweiz gibt es optional **Schweizer Deutsch (`ss` statt `ß`)**. |
 | 🌍 **Versteht Minecraft-, Mod- & Server-Sprache** | Liest beim Start und nach jedem Sprach-/Ressourcenpaket-Wechsel **automatisch alle deutschen Block-, Item- und Kreaturnamen** direkt aus Minecrafts aktivem Sprachsystem (`de_de` + installierte Mods) ein — ganz ohne manuelle Listenpflege! Erkennt zudem Spieler- und Spitznamen, Chat-Befehle (`/l`, `/g`, `/msg`, `/w`, `/whisper`, `/staff`), Jugend-/Gaming-Wörter sowie Server-Begriffe (aus Scoreboard, Befehlen oder sicheren Schreibern im Chat) komplett lokal & anonym. Eigene Wörter, gelernte Server-Begriffe (`★ Dauerhaft` / `×`) und Spitznamen lassen sich bequem **direkt im Spiel unter „Wörter & Namen“** verwalten. |
 | 🤝 **Freundlicher Umgangston, Caps- & Spam-Hilfe** | Tippt ein Kind ein unfreundliches Wort ein, erinnert die Biene ruhig und nett daran (in den Einstellungen wählbar zwischen **Streng**, **Locker** oder **Aus**). Bei **direkten Beleidigungen** hält das 1. `Enter` kurz zum Durchatmen an (*„Wirklich so senden?“* — ein 2. `Enter` sendet trotzdem, keine harte Zensur). Ist aus Versehen die Feststelltaste (*Caps Lock*) an, hilft **`Klein machen`** mit automatischer Groß-/Kleinschreibung (inkl. Hover-Vorschau) oder **`Ausschalten?`** mit einer kleinen Tastatur-Skizze. Bei Zeichenfluten hilft **`Kürzen`**, und bei Wiederholungen, Schnellfeuer oder ungeduldigen `?`/`???`-Nachfragen erinnert die Biene ruhig an Geduld — an jedem Banner erklärt ein kleines **`[?]`** kindgerecht, wie Nachrichten auf andere im Chat wirken. |
 | 🔒 **100 % offline & privat** | Läuft komplett offline auf dem eigenen Computer. **Keine Chatnachrichten, keine Namen und keine Daten** werden jemals ins Internet übertragen. |
@@ -51,12 +51,18 @@
 
 ## 🖼️ Einblicke aus dem Spiel
 
-### 📒 Mein Bienen-Heft
-*Persönliche Übungswörter auf ruhigem liniertem Schulheft-Papier, gelber Textmarker auf schwierigen Buchstaben, `3 volle Waben = Kann ich!` und ein `?`-Hilfeknopf oben rechts:*
+### 📒 Mein Bienen-Heft, Training & Fortschritt
+*Das komplette Übungsheft direkt im Spiel — auf großen Bildschirmen automatisch höher, mit **3 klaren Tabs** (`Training`, `Wörter`, `Fortschritt`), 27 Sprachregeln (190 Sätze), positiver 1-Jahres-Kurve „Schreib-Sicherheit“ und übersichtlichem Bienen-Pfad:*
 
-<p align="center">
-  <img src="docs/screenshots/04_bienen_heft.png" alt="Mein Bienen-Heft" width="600"/>
-</p>
+| 🎯 Tab `Training` *(Start-Tab: 5-Satz-Mix & 27 Regeln)* | 📒 Tab `Wörter` *(Filter `Zum Üben` & `Kann ich ✓`)* |
+| :---: | :---: |
+| <img src="docs/screenshots/11_bienen_heft_training.png" alt="Mein Bienen-Heft — Training" width="420"/> | <img src="docs/screenshots/04_bienen_heft.png" alt="Mein Bienen-Heft — Wörter" width="420"/> |
+| *Bunter 5-Satz-Mix für Sterne & Einzelregeln mit Langzeit-Timer bis zur Funkel-Meisterwabe `✦`.* | *Knifflige Chat-Wörter immer nur richtig geschrieben mit gelbem Textmarker — `3 volle Waben = Kann ich!`* |
+
+| 📈 Tab `Fortschritt` *(1-Jahres-Kurve „Schreib-Sicherheit“)* | 🐝 „Was deine Biene im Chat prüft“ (`Tipps X/3 ›`) |
+| :---: | :---: |
+| <img src="docs/screenshots/12_bienen_heft_fortschritt.png" alt="Mein Bienen-Heft — Fortschritt & Schreib-Sicherheit" width="420"/> | <img src="docs/screenshots/13_bienen_heft_stripes.png" alt="Was deine Biene im Chat prüft — Bienen-Pfad mit Beispiel-Chips" width="420"/> |
+| *Großer positiver Graph („X von 100 richtig“), gestrichelte Ferienbrücke, Diamant-Markierung & 4 klickbare Kacheln.* | *Vertikaler Bienen-Pfad mit farbigen Beispiel-Chips und klarer Erklärung, wie die Biene im Chat mitwächst!* |
 
 ### 🎯 Lernmodus & freundliche Erinnerung
 
@@ -79,12 +85,13 @@
 | <img src="docs/screenshots/10_chat_capslock_banner.png" alt="Feststelltasten-Banner im Chat" width="400"/> | <img src="docs/screenshots/07_capslock_help.png" alt="Feststelltasten-Hilfe" width="400"/> |
 | *Wandelt versehentliche GROSSBUCHSTABEN mit 1 Klick in natürliche Groß-/Kleinschreibung um.* | *Erklärt Grundschulkindern 100 % offline mit Tastatur-Skizze, wie Großbuchstaben wieder ausgehen.* |
 
-### ⚙️ Übersichtliche Einstellungen
-*Direkt über die kleine Biene im Chat erreichbar — jede Funktion klar erklärt und einzeln umschaltbar:*
+### ⚙️ Einstellungen & „Wörter & Namen“
+*Direkt über die kleine Biene im Chat erreichbar (**Rechtsklick** = Einstellungen · **Mittelklick** = Wörter & Namen):*
 
-<p align="center">
-  <img src="docs/screenshots/05_settings.png" alt="Einstellungen" width="600"/>
-</p>
+| ⚙️ Übersichtliche Einstellungen (inkl. Tipp-Paket) | 📝 Wörter & Namen (Eigene Wörter, Server-Begriffe & Spitznamen) |
+| :---: | :---: |
+| <img src="docs/screenshots/05_settings.png" alt="Einstellungen" width="420"/> | <img src="docs/screenshots/14_word_list.png" alt="Wörter und Namen" width="420"/> |
+| *Jede Funktion einzeln umschaltbar — inkl. „Mitwachsende Tipps“ und 3 Strenge-Modi.* | *Eigene Weltennamen, gelernte Server-Begriffe und Spitznamen bequem direkt im Spiel verwalten.* |
 
 ---
 
@@ -95,15 +102,15 @@
   - **Linksklick:** öffnet **Mein Bienen-Heft** *(dort geht es unten auch zu den Einstellungen und zu „Wörter & Namen“)*
   - **Mittelklick:** öffnet direkt **Wörter & Namen** *(eigene Wörter, gelernte Server-Begriffe & Spitznamen)*
   - **Rechtsklick:** öffnet direkt die **Einstellungen**
-- **3 Strenge-Modi & 3 Bienenstreifen — was passt für mein Kind?**
-  - **Locker:** Für entspanntes Chatten, wenn nur echte Tippfehler auffallen sollen — Umgangssprache wie *is, nich, net, willste* bleibt erlaubt *(Tipp-Tiefe bleibt auf höchstens **2 Bienenstreifen**)*.
-  - **Normal *(Empfohlen für Grundschulkinder)***: Der ausgewogene Standard — hilft freundlich bei typischen Laut- und Rechtschreibfehlern, lässt Chat-Grüße & Minecraft-Wörter in Ruhe und lässt die **3 Bienenstreifen** (*1 Bienenstreifen · Basis-Entdecker → 2 Bienenstreifen · Sicherer Schreiber → 3 Bienenstreifen · Sprach-Profi*) sanft mit dem Kind mitwachsen.
-  - **Streng:** Für Kinder, die schon sicher schreiben und gezielt sauberes Hochdeutsch üben möchten *(aktiviert dauerhaft alle **3 Bienenstreifen** und erinnert z. B. auch an `freu → freue` oder `gibts → gibt's`)*.
-  - **Mitwachsende Tipps *(in den Einstellungen)*:** Jederzeit per Klick ein-/ausschaltbar oder auf 1 Bienenstreifen zurücksetzbar *(ausgeschaltet sind im Modus „Normal“ dauerhaft alle Tipps aktiv)*.
-- **Im Bienen-Heft (4 Tabs: `Wörter`, `Training`, `Kann ich`, `Fortschritt`):**
-  - **Tab `Training`:** startet freiwillige **5-Satz-Honigrunden** oder gezielte **Regel-Übungen** *(27 Grundschul- & Verwechslungsregeln, 190 Minecraft-Lückensätze — priorisiert Regeln, die gerade im Chat aufgetaucht sind)*.
-  - **Tab `Fortschritt`:** zeigt die aktuellen **3 Bienenstreifen** *(gold-schwarzes Streifen-Symbol für die mitwachsende Tipp-Stufe)*, 4 rein positive Kacheln (*Sterne, Fehlerfrei, Gemeistert, Geübt*) und ein goldenes **Honig-Balkendiagramm** für **7 Tage · 30 Tage · 1 Jahr · Gesamt** *(Ruhetage als sanfte Creme-Punkte statt roter Nullen — immer ermutigend!)*.
-  - **Klick auf ein Wort / `Üben ›`:** startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
+- **3 Strenge-Modi & 3 mitwachsende Tipp-Pakete — was passt für mein Kind?**
+  - **Locker:** Für entspanntes Chatten, wenn nur echte Tippfehler auffallen sollen — Umgangssprache wie *is, nich, net, willste* bleibt erlaubt *(Tipp-Umfang bis höchstens **`+ Wort-Paare`**)*.
+  - **Normal *(Empfohlen für Grundschulkinder)***: Der ausgewogene Standard — hilft freundlich bei typischen Laut- und Rechtschreibfehlern, lässt Chat-Grüße & Minecraft-Wörter in Ruhe und schaltet die **3 Tipp-Pakete** (**`Alltagswörter`** → **`+ Wort-Paare`** → **`+ Profi-Tipps`**) sanft mit dem Kind frei.
+  - **Streng:** Für Kinder, die schon sicher schreiben und gezielt sauberes Hochdeutsch üben möchten *(aktiviert dauerhaft alle **3 Tipp-Pakete** und erinnert z. B. auch an `freu → freue` oder `gibts → gibt's`)*.
+  - **Mitwachsende Tipps *(in den Einstellungen)*:** Jederzeit per Klick ein-/ausschaltbar oder auf **`Alltagswörter`** zurücksetzbar *(ausgeschaltet sind im Modus „Normal“ dauerhaft alle Tipps aktiv)*.
+- **Im Bienen-Heft (3 klare Tabs: `Training`, `Wörter`, `Fortschritt`):**
+  - **Tab `Training` *(Start-Tab)*:** startet oben den **Bunten 5-Satz-Mix** *(gemischtes Sterne-Quiz ohne Regel-Waben, bis zu 6 belohnte Trainingsrunden/Tag)* oder gezielte **Einzelregel-Übungen** *(27 Grundschul- & Verwechslungsregeln, 190 Minecraft-Lückensätze bis zur Funkel-Meisterwabe `✦` — priorisiert Regeln, die gerade im Chat aufgetaucht sind)*.
+  - **Tab `Wörter`:** bündelt alle persönlichen Chat-Wörter über die zwei Filter-Knöpfe **`Zum Üben`** und **`Kann ich ✓`** — ein Klick auf ein Wort startet das freiwillige **„Schau – Merk – Tipp!“**-Übungsfeld *(Wort wird beim Tippen sanft verdeckt, mit „Spicken“-Knopf)*.
+  - **Tab `Fortschritt`:** konzentriert sich komplett auf den eigenen Lernweg: **4 klickbare Stat-Kacheln** schalten den großzügigen Graphen mit 1 Klick zwischen **`Sicherheit`** *(grüne Kurve „X von 100 Wörtern auf Anhieb richtig“ mit adaptiver Y-Achse, gestrichelter Ferien-/Ruhebrücke & goldenen Diamanten)*, **`Sterne ★`** *(Honig-Balken)*, **`Gemeistert`** *(Lavendel-Balken)* und **`Geübt`** *(Himmelblau-Balken)* über **7 Tage · 30 Tage · 1 Jahr · Gesamt** um *(im `Gesamt`-Tab als 2×2-Meilenstein-Übersicht)*. Über den kompakten Knopf **`Tipps 1–3/3 ›`** oben in der Kopfzeile lässt sich zudem von jedem Tab aus der vertikale **Bienen-Pfad** mit Beispiel-Chips und Herkunfts-Erklärung öffnen. Auf großen Bildschirmen wächst das Heft automatisch auf **`404 × 296 px`** — und bleibt auch bei `480 × 270 px` zu 100 % scrollfrei!
   - **Klick auf das Rang-Badge oben rechts** *(z. B. `Kleine Biene`)*: zeigt den kompletten **Bienenstock-Weg** mit allen 12 Rängen (`0 → 450 ★` bis zur *Goldenen Biene*, danach endlos *Goldene Biene II, III …* alle `+100 ★`).
   - **`?` oben rechts:** öffnet die kindgerechte Kurzanleitung direkt im Heft *(inkl. „Du bist der Chef“-Hinweis)*.
   - **`Wörter` & `Export .txt` unten:** öffnet die Wortverwaltung (**Wörter & Namen**) bzw. speichert eine wertschätzende lokale Lernübersicht unter `config/buchstabierbiene/bienen-heft-uebersicht.txt` **inkl. Fortschritts-Übersicht (7 Tage / 30 Tage / 12 Monate), Honig-Woche & konkreten Lob-Ideen für Eltern** *(mit `Shift+Klick` öffnet sich direkt der Ordner)*.

@@ -49,6 +49,7 @@ Brucheis
 Bruchtiefenschiefer
 buggen
 buggt
+buggy
 Buildbattle
 Bundle
 bw
@@ -176,6 +177,7 @@ Gamerule
 geboostet
 gebridgt
 gebufft
+gebuggt
 gecampt
 gechillt
 geclaimt
@@ -213,6 +215,7 @@ Ghast
 Ghastfarm
 Ghastling
 ghasts
+glitchy
 Glowstone
 Glühwürmchen
 Glühwürmchenbusch
@@ -290,6 +293,7 @@ Kürbis
 lag
 laggen
 laggt
+laggy
 lags
 Lapis
 Lapislazuli
@@ -474,9 +478,11 @@ Texturepacks
 Tiefenschiefer
 tiktok
 tnt
+toden
 Topvoter
 tp
 tpa
+tps
 traden
 Trauerranken
 Trialchamber

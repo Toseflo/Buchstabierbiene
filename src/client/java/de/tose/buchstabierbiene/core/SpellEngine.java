@@ -758,7 +758,7 @@ public final class SpellEngine {
             }
             for (String edit : trySingleEditHunspellCandidates(lower)) {
                 if (!phonetics.isBlockedSuggestion(edit)
-                        && (!inputTitleCase || phonetics.frequencyRank(edit) < 50_000)) {
+                        && (!inputTitleCase || phonetics.frequencyRank(edit) < 50_000 || isDirectDictionaryRoot(edit))) {
                     candidatePool.add(edit);
                     foundRepair = true;
                 }
@@ -793,8 +793,9 @@ public final class SpellEngine {
                 String pretty = phonetics.canonicalCasing(cLow).orElseGet(() ->
                     isDenominalNounHomograph(cLow, 40_000, key -> phonetics.frequencyRank(key)) ? capitalize(cLow) : cand
                 );
-                // Never let slow Hunspell FST suggest unlisted (rank >= 50k) ghost compounds for capitalized fantasy/world names
-                if (inputTitleCase && phonetics.frequencyRank(pretty) >= 50_000) continue;
+                // Never let slow Hunspell FST suggest unlisted (rank >= 50k) compound hallucinations for capitalized fantasy/world names,
+                // while still allowing genuine dictionary base stems (e.g. "Raclette", "Croissant", "Tiramisu").
+                if (inputTitleCase && phonetics.frequencyRank(pretty) >= 50_000 && !isDirectDictionaryRoot(pretty)) continue;
                 candidatePool.add(pretty);
             }
         }
@@ -1001,6 +1002,9 @@ public final class SpellEngine {
             return false;
         }
         if (len >= 9 && Math.abs(len - candidate.length()) == 1 && dist <= 1.0 && ratio <= 0.12) {
+            return true;
+        }
+        if (len >= 7 && isDirectDictionaryRoot(candidate) && Math.abs(len - candidate.length()) <= 1 && dist <= 1.0 && ratio <= 0.15) {
             return true;
         }
         if (samePKey) {
@@ -1485,8 +1489,33 @@ public final class SpellEngine {
                 String resolved = resolveHunspellCandidateCasing(cand);
                 if (resolved != null) found.add(resolved);
             }
+            // 4. Single-character deletion (e.g. "Racelette" -> "Raclette", "Croissaint" -> "Croissant")
+            for (int p = 1; p < len && found.size() < 4; p++) {
+                String cand = lower.substring(0, p) + lower.substring(p + 1);
+                String resolved = resolveHunspellCandidateCasing(cand);
+                if (resolved != null && isDirectDictionaryRoot(resolved)) found.add(resolved);
+            }
+        }
+        // 5. Missing trailing 'e' or k<->c loanword spelling on genuine dictionary roots ("Raclett"/"Raklette" -> "Raclette")
+        if (found.size() < 4 && !lower.endsWith("e")) {
+            String resolved = resolveHunspellCandidateCasing(lower + "e");
+            if (resolved != null && isDirectDictionaryRoot(resolved)) found.add(resolved);
+        }
+        for (int p = 0; p < len && found.size() < 4; p++) {
+            char ch = lower.charAt(p);
+            if (ch == 'k' || ch == 'c') {
+                String cand = lower.substring(0, p) + (ch == 'k' ? 'c' : 'k') + lower.substring(p + 1);
+                String resolved = resolveHunspellCandidateCasing(cand);
+                if (resolved != null && isDirectDictionaryRoot(resolved)) found.add(resolved);
+            }
         }
         return List.copyOf(found);
+    }
+
+    /** True if {@code word} is a genuine base dictionary root in de_DE (not a Hunspell-synthesized compound glue). */
+    private boolean isDirectDictionaryRoot(String word) {
+        if (deHunspell == null || word == null || word.isEmpty()) return false;
+        return !deHunspell.getRoots(word).isEmpty();
     }
 
     private String resolveHunspellCandidateCasing(String candLow) {

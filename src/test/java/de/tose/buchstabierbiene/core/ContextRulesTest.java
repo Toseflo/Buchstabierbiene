@@ -597,7 +597,10 @@ class ContextRulesTest {
             {"diamabten", "Diamanten"},
             {"lieblingsfarbr", "Lieblingsfarbe"},
             {"fusbal", "Fußball"},
-            {"schnebal", "Schneeball"}
+            {"schnebal", "Schneeball"},
+            {"Racelette", "Raclette"},
+            {"Raclett", "Raclette"},
+            {"Raklette", "Raclette"}
         };
         for (String[] tc : expectedTop1) {
             List<SpellEngine.Suggestion> sugs = engine.suggest(tc[0]);

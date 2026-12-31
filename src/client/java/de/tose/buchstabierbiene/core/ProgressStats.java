@@ -21,6 +21,7 @@ import java.util.Map;
  */
 public final class ProgressStats {
     private static final DateTimeFormatter DAY_MONTH_FMT = DateTimeFormatter.ofPattern("dd.MM.");
+    private static final DateTimeFormatter DAY_MONTH_YEAR_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     public static final String[] RANK_NAMES = {
         "Kleine Biene",
@@ -115,6 +116,8 @@ public final class ProgressStats {
         public int wordPractices;
         public int beesEarned;
         public int activeLevel;
+        public int totalWordsChecked;
+        public int correctWordsChecked;
 
         public DailyProgress() {}
 
@@ -132,7 +135,25 @@ public final class ProgressStats {
         }
 
         public boolean hasActivity() {
-            return activityScore() > 0;
+            return activityScore() > 0 || totalWordsChecked > 0;
+        }
+    }
+
+    /** Selectable chart metrics in the Bienen-Heft progress view. */
+    public enum ChartMetric {
+        ACCURACY("Sicherheit"),
+        STARS("Sterne"),
+        MASTERED("Gemeistert"),
+        PRACTICED("Geübt");
+
+        private final String label;
+
+        ChartMetric(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
         }
     }
 
@@ -154,7 +175,7 @@ public final class ProgressStats {
         }
     }
 
-    /** Single bar/bucket in a progress chart (1 day, 3-day block, or 1 calendar month). */
+    /** Single bar/point bucket in a progress chart (1 day, 2-day block, or 14-day block). */
     public record Bucket(
         String shortLabel,
         String fullLabel,
@@ -164,10 +185,27 @@ public final class ProgressStats {
         int practicedCount,
         int improvedWords,
         int activityScore,
+        int totalWordsChecked,
+        int correctWordsChecked,
+        int maxActiveLevel,
+        boolean levelUpHere,
+        String monthAxisLabel,
         boolean todayOrCurrent
     ) {
         public boolean hasActivity() {
-            return activityScore > 0;
+            return activityScore > 0 || totalWordsChecked > 0;
+        }
+
+        public boolean hasValidAccuracy(int minWords) {
+            return totalWordsChecked >= minWords && totalWordsChecked > 0;
+        }
+
+        public int accuracyPercent() {
+            if (totalWordsChecked <= 0) {
+                return -1;
+            }
+            int clampedCorrect = Math.max(0, Math.min(totalWordsChecked, correctWordsChecked));
+            return (int) Math.round(100.0 * clampedCorrect / totalWordsChecked);
         }
     }
 
@@ -179,6 +217,9 @@ public final class ProgressStats {
         int masteredWords,
         int practicedCount,
         int improvedWords,
+        int totalWordsChecked,
+        int correctWordsChecked,
+        int minWordsForDot,
         List<Bucket> buckets
     ) {
         public boolean hasAnyActivity() {
@@ -187,7 +228,36 @@ public final class ProgressStats {
                 || cleanMessages > 0
                 || masteredWords > 0
                 || practicedCount > 0
-                || improvedWords > 0;
+                || improvedWords > 0
+                || totalWordsChecked > 0;
+        }
+
+        public int overallAccuracyPercent() {
+            if (totalWordsChecked < 10) {
+                return -1;
+            }
+            int clampedCorrect = Math.max(0, Math.min(totalWordsChecked, correctWordsChecked));
+            return (int) Math.round(100.0 * clampedCorrect / totalWordsChecked);
+        }
+
+        public int accuracyTrendDelta() {
+            if (buckets == null || buckets.isEmpty()) {
+                return 0;
+            }
+            int firstPct = -1;
+            int lastPct = -1;
+            int validCount = 0;
+            for (Bucket b : buckets) {
+                if (b != null && b.hasValidAccuracy(minWordsForDot)) {
+                    int pct = b.accuracyPercent();
+                    if (firstPct < 0) {
+                        firstPct = pct;
+                    }
+                    lastPct = pct;
+                    validCount++;
+                }
+            }
+            return validCount >= 2 ? (lastPct - firstPct) : 0;
         }
     }
 
@@ -225,9 +295,12 @@ public final class ProgressStats {
         return removed;
     }
 
-    /** Summarizes the last 7 days including {@code today} into 7 daily buckets. */
+    /** Summarizes the last 7 days including {@code today} into 7 daily buckets (min 8 words/dot). */
     public static PeriodSummary summarizeWeek(Map<String, DailyProgress> map, LocalDate today) {
         LocalDate ref = today != null ? today : LocalDate.now();
+        LocalDate windowStart = ref.minusDays(6);
+        int runningHighestLevel = maxActiveLevelBefore(map, windowStart);
+
         List<Bucket> buckets = new ArrayList<>(7);
         int activeDays = 0;
         int totalBees = 0;
@@ -235,6 +308,8 @@ public final class ProgressStats {
         int totalMastered = 0;
         int totalPracticed = 0;
         int totalImproved = 0;
+        int totalWords = 0;
+        int totalCorrect = 0;
 
         for (int offset = 6; offset >= 0; offset--) {
             LocalDate day = ref.minusDays(offset);
@@ -245,31 +320,50 @@ public final class ProgressStats {
             int practiced = dp != null ? dp.practicedCount() : 0;
             int improved = dp != null ? Math.max(0, dp.improvedWords) : 0;
             int score = dp != null ? dp.activityScore() : 0;
+            int words = dp != null ? Math.max(0, dp.totalWordsChecked) : 0;
+            int correct = dp != null ? Math.max(0, Math.min(words, dp.correctWordsChecked)) : 0;
+            int maxLvl = dp != null ? Math.max(0, dp.activeLevel) : 0;
 
-            if (score > 0) {
+            if (dp != null && dp.hasActivity()) {
                 activeDays++;
             }
+            boolean levelUpHere = false;
+            if (maxLvl > 0) {
+                if (runningHighestLevel == 0) {
+                    runningHighestLevel = maxLvl;
+                } else if (maxLvl > runningHighestLevel && maxLvl >= 2) {
+                    levelUpHere = true;
+                    runningHighestLevel = maxLvl;
+                }
+            }
+
             totalBees += bees;
             totalClean += clean;
             totalMastered += mastered;
             totalPracticed += practiced;
             totalImproved += improved;
+            totalWords += words;
+            totalCorrect += correct;
 
             String wd = weekdayShort(day.getDayOfWeek());
             String full = wd + ", " + day.format(DAY_MONTH_FMT);
-            buckets.add(new Bucket(wd, full, bees, clean, mastered, practiced, improved, score, offset == 0));
+            buckets.add(new Bucket(
+                wd, full, bees, clean, mastered, practiced, improved, score,
+                words, correct, maxLvl, levelUpHere, "", offset == 0
+            ));
         }
         return new PeriodSummary(
             activeDays, totalBees, totalClean, totalMastered, totalPracticed, totalImproved,
-            List.copyOf(buckets)
+            totalWords, totalCorrect, 8, List.copyOf(buckets)
         );
     }
 
-    /** Summarizes the last 30 days ({@code today - 29 .. today}) into 10 contiguous 3-day buckets. */
+    /** Summarizes the last 30 days ({@code today - 29 .. today}) into 15 contiguous 2-day buckets (min 10 words/dot). */
     public static PeriodSummary summarizeMonth(Map<String, DailyProgress> map, LocalDate today) {
         LocalDate ref = today != null ? today : LocalDate.now();
         LocalDate start = ref.minusDays(29);
-        List<Bucket> buckets = new ArrayList<>(10);
+        int runningHighestLevel = maxActiveLevelBefore(map, start);
+        List<Bucket> buckets = new ArrayList<>(15);
 
         int activeDays = 0;
         int totalBees = 0;
@@ -277,30 +371,49 @@ public final class ProgressStats {
         int totalMastered = 0;
         int totalPracticed = 0;
         int totalImproved = 0;
+        int totalWords = 0;
+        int totalCorrect = 0;
 
-        for (int block = 0; block < 10; block++) {
-            LocalDate blockStart = start.plusDays(block * 3L);
-            LocalDate blockEnd = blockStart.plusDays(2);
+        for (int block = 0; block < 15; block++) {
+            LocalDate blockStart = start.plusDays(block * 2L);
+            LocalDate blockEnd = blockStart.plusDays(1);
             int bBees = 0;
             int bClean = 0;
             int bMastered = 0;
             int bPracticed = 0;
             int bImproved = 0;
             int bScore = 0;
+            int bWords = 0;
+            int bCorrect = 0;
+            int bMaxLvl = 0;
 
-            for (int d = 0; d < 3; d++) {
+            for (int d = 0; d < 2; d++) {
                 DailyProgress dp = lookup(map, blockStart.plusDays(d));
                 if (dp == null) continue;
-                int score = dp.activityScore();
-                if (score > 0) {
+                if (dp.hasActivity()) {
                     activeDays++;
                 }
+                int w = Math.max(0, dp.totalWordsChecked);
+                int c = Math.max(0, Math.min(w, dp.correctWordsChecked));
                 bBees += Math.max(0, dp.beesEarned);
                 bClean += Math.max(0, dp.cleanMessages);
                 bMastered += Math.max(0, dp.masteredWords);
                 bPracticed += dp.practicedCount();
                 bImproved += Math.max(0, dp.improvedWords);
-                bScore += score;
+                bScore += dp.activityScore();
+                bWords += w;
+                bCorrect += c;
+                bMaxLvl = Math.max(bMaxLvl, Math.max(0, dp.activeLevel));
+            }
+
+            boolean levelUpHere = false;
+            if (bMaxLvl > 0) {
+                if (runningHighestLevel == 0) {
+                    runningHighestLevel = bMaxLvl;
+                } else if (bMaxLvl > runningHighestLevel && bMaxLvl >= 2) {
+                    levelUpHere = true;
+                    runningHighestLevel = bMaxLvl;
+                }
             }
 
             totalBees += bBees;
@@ -308,24 +421,29 @@ public final class ProgressStats {
             totalMastered += bMastered;
             totalPracticed += bPracticed;
             totalImproved += bImproved;
+            totalWords += bWords;
+            totalCorrect += bCorrect;
 
-            String shortLbl = (block == 9) ? "Heute" : blockStart.format(DAY_MONTH_FMT);
-            String fullLbl = blockStart.format(DAY_MONTH_FMT) + "–" + blockEnd.format(DAY_MONTH_FMT);
+            String shortLbl = (block == 14) ? "Heute" : blockStart.format(DAY_MONTH_FMT);
+            String fullLbl = formatDateSpan(blockStart, blockEnd);
             buckets.add(new Bucket(
-                shortLbl, fullLbl, bBees, bClean, bMastered, bPracticed, bImproved, bScore, block == 9
+                shortLbl, fullLbl, bBees, bClean, bMastered, bPracticed, bImproved, bScore,
+                bWords, bCorrect, bMaxLvl, levelUpHere, "", block == 14
             ));
         }
         return new PeriodSummary(
             activeDays, totalBees, totalClean, totalMastered, totalPracticed, totalImproved,
-            List.copyOf(buckets)
+            totalWords, totalCorrect, 10, List.copyOf(buckets)
         );
     }
 
-    /** Summarizes the last 12 calendar months including {@code today}'s month into 12 monthly buckets. */
+    /** Summarizes the last 364 days ({@code today - 363 .. today}) into 26 contiguous 14-day buckets (min 15 words/dot). */
     public static PeriodSummary summarizeYear(Map<String, DailyProgress> map, LocalDate today) {
         LocalDate ref = today != null ? today : LocalDate.now();
-        YearMonth currentYm = YearMonth.from(ref);
-        List<Bucket> buckets = new ArrayList<>(12);
+        LocalDate start = ref.minusDays(363);
+        int runningHighestLevel = maxActiveLevelBefore(map, start);
+        String[] monthAxisLabels = computeYearMonthAxisLabels(start);
+        List<Bucket> buckets = new ArrayList<>(26);
 
         int activeDays = 0;
         int totalBees = 0;
@@ -333,47 +451,70 @@ public final class ProgressStats {
         int totalMastered = 0;
         int totalPracticed = 0;
         int totalImproved = 0;
+        int totalWords = 0;
+        int totalCorrect = 0;
 
-        for (int offset = 11; offset >= 0; offset--) {
-            YearMonth ym = currentYm.minusMonths(offset);
-            int lastDay = (offset == 0) ? ref.getDayOfMonth() : ym.lengthOfMonth();
-            int mBees = 0;
-            int mClean = 0;
-            int mMastered = 0;
-            int mPracticed = 0;
-            int mImproved = 0;
-            int mScore = 0;
+        for (int block = 0; block < 26; block++) {
+            LocalDate blockStart = start.plusDays(block * 14L);
+            LocalDate blockEnd = blockStart.plusDays(13);
+            int bBees = 0;
+            int bClean = 0;
+            int bMastered = 0;
+            int bPracticed = 0;
+            int bImproved = 0;
+            int bScore = 0;
+            int bWords = 0;
+            int bCorrect = 0;
+            int bMaxLvl = 0;
 
-            for (int dayOfMonth = 1; dayOfMonth <= lastDay; dayOfMonth++) {
-                DailyProgress dp = lookup(map, ym.atDay(dayOfMonth));
+            for (int d = 0; d < 14; d++) {
+                DailyProgress dp = lookup(map, blockStart.plusDays(d));
                 if (dp == null) continue;
-                int score = dp.activityScore();
-                if (score > 0) {
+                if (dp.hasActivity()) {
                     activeDays++;
                 }
-                mBees += Math.max(0, dp.beesEarned);
-                mClean += Math.max(0, dp.cleanMessages);
-                mMastered += Math.max(0, dp.masteredWords);
-                mPracticed += dp.practicedCount();
-                mImproved += Math.max(0, dp.improvedWords);
-                mScore += score;
+                int w = Math.max(0, dp.totalWordsChecked);
+                int c = Math.max(0, Math.min(w, dp.correctWordsChecked));
+                bBees += Math.max(0, dp.beesEarned);
+                bClean += Math.max(0, dp.cleanMessages);
+                bMastered += Math.max(0, dp.masteredWords);
+                bPracticed += dp.practicedCount();
+                bImproved += Math.max(0, dp.improvedWords);
+                bScore += dp.activityScore();
+                bWords += w;
+                bCorrect += c;
+                bMaxLvl = Math.max(bMaxLvl, Math.max(0, dp.activeLevel));
             }
 
-            totalBees += mBees;
-            totalClean += mClean;
-            totalMastered += mMastered;
-            totalPracticed += mPracticed;
-            totalImproved += mImproved;
+            boolean levelUpHere = false;
+            if (bMaxLvl > 0) {
+                if (runningHighestLevel == 0) {
+                    runningHighestLevel = bMaxLvl;
+                } else if (bMaxLvl > runningHighestLevel && bMaxLvl >= 2) {
+                    levelUpHere = true;
+                    runningHighestLevel = bMaxLvl;
+                }
+            }
 
-            String shortLbl = monthShort2(ym.getMonth());
-            String fullLbl = monthShort3(ym.getMonth()) + " " + ym.getYear();
+            totalBees += bBees;
+            totalClean += bClean;
+            totalMastered += bMastered;
+            totalPracticed += bPracticed;
+            totalImproved += bImproved;
+            totalWords += bWords;
+            totalCorrect += bCorrect;
+
+            String axisLbl = monthAxisLabels[block];
+            String shortLbl = !axisLbl.isEmpty() ? axisLbl : monthShort2(blockEnd.getMonth());
+            String fullLbl = formatDateSpan(blockStart, blockEnd);
             buckets.add(new Bucket(
-                shortLbl, fullLbl, mBees, mClean, mMastered, mPracticed, mImproved, mScore, offset == 0
+                shortLbl, fullLbl, bBees, bClean, bMastered, bPracticed, bImproved, bScore,
+                bWords, bCorrect, bMaxLvl, levelUpHere, axisLbl, block == 25
             ));
         }
         return new PeriodSummary(
             activeDays, totalBees, totalClean, totalMastered, totalPracticed, totalImproved,
-            List.copyOf(buckets)
+            totalWords, totalCorrect, 15, List.copyOf(buckets)
         );
     }
 
@@ -386,6 +527,25 @@ public final class ProgressStats {
         int totalPracticed,
         int totalImprovedWords
     ) {
+        return summarizeAllTime(
+            totalActiveDays, totalBienchen, totalCleanMessages,
+            totalMasteredWords, totalPracticed, totalImprovedWords, 0, 0
+        );
+    }
+
+    /** Builds a lifetime {@link PeriodSummary} including checked-word totals for {@link Range#ALL_TIME}. */
+    public static PeriodSummary summarizeAllTime(
+        int totalActiveDays,
+        int totalBienchen,
+        int totalCleanMessages,
+        int totalMasteredWords,
+        int totalPracticed,
+        int totalImprovedWords,
+        int totalWordsChecked,
+        int totalCorrectWordsChecked
+    ) {
+        int words = Math.max(0, totalWordsChecked);
+        int correct = Math.max(0, Math.min(words, totalCorrectWordsChecked));
         return new PeriodSummary(
             Math.max(0, totalActiveDays),
             Math.max(0, totalBienchen),
@@ -393,6 +553,9 @@ public final class ProgressStats {
             Math.max(0, totalMasteredWords),
             Math.max(0, totalPracticed),
             Math.max(0, totalImprovedWords),
+            words,
+            correct,
+            10,
             List.of()
         );
     }
@@ -432,7 +595,7 @@ public final class ProgressStats {
                 : "Super! Wieder " + summary.masteredWords() + " neue Wörter sicher gemeistert!";
         }
         if (currentLevel >= 3) {
-            return "Sprach-Profi! Du schreibst schon richtig sicher und flott!";
+            return "Super sicher! Deine Biene zeigt dir schon alle Profi-Tipps!";
         }
         if (summary.beesEarned() >= 1) {
             return summary.beesEarned() == 1
@@ -461,10 +624,44 @@ public final class ProgressStats {
         LearnerProfile.Level currentLevel,
         boolean adaptiveEnabled
     ) {
+        return buildExportProgressSection(
+            dailyMap, today, totalActiveDays, totalBienchen, totalCleanMessages,
+            totalMasteredWords, totalPracticed, totalImprovedWords,
+            0, 0,
+            recentMasteredWords, currentLevel, adaptiveEnabled
+        );
+    }
+
+    /**
+     * Builds the warm, parent-friendly progress overview, positive writing-confidence line,
+     * 7-day honey-bar chart, and concrete praise ideas section for {@code bienen-heft-uebersicht.txt}.
+     *
+     * Guaranteed strictly positive: never contains error rates, percentages, grades, or demotions.
+     */
+    public static String buildExportProgressSection(
+        Map<String, DailyProgress> dailyMap,
+        LocalDate today,
+        int totalActiveDays,
+        int totalBienchen,
+        int totalCleanMessages,
+        int totalMasteredWords,
+        int totalPracticed,
+        int totalImprovedWords,
+        int totalWordsChecked,
+        int totalCorrectWordsChecked,
+        List<String> recentMasteredWords,
+        LearnerProfile.Level currentLevel,
+        boolean adaptiveEnabled
+    ) {
         LocalDate ref = today != null ? today : LocalDate.now();
         PeriodSummary week = summarizeWeek(dailyMap, ref);
         PeriodSummary month = summarizeMonth(dailyMap, ref);
         PeriodSummary year = summarizeYear(dailyMap, ref);
+        PeriodSummary allTime = summarizeAllTime(
+            totalActiveDays, totalBienchen, totalCleanMessages,
+            totalMasteredWords, totalPracticed, totalImprovedWords,
+            totalWordsChecked, totalCorrectWordsChecked
+        );
 
         int lifeDays = Math.max(Math.max(0, totalActiveDays), year.activeDays());
         int lifeBees = Math.max(Math.max(0, totalBienchen), year.beesEarned());
@@ -484,6 +681,23 @@ public final class ProgressStats {
         appendSummaryRow(sb, "12 Mon.", year.activeDays(), year.beesEarned(), year.cleanMessages(), year.masteredWords(), year.practicedCount());
         appendSummaryRow(sb, "Gesamt", lifeDays, lifeBees, lifeClean, lifeMastered, lifePracticed);
         sb.append('\n');
+
+        int monthAcc = month.overallAccuracyPercent();
+        int yearAcc = year.overallAccuracyPercent();
+        int allTimeAcc = allTime.overallAccuracyPercent();
+        if (monthAcc >= 0) {
+            sb.append("Schreib-Sicherheit (30 Tage): ")
+              .append(monthAcc)
+              .append(" von 100 Wörtern auf Anhieb richtig\n\n");
+        } else if (yearAcc >= 0) {
+            sb.append("Schreib-Sicherheit (12 Monate): ")
+              .append(yearAcc)
+              .append(" von 100 Wörtern auf Anhieb richtig\n\n");
+        } else if (allTimeAcc >= 0) {
+            sb.append("Schreib-Sicherheit (Gesamt): ")
+              .append(allTimeAcc)
+              .append(" von 100 Wörtern auf Anhieb richtig\n\n");
+        }
 
         sb.append("Deine Honig-Woche (letzte 7 Tage):\n");
         int maxScore = 1;
@@ -568,9 +782,9 @@ public final class ProgressStats {
 
         if (currentLevel != null && adaptiveEnabled) {
             String levelPraise = switch (currentLevel) {
-                case DISCOVERER -> "„Mit deinem 1. Bienenstreifen (Basis-Entdecker) sammelst du in Ruhe Sicherheit bei wichtigen Alltagswörtern — prima Start!“";
-                case PRACTICED -> "„Du trägst schon 2 Bienenstreifen (Sicherer Schreiber) und meisterst jetzt auch knifflige Wortpaare!“";
-                case LANGUAGE_PRO -> "„Alle 3 Bienenstreifen (Sprach-Profi)! Du schreibst so sicher, dass die Biene dir schon alle feinen Deutsch-Tipps zutraut!“";
+                case DISCOVERER -> "„Deine Biene hilft dir gerade ganz entspannt bei Alltagswörtern — genau der richtige Start!“";
+                case PRACTICED -> "„Deine Biene hat schon das Tipp-Paket „+ Wort-Paare“ (z. B. seid/seit) freigeschaltet — richtig starker Fortschritt!“";
+                case LANGUAGE_PRO -> "„Alle 3 Tipp-Pakete sind aktiv — du schreibst schon so sicher, dass die Biene dir auch alle Profi-Tipps zutraut!“";
             };
             ideas.add(levelPraise);
         } else if (ideas.size() < 2) {
@@ -616,6 +830,82 @@ public final class ProgressStats {
         return parts.isEmpty() ? "aktiv gewesen" : String.join(" · ", parts);
     }
 
+    private static int maxActiveLevelBefore(Map<String, DailyProgress> map, LocalDate windowStart) {
+        if (map == null || map.isEmpty() || windowStart == null) {
+            return 0;
+        }
+        int best = 0;
+        for (Map.Entry<String, DailyProgress> entry : map.entrySet()) {
+            String key = entry.getKey();
+            DailyProgress dp = entry.getValue();
+            if (key == null || dp == null || dp.activeLevel <= best) continue;
+            try {
+                LocalDate parsed = LocalDate.parse(key);
+                if (parsed.isBefore(windowStart)) {
+                    best = Math.max(best, dp.activeLevel);
+                }
+            } catch (DateTimeParseException ignored) {
+                // Ignore malformed date keys
+            }
+        }
+        return best;
+    }
+
+    private static String formatDateSpan(LocalDate start, LocalDate end) {
+        if (start.getYear() != end.getYear()) {
+            return start.format(DAY_MONTH_YEAR_FMT) + "–" + end.format(DAY_MONTH_YEAR_FMT);
+        }
+        return start.format(DAY_MONTH_FMT) + "–" + end.format(DAY_MONTH_FMT);
+    }
+
+    /**
+     * Computes exactly 12 non-overlapping 2-letter month axis labels across the 26 fortnightly buckets
+     * ({@code start .. start + 363}), guaranteed to have at least 2 buckets between any two labels.
+     */
+    private static String[] computeYearMonthAxisLabels(LocalDate start) {
+        String[] labels = new String[26];
+        java.util.Arrays.fill(labels, "");
+
+        YearMonth[] bucketYm = new YearMonth[26];
+        List<YearMonth> distinctMonths = new ArrayList<>(13);
+        for (int b = 0; b < 26; b++) {
+            LocalDate mid = start.plusDays(b * 14L + 7L);
+            YearMonth ym = YearMonth.from(mid);
+            bucketYm[b] = ym;
+            if (distinctMonths.isEmpty() || !distinctMonths.get(distinctMonths.size() - 1).equals(ym)) {
+                distinctMonths.add(ym);
+            }
+        }
+        if (distinctMonths.size() > 12) {
+            distinctMonths = distinctMonths.subList(distinctMonths.size() - 12, distinctMonths.size());
+        }
+
+        int lastPlaced = -2;
+        for (YearMonth target : distinctMonths) {
+            int chosen = -1;
+            int firstMatch = -1;
+            for (int b = 0; b < 26; b++) {
+                if (bucketYm[b].equals(target)) {
+                    if (firstMatch < 0) {
+                        firstMatch = b;
+                    }
+                    if (b >= lastPlaced + 2) {
+                        chosen = b;
+                        break;
+                    }
+                }
+            }
+            if (chosen < 0) {
+                chosen = firstMatch;
+            }
+            if (chosen >= 0) {
+                labels[chosen] = monthShort2(target.getMonth());
+                lastPlaced = chosen;
+            }
+        }
+        return labels;
+    }
+
     private static DailyProgress lookup(Map<String, DailyProgress> map, LocalDate date) {
         if (map == null || date == null) {
             return null;
@@ -649,23 +939,6 @@ public final class ProgressStats {
             case OCTOBER -> "Ok";
             case NOVEMBER -> "No";
             case DECEMBER -> "De";
-        };
-    }
-
-    private static String monthShort3(Month month) {
-        return switch (month) {
-            case JANUARY -> "Jan";
-            case FEBRUARY -> "Feb";
-            case MARCH -> "Mär";
-            case APRIL -> "Apr";
-            case MAY -> "Mai";
-            case JUNE -> "Jun";
-            case JULY -> "Jul";
-            case AUGUST -> "Aug";
-            case SEPTEMBER -> "Sep";
-            case OCTOBER -> "Okt";
-            case NOVEMBER -> "Nov";
-            case DECEMBER -> "Dez";
         };
     }
 }
