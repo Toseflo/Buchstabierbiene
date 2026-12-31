@@ -160,6 +160,8 @@ public final class BeeChatBar {
 
     private record SentRecord(String normalizedBody, long timestampMs) {}
     private static final Deque<SentRecord> RECENT_SENT = new ArrayDeque<>();
+    private static final Deque<String> RECENT_CLEAN_BODIES = new ArrayDeque<>();
+    private static final int MAX_RECENT_CLEAN_BODIES = 5;
     private static volatile long lastOtherChatMs = 0L;
     private static final long REPEAT_SPAM_WINDOW_MS = 180_000L; // 3 min across intervening messages (e.g. "wo bleib...?", "???", "wo bleib...?")
     private static final long PATIENCE_WINDOW_MS = 90_000L;     // 90s patience window for "?" / "???" pings with no reply yet
@@ -1059,15 +1061,26 @@ public final class BeeChatBar {
             if (!playedChime) {
                 playGentleChime(1.35f);
             }
-            BeePraiseToast.show(new BeePraiseToast(mastered, BienenHeft.getMasteredCount(mastered.get(0))));
+            BeePraiseToast.show(new BeePraiseToast(
+                mastered,
+                BienenHeft.getMasteredCount(mastered.get(0)),
+                BienenHeft.getLastChatMasteryStarsAwarded()
+            ));
             return;
         }
 
-        // Clean-message streak celebration (5 consecutive error-free messages of >= 3 words, 5 min cooldown)
+        // Clean-message collector celebration (5 error-free messages of >= 3 words, anti-duplicate + 5 min cooldown + daily cap)
         boolean hadIssues = hadAssisted
             || FamilyFriendlyFilter.check(chatBody, ModConfig.get().safeFamilyFriendlyMode()).isPresent()
             || !unresolvedIssues.isEmpty();
-        if (BienenHeft.recordSentChatCleanliness(wordCount, hadIssues)) {
+        boolean isDuplicateClean = !normSent.isEmpty() && RECENT_CLEAN_BODIES.contains(normSent);
+        if (!hadIssues && wordCount >= 3 && !isDuplicateClean && !normSent.isEmpty()) {
+            RECENT_CLEAN_BODIES.addLast(normSent);
+            while (RECENT_CLEAN_BODIES.size() > MAX_RECENT_CLEAN_BODIES) {
+                RECENT_CLEAN_BODIES.removeFirst();
+            }
+        }
+        if (BienenHeft.recordSentChatCleanliness(wordCount, hadIssues || isDuplicateClean)) {
             if (!playedChime) {
                 playGentleChime(1.35f);
             }

@@ -663,18 +663,19 @@ public final class BienenHeftScreen extends Screen {
                     String beeSuffix = res.beesAwarded() > 0 ? " +" + res.beesAwarded() + " ★" : "";
                     if (level == BienenHeft.RULE_MASTERY_GOAL) {
                         clozeShowMasterCombOnSummary = true;
-                        clozeSummaryNote = "Meisterwabe ★1 freigeschaltet!" + beeSuffix;
+                        clozeSummaryNote = "Meisterwabe ✦1 freigeschaltet!" + beeSuffix;
                     } else if (level > BienenHeft.RULE_MASTERY_GOAL) {
                         int prestige = BienenHeft.getRulePrestigeLevel(clozeSingleRuleId);
                         clozeShowMasterCombOnSummary = true;
-                        clozeSummaryNote = "Meisterwabe ★" + prestige + " erreicht!" + beeSuffix;
+                        clozeSummaryNote = "Meisterwabe ✦" + prestige + " erreicht!" + beeSuffix;
                     } else {
                         clozeSummaryNote = res.beesAwarded() > 0
                             ? "Klasse! Honigwabe " + level + "/3 gefüllt! (+" + res.beesAwarded() + " ★)"
                             : "Klasse! Honigwabe " + level + "/3 gefüllt! (Tages-Limit für Extra-★ erreicht)";
                     }
                 } else if (res.cooldownSeconds() > 0) {
-                    clozeSummaryNote = "Super geübt! Nächste Wabe in "
+                    String startBonus = res.beesAwarded() > 0 ? " (+" + res.beesAwarded() + " ★ Tages-Start!)" : "";
+                    clozeSummaryNote = "Super geübt!" + startBonus + " Nächste Wabe in "
                         + BienenHeft.formatCooldown(res.cooldownSeconds()) + " (probier gern andere Regeln!)";
                 } else {
                     clozeSummaryNote = "Super wiederholt! Weiter so!";
@@ -693,10 +694,8 @@ public final class BienenHeftScreen extends Screen {
                 clozeSummaryNote = rem > 0
                     ? "Stark gemacht! Heute noch " + rem + " belohnte Honigrunden verfügbar."
                     : "Stark gemacht! Alle 6 belohnten Honigrunden für heute geschafft — weiterüben geht immer!";
-            } else if (clozeFirstTryCorrect >= 3) {
-                clozeSummaryNote = "Prima geübt! (Dein Tages-Limit für Extra-Bienchen ist voll — frei weiterüben geht immer!)";
             } else {
-                clozeSummaryNote = "Guter Anfang! Ab 3 richtigen Sätzen gibt es Bienchen ★ — probier gleich noch eine Runde!";
+                clozeSummaryNote = "Prima geübt! (Dein Tages-Limit für Extra-Sterne ist voll — frei weiterüben geht immer!)";
             }
         }
         updateTabStates();
@@ -737,16 +736,18 @@ public final class BienenHeftScreen extends Screen {
             playGentleChime(practicing.isMastered() ? 1.35f : 1.18f);
             updateTabStates();
 
+            int awarded = BienenHeft.getLastPracticeBeesAwarded();
             if (practicing.isMastered()) {
-                int awarded = BienenHeft.getLastPracticeBeesAwarded();
                 practiceFeedback = awarded > 0
-                    ? "Geschafft! Alle 3 Honigwaben voll! (+1 ★)"
+                    ? "Geschafft! Alle 3 Honigwaben voll! (+" + awarded + " ★)"
                     : "Geschafft! Alle 3 Honigwaben voll — Kann ich!";
                 practiceInput.setEditable(false);
             } else if (cooldown > 0) {
                 practiceFeedback = "Richtig! Noch " + BienenHeft.formatCooldown(cooldown) + " Denk-Pause bis zur nächsten Wabe.";
             } else {
-                practiceFeedback = "Super! Honigwabe " + practicing.timesMastered + "/" + BienenHeft.MASTERY_GOAL + " gefüllt!";
+                practiceFeedback = awarded > 0
+                    ? "Super! Honigwabe " + practicing.timesMastered + "/" + BienenHeft.MASTERY_GOAL + " gefüllt! (+" + awarded + " ★)"
+                    : "Super! Honigwabe " + practicing.timesMastered + "/" + BienenHeft.MASTERY_GOAL + " gefüllt!";
             }
             practiceInput.setValue("");
             practiceTypingStarted = false;
@@ -769,7 +770,7 @@ public final class BienenHeftScreen extends Screen {
 
     private void handleExportClick(InputWithModifiers input) {
         try {
-            String rank = getBeeRank(BienenHeft.getTotalBienchen());
+            String rank = ProgressStats.rankStatusFor(BienenHeft.getTotalStars()).displayName();
             Path saved = BienenHeft.exportSummaryText(rank);
             exportStatusError = false;
             exportStatusMsg = "Gespeichert: config/buchstabierbiene/" + saved.getFileName();
@@ -864,13 +865,15 @@ public final class BienenHeftScreen extends Screen {
         BeeSprite.drawBee(g, pageX + 16, pageY + 7, 2, happyBee);
         g.text(this.font, "Mein Bienen-Heft", pageX + 52, pageY + 11, INK, false);
 
-        int bees = BienenHeft.getTotalBienchen();
+        int stars = BienenHeft.getTotalStars();
         int masteredCount = BienenHeft.getMasteredWords().size();
         int todayCount = BienenHeft.getPracticedTodayCount();
-        String rank = getBeeRank(bees);
+        ProgressStats.RankStatus rankStatus = ProgressStats.rankStatusFor(stars);
+        String rank = rankStatus.displayName();
+        String starWord = (stars == 1) ? "Stern" : "Sterne";
         String statsLine = masteredCount > 0
-            ? bees + " Bienchen · " + masteredCount + " gemeistert"
-            : bees + " Bienchen gesammelt";
+            ? stars + " " + starWord + " ★ · " + masteredCount + " gemeistert"
+            : stars + " " + starWord + " ★ gesammelt";
         if (todayCount > 0) {
             statsLine += " · Heute: " + todayCount;
         }
@@ -892,10 +895,9 @@ public final class BienenHeftScreen extends Screen {
             (showRanks || rankHover) ? 0xFFB45309 : 0xFFD97706);
         g.text(this.font, rank, pillX + (pillW - this.font.width(rank)) / 2, pillY + 4, 0xFF92400E, false);
 
-        int[] rankRange = getRankBounds(bees);
         g.fill(pillX + 1, barY, pillX + pillW - 1, barY + 4, 0xFFE8D8B5);
-        float progress = (rankRange[1] <= rankRange[0]) ? 1.0f
-            : Math.min(1.0f, Math.max(0.08f, (float) (bees - rankRange[0]) / (rankRange[1] - rankRange[0])));
+        float progress = (rankStatus.nextGoal() <= rankStatus.currentFloor()) ? 1.0f
+            : Math.min(1.0f, Math.max(0.08f, (float) (stars - rankStatus.currentFloor()) / (rankStatus.nextGoal() - rankStatus.currentFloor())));
         int fillW = Math.max(2, Math.round((pillW - 2) * progress));
         g.fill(pillX + 1, barY, pillX + 1 + fillW, barY + 4, 0xFFF59E0B);
 
@@ -921,7 +923,7 @@ public final class BienenHeftScreen extends Screen {
         if (showHelp) {
             renderHelpPage(g, listY, listH);
         } else if (showRanks) {
-            renderRanksPage(g, listY, listH, bees);
+            renderRanksPage(g, listY, listH, stars);
         } else if (practicing != null) {
             renderPracticeView(g, listY, listH);
         } else if (inClozeSession) {
@@ -929,7 +931,7 @@ public final class BienenHeftScreen extends Screen {
         } else if (activeTab == HeftTab.TRAINING) {
             renderTrainingTab(g, mouseX, mouseY, listY, listH);
         } else if (activeTab == HeftTab.PROGRESS) {
-            renderProgressTab(g, mouseX, mouseY, listY, listH, bees, rank, rankRange);
+            renderProgressTab(g, mouseX, mouseY, listY, listH, stars, rankStatus);
         } else {
             renderWordList(g, mouseX, mouseY, listY, listH);
         }
@@ -994,10 +996,9 @@ public final class BienenHeftScreen extends Screen {
 
         // Hover tooltip on rank pill showing progress toward next rank
         if (rankHover) {
-            String nextRank = getNextRankName(bees);
-            String tip = (nextRank == null)
-                ? "Goldene Biene! (Klick für alle 8 Ränge)"
-                : "Noch " + Math.max(1, rankRange[1] - bees) + " ★ bis „" + nextRank + "“ (Klick = alle Ränge)";
+            int missing = Math.max(1, rankStatus.nextGoal() - stars);
+            String rawTip = "Noch " + missing + " ★ bis „" + rankStatus.nextDisplayName() + "“ (Klick für alle 12 Ränge)";
+            String tip = this.font.plainSubstrByWidth(rawTip, Math.max(120, this.width - 22));
             int tw = this.font.width(tip) + 10;
             int tx = Math.min(this.width - tw - 6, Math.max(6, pillX + pillW - tw));
             int ty = barY + 7;
@@ -1006,37 +1007,32 @@ public final class BienenHeftScreen extends Screen {
         }
     }
 
-    private static final String[] ALL_RANK_NAMES = {
-        "Kleine Biene", "Honigsammler", "Wort-Bienchen", "Honig-Profi",
-        "Super-Biene", "Waben-Meister", "Schreib-Champion", "Goldene Biene"
-    };
-    private static final int[] ALL_RANK_GOALS = {0, 10, 30, 75, 150, 300, 600, 1000};
-
-    private void renderRanksPage(GuiGraphicsExtractor g, int topY, int areaH, int bees) {
+    private void renderRanksPage(GuiGraphicsExtractor g, int topY, int areaH, int stars) {
         int left = marginX + 8;
         int right = pageX + pageW - 10;
         int totalW = right - left;
 
-        g.text(this.font, "Dein Bienenstock-Weg (8 Ränge)", left, topY + 3, 0xFF92400E, false);
-        String starInfo = bees + " ★ gesammelt";
-        g.text(this.font, starInfo, right - this.font.width(starInfo), topY + 3, TIP_GREEN, false);
-        g.fill(left, topY + 14, right, topY + 15, RULE_LINE);
+        g.text(this.font, "Dein Bienenstock-Weg (12 Ränge)", left, topY + 2, 0xFF92400E, false);
+        String starInfo = stars + " ★ gesammelt";
+        g.text(this.font, starInfo, right - this.font.width(starInfo), topY + 2, TIP_GREEN, false);
+        g.fill(left, topY + 13, right, topY + 14, RULE_LINE);
 
-        int currentIdx = 0;
-        for (int i = 0; i < ALL_RANK_GOALS.length; i++) {
-            if (bees >= ALL_RANK_GOALS[i]) currentIdx = i;
-        }
+        ProgressStats.RankStatus status = ProgressStats.rankStatusFor(stars);
+        int currentIdx = status.baseIndex();
+        int rankCount = ProgressStats.RANK_NAMES.length;
+        int rowsPerCol = 6;
 
-        int gapX = 8;
+        int gapX = 6;
+        int gapY = 2;
         int colW = (totalW - gapX) / 2;
-        int rowH = 26;
-        int gridTop = topY + 20;
+        int rowH = 21;
+        int gridTop = topY + 16;
 
-        for (int i = 0; i < ALL_RANK_NAMES.length; i++) {
-            int col = i / 4;
-            int row = i % 4;
+        for (int i = 0; i < rankCount; i++) {
+            int col = i / rowsPerCol;
+            int row = i % rowsPerCol;
             int cx = left + col * (colW + gapX);
-            int cy = gridTop + row * (rowH + 4);
+            int cy = gridTop + row * (rowH + gapY);
 
             boolean reached = i < currentIdx;
             boolean current = i == currentIdx;
@@ -1046,16 +1042,20 @@ public final class BienenHeftScreen extends Screen {
 
             String badge = reached ? "✓" : (current ? "★" : String.valueOf(i + 1));
             int badgeColor = reached ? TIP_GREEN : (current ? 0xFFB45309 : MUTED_INK);
-            g.text(this.font, badge, cx + 6, cy + 5, badgeColor, false);
+            g.text(this.font, badge, cx + 5, cy + 2, badgeColor, false);
 
-            String name = this.font.plainSubstrByWidth(ALL_RANK_NAMES[i], colW - 22);
-            g.text(this.font, name, cx + 18, cy + 5, (reached || current) ? INK : MUTED_INK, false);
+            String rawName = (current && status.goldenTier() >= 1)
+                ? status.displayName()
+                : ProgressStats.RANK_NAMES[i];
+            int textX = cx + 19;
+            int availTextW = Math.max(24, colW - 23);
+            g.text(this.font, this.font.plainSubstrByWidth(rawName, availTextW), textX, cy + 2, (reached || current) ? INK : MUTED_INK, false);
 
             String sub = current
-                ? (i == ALL_RANK_NAMES.length - 1 ? "Höchster Rang!" : "Du bist hier! (" + bees + "/" + ALL_RANK_GOALS[i + 1] + " ★)")
-                : (reached ? "Geschafft! (" + ALL_RANK_GOALS[i] + " ★)" : "Ab " + ALL_RANK_GOALS[i] + " ★");
+                ? "Du bist hier! (" + stars + "/" + status.nextGoal() + " ★)"
+                : (reached ? "Geschafft!" : "Ab " + ProgressStats.RANK_GOALS[i] + " ★");
             int subColor = current ? 0xFF92400E : (reached ? TIP_GREEN : MUTED_INK);
-            g.text(this.font, this.font.plainSubstrByWidth(sub, colW - 22), cx + 18, cy + 15, subColor, false);
+            g.text(this.font, this.font.plainSubstrByWidth(sub, availTextW), textX, cy + 11, subColor, false);
         }
     }
 
@@ -1081,11 +1081,11 @@ public final class BienenHeftScreen extends Screen {
         g.text(this.font, this.font.plainSubstrByWidth("Schreib ein Wort im Chat richtig oder klick auf Üben ›.", maxW), left + 8, y2 + 11, MUTED_INK, false);
         g.text(this.font, this.font.plainSubstrByWidth("Kurze Denk-Pause zwischen den Waben — 3 volle = Kann ich!", maxW), left + 8, y2 + 21, TIP_GREEN, false);
 
-        // Step 3 (Training tab, clean-chat streak & Tab tip)
+        // Step 3 (Training tab, clean-chat collector & daily start star)
         int y3 = y2 + 34;
-        g.text(this.font, "3. Training, Fortschritt & Bienchen ★:", left, y3, INK, false);
-        g.text(this.font, this.font.plainSubstrByWidth("Im Tab „Training“ warten 5-Satz-Runden (+2 ★) & Regeln!", maxW), left + 8, y3 + 10, 0xFF0369A1, false);
-        g.text(this.font, this.font.plainSubstrByWidth("5 fehlerfreie Nachrichten = +2 ★ · Fortschritt zeigt deinen Weg!", maxW), left + 8, y3 + 20, TIP_GREEN, false);
+        g.text(this.font, "3. Training, Fortschritt & Sterne ★:", left, y3, INK, false);
+        g.text(this.font, this.font.plainSubstrByWidth("Im Tab „Training“ warten 5-Satz-Runden (+1–2 ★) & Regeln!", maxW), left + 8, y3 + 10, 0xFF0369A1, false);
+        g.text(this.font, this.font.plainSubstrByWidth("5 fehlerfreie Nachrichten sammeln = +2 ★ · 1. Übung/Tag = +1 ★!", maxW), left + 8, y3 + 20, TIP_GREEN, false);
 
         // Step 4 (Empowering AI-literacy note: even the bee can make mistakes!)
         int y4 = y3 + 34;
@@ -1100,9 +1100,8 @@ public final class BienenHeftScreen extends Screen {
         int mouseY,
         int listY,
         int listH,
-        int totalBees,
-        String rankName,
-        int[] rankRange
+        int totalStars,
+        ProgressStats.RankStatus rankStatus
     ) {
         dismissRects.clear();
         rowRects.clear();
@@ -1123,7 +1122,7 @@ public final class BienenHeftScreen extends Screen {
         int levelNum = level != null ? level.level() : 1;
         String levelLabel = level != null ? level.label() : LearnerProfile.Level.DISCOVERER.label();
 
-        // 1) y = 0..33 (34px): Tipp-Stufen-Karte
+        // 1) y = 0..33 (34px): Bienenstreifen-Karte (mitwachsende Tipp-Tiefe)
         int levelCardY = listY;
         int levelCardH = 34;
         boolean levelHover = mouseX >= contentLeft && mouseX <= contentRight
@@ -1131,12 +1130,9 @@ public final class BienenHeftScreen extends Screen {
         HoneyUi.drawRoundedBox(g, contentLeft, levelCardY, contentW, levelCardH,
             levelHover ? 0xFFFEF7E0 : 0xFFFFFBF0, 0xFFD97706);
 
-        int combsX = contentLeft + 7;
-        int combsY = levelCardY + 5;
-        for (int c = 0; c < 3; c++) {
-            boolean filled = !adaptive || c < levelNum;
-            drawMiniHoneycombCell(g, combsX + c * 9, combsY, filled);
-        }
+        int stripesX = contentLeft + 7;
+        int stripesY = levelCardY + 4;
+        BeeSprite.drawBeeStripes(g, stripesX, stripesY, adaptive ? levelNum : 3, true);
 
         String modeBadge = adaptive ? "Automatisch" : "Fest gewählt";
         int badgeW = this.font.width(modeBadge) + 10;
@@ -1147,7 +1143,7 @@ public final class BienenHeftScreen extends Screen {
             adaptive ? PROGRESS_STRIPE : 0xFFB89F78);
         g.text(this.font, modeBadge, badgeX + 5, badgeY + 3, adaptive ? 0xFF6B21A8 : 0xFF5C4028, false);
 
-        int titleX = combsX + 30;
+        int titleX = stripesX + 29;
         int maxTitleW = Math.max(40, badgeX - titleX - 6);
         g.text(this.font, this.font.plainSubstrByWidth(levelLabel, maxTitleW), titleX, levelCardY + 5, 0xFF78350F, false);
 
@@ -1165,7 +1161,7 @@ public final class BienenHeftScreen extends Screen {
 
         if (levelHover) {
             progressTooltip = adaptive
-                ? "Deine Tipp-Stufe wächst ganz automatisch mit deinem Schreiben mit!"
+                ? "Deine Bienenstreifen wachsen ganz automatisch mit deinem Schreiben mit!"
                 : "In den Einstellungen kannst du „Mitwachsende Tipps“ einschalten.";
             progressTooltipX = contentLeft + contentW / 2;
             progressTooltipY = levelCardY + 2;
@@ -1205,10 +1201,10 @@ public final class BienenHeftScreen extends Screen {
             String.valueOf(summary.masteredWords()),
             String.valueOf(summary.practicedCount())
         };
-        String[] tileLabels = {"Bienchen", "Fehlerfrei", "Gemeistert", "Geübt"};
+        String[] tileLabels = {"Sterne", "Fehlerfrei", "Gemeistert", "Geübt"};
         int[] tileAccents = {0xFFF59E0B, 0xFF22C55E, PROGRESS_STRIPE, TRAINING_STRIPE};
         String[] tileTips = {
-            "Gesammelte Bienchen ★ durch Schreiben & Üben",
+            "Gesammelte Sterne ★ durch Schreiben & Üben",
             "Fehlerfreie Chat-Nachrichten (ab 3 Wörtern)",
             "Wörter mit 3 vollen Honigwaben (Kann ich!)",
             "Abgeschlossene Honigrunden & Wort-Übungen"
@@ -1240,14 +1236,14 @@ public final class BienenHeftScreen extends Screen {
         HoneyUi.drawRoundedBox(g, contentLeft, chartY, contentW, chartH, 0xFFFFFBF0, 0xFFDCCCAE);
 
         if (progressRange == ProgressStats.Range.ALL_TIME) {
-            renderAllTimeMilestoneCard(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, totalBees, rankName, rankRange);
+            renderAllTimeMilestoneCard(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, totalStars, rankStatus);
         } else {
             renderHoneyBarChart(g, mouseX, mouseY, contentLeft, contentRight, contentW, chartY, summary);
         }
 
         // 5) y = 144..155 (11px): Ermutigender Fußsatz
         boolean anyLifetime = BienenHeft.getTotalActiveDays() > 0
-            || totalBees > 0
+            || totalStars > 0
             || !BienenHeft.getPracticeWords().isEmpty()
             || !BienenHeft.getMasteredWords().isEmpty();
         String footer = ProgressStats.encouragingFooter(progressRange, summary, levelNum, anyLifetime);
@@ -1366,29 +1362,26 @@ public final class BienenHeftScreen extends Screen {
         int contentRight,
         int contentW,
         int chartY,
-        int totalBees,
-        String rankName,
-        int[] rankRange
+        int totalStars,
+        ProgressStats.RankStatus rankStatus
     ) {
         int innerLeft = contentLeft + 8;
         int innerRight = contentRight - 8;
         int innerW = innerRight - innerLeft;
 
-        String leftHead = "Rang: " + rankName;
-        String nextRank = getNextRankName(totalBees);
-        String rightHead = (nextRank == null)
-            ? "Höchster Rang erreicht! ★"
-            : "Noch " + Math.max(1, rankRange[1] - totalBees) + " ★ bis " + nextRank;
+        String leftHead = "Rang: " + rankStatus.displayName();
+        int missing = Math.max(1, rankStatus.nextGoal() - totalStars);
+        String rightHead = "Noch " + missing + " ★ bis " + rankStatus.nextDisplayName();
         int rightHeadW = this.font.width(rightHead);
         g.text(this.font, this.font.plainSubstrByWidth(leftHead, Math.max(40, innerW - rightHeadW - 8)),
             innerLeft, chartY + 5, 0xFF78350F, false);
         g.text(this.font, rightHead, innerRight - rightHeadW, chartY + 5,
-            nextRank == null ? TIP_GREEN : MUTED_INK, false);
+            rankStatus.goldenTier() >= 1 ? TIP_GREEN : MUTED_INK, false);
 
         int barY = chartY + 16;
         g.fill(innerLeft, barY, innerRight, barY + 6, 0xFFE8D8B5);
-        float progress = (rankRange[1] <= rankRange[0]) ? 1.0f
-            : Math.min(1.0f, Math.max(0.06f, (float) (totalBees - rankRange[0]) / (rankRange[1] - rankRange[0])));
+        float progress = (rankStatus.nextGoal() <= rankStatus.currentFloor()) ? 1.0f
+            : Math.min(1.0f, Math.max(0.06f, (float) (totalStars - rankStatus.currentFloor()) / (rankStatus.nextGoal() - rankStatus.currentFloor())));
         int fillW = Math.max(4, Math.round(innerW * progress));
         g.fill(innerLeft, barY, innerLeft + fillW, barY + 6, 0xFFF59E0B);
         g.fill(innerLeft, barY, innerLeft + fillW, barY + 2, 0xFFFBBF24);
@@ -1404,7 +1397,7 @@ public final class BienenHeftScreen extends Screen {
 
         String[] pillTexts = {
             activeDays + (activeDays == 1 ? " Lerntag" : " Lerntage"),
-            masteredRules + (masteredRules == 1 ? " Regel ★" : " Regeln ★"),
+            masteredRules + (masteredRules == 1 ? " Regel ✦" : " Regeln ✦"),
             improvedWords + " verbessert"
         };
         int[] pillBgs = {0xFFFEF3C7, TIP_CARD_BG, 0xFFEDF7EE};
@@ -1457,7 +1450,7 @@ public final class BienenHeftScreen extends Screen {
             trainingFilterRects.add(new FilterHitRect(fx, filterY, fw, filterH, f));
             fx += fw + 4;
         }
-        String legend = "3 Waben → ★ Meisterwabe";
+        String legend = "3 Waben → ✦ Meisterwabe";
         int lw = this.font.width(legend);
         int legendX = pageX + pageW - 10 - lw;
         if (legendX >= fx + 4) {
@@ -1595,7 +1588,7 @@ public final class BienenHeftScreen extends Screen {
                 // Line 1 (top): optional small blue dot (chat-prioritized or mastered review) + rule.title() left + honeycombs or Fancy Meisterwabe right
                 int badgeLeftX;
                 if (mastered) {
-                    String prestigeLbl = "★" + prestige;
+                    String prestigeLbl = "✦" + prestige;
                     int pLblW = this.font.width(prestigeLbl);
                     int pTotalW = 9 + 2 + pLblW;
                     badgeLeftX = cx + cardW - pTotalW - 5;
@@ -1603,8 +1596,8 @@ public final class BienenHeftScreen extends Screen {
                     g.text(this.font, prestigeLbl, badgeLeftX + 11, cy + 4, (onCooldown && !needsReview) ? 0xFF92400E : 0xFF0369A1, false);
                     if (mouseX >= badgeLeftX - 2 && mouseX <= badgeLeftX + pTotalW + 2 && mouseY >= cy + 1 && mouseY <= cy + 13) {
                         combTooltip = onCooldown
-                            ? "Meisterwabe ★" + prestige + " · ★" + (prestige + 1) + " in " + BienenHeft.formatCooldown(remCd)
-                            : "Meisterwabe ★" + prestige + " — bereit für ★" + (prestige + 1) + " (5/6 → +2 ★)!";
+                            ? "Meisterwabe ✦" + prestige + " · ✦" + (prestige + 1) + " in " + BienenHeft.formatCooldown(remCd)
+                            : "Meisterwabe ✦" + prestige + " — bereit für ✦" + (prestige + 1) + " (5/6 → +2 ★)!";
                     }
                 } else {
                     badgeLeftX = cx + cardW - miniTotalW - 5;
@@ -1643,7 +1636,7 @@ public final class BienenHeftScreen extends Screen {
                     if (mouseX >= rx - 2 && mouseX <= cx + cardW - 2 && mouseY >= cy + 13 && mouseY <= cy + 24) {
                         combTooltip = onCooldown
                             ? "Im Chat wieder begegnet — schau es dir gern nochmal an! (Upgrade in " + BienenHeft.formatCooldown(remCd) + ")"
-                            : "Im Chat wieder begegnet — schau es dir gern nochmal an! (Upgrade auf ★" + (prestige + 1) + " bereit!)";
+                            : "Im Chat wieder begegnet — schau es dir gern nochmal an! (Upgrade auf ✦" + (prestige + 1) + " bereit!)";
                     }
                     rightIndicatorLeft = rx;
                 } else if (onCooldown) {
@@ -1733,7 +1726,7 @@ public final class BienenHeftScreen extends Screen {
             int stepX;
             if (level >= BienenHeft.RULE_MASTERY_GOAL) {
                 int prestige = BienenHeft.getRulePrestigeLevel(clozeSingleRuleId);
-                String pLbl = "★" + prestige;
+                String pLbl = "✦" + prestige;
                 drawFancyPrestigeComb(g, combsX, listY + 3);
                 g.text(this.font, pLbl, combsX + 11, headerY, 0xFF0369A1, false);
                 stepX = combsX + 11 + this.font.width(pLbl) + 8;
@@ -1867,7 +1860,7 @@ public final class BienenHeftScreen extends Screen {
             if (level >= BienenHeft.RULE_MASTERY_GOAL) {
                 int prestige = BienenHeft.getRulePrestigeLevel(clozeSingleRuleId);
                 drawFancyPrestigeComb(g, combsX, cardY + 15);
-                g.text(this.font, "★" + prestige, combsX + 12, cardY + 16, 0xFF0369A1, false);
+                g.text(this.font, "✦" + prestige, combsX + 12, cardY + 16, 0xFF0369A1, false);
             } else {
                 for (int c = 0; c < 3; c++) {
                     drawHoneycombCell(g, combsX + c * 12, cardY + 15, c < level);
@@ -2176,7 +2169,7 @@ public final class BienenHeftScreen extends Screen {
                     rHover ? 0xFFD97706 : 0xFFE2CCA2);
                 g.text(this.font, retryLbl, rx + 5, ry + 5, rHover ? 0xFF92400E : 0xFF7C5A32, false);
                 if (rHover) {
-                    hoveredCooldownTip = "Nochmal üben (deine Bienchen bleiben!)";
+                    hoveredCooldownTip = "Nochmal üben (deine Sterne bleiben!)";
                     hoveredCooldownX = rx + rw / 2;
                     hoveredCooldownY = ry;
                 }
@@ -2348,30 +2341,6 @@ public final class BienenHeftScreen extends Screen {
             g.fill(x + 1, y + 5, x + 6, y + 6, 0xFFD97706);
             g.fill(x + 2, y + 2, x + 3, y + 3, 0xFFFEF08A);
         }
-    }
-
-    private static int getRankIndex(int bees) {
-        int idx = 0;
-        for (int i = 0; i < ALL_RANK_GOALS.length; i++) {
-            if (bees >= ALL_RANK_GOALS[i]) idx = i;
-        }
-        return idx;
-    }
-
-    private static String getBeeRank(int bees) {
-        return ALL_RANK_NAMES[getRankIndex(bees)];
-    }
-
-    private static int[] getRankBounds(int bees) {
-        int idx = getRankIndex(bees);
-        int min = ALL_RANK_GOALS[idx];
-        int max = (idx + 1 < ALL_RANK_GOALS.length) ? ALL_RANK_GOALS[idx + 1] : min;
-        return new int[]{min, max};
-    }
-
-    private static String getNextRankName(int bees) {
-        int idx = getRankIndex(bees);
-        return (idx + 1 < ALL_RANK_NAMES.length) ? ALL_RANK_NAMES[idx + 1] : null;
     }
 
     @Override

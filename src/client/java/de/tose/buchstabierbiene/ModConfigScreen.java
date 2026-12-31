@@ -202,7 +202,7 @@ public final class ModConfigScreen extends Screen {
 
         this.addRenderableWidget(new HoneyUi.HoneyButton(
             leftX, footerY, heftW, footerH,
-            Component.literal("Mein Bienen-Heft (" + BienenHeft.getTotalBienchen() + " ★)"),
+            Component.literal("Mein Bienen-Heft (" + BienenHeft.getTotalStars() + " ★)"),
             HoneyUi.ButtonStyle.SECONDARY,
             () -> {
                 confirmResetProfile = false;
@@ -277,16 +277,21 @@ public final class ModConfigScreen extends Screen {
         int dx = leftX + (fullW - this.font.width(desc)) / 2;
         graphics.text(this.font, desc, dx, strictDescY, HoneyUi.TEXT_SUBTITLE, false);
 
-        // Warm status badge for adaptive scaffolding level (never shows percentages or grades!)
+        // Warm status badge for adaptive scaffolding level ("Bienenstreifen", never shows percentages or grades!)
         ModConfig cfg = ModConfig.get();
         int badgeBorder = cfg.adaptiveScaffolding ? HoneyUi.BORDER_ON_CARD : HoneyUi.BORDER_SUBTLE;
         HoneyUi.drawRoundedBox(graphics, adaptStatusX, adaptY, adaptStatusW, adaptH, HoneyUi.CARD_BG, badgeBorder);
-        String statusText = cfg.adaptiveScaffolding
-            ? LearnerProfileStore.level().label()
-            : "Alle Tipps dauerhaft aktiv";
-        String fitStatus = this.font.plainSubstrByWidth(statusText, Math.max(20, adaptStatusW - 10));
-        int statusColor = cfg.adaptiveScaffolding ? HoneyUi.TEXT_MINT : HoneyUi.TEXT_SUBTITLE;
-        graphics.centeredText(this.font, fitStatus, adaptStatusX + adaptStatusW / 2, adaptY + (adaptH - 8) / 2, statusColor);
+        if (cfg.adaptiveScaffolding) {
+            var level = LearnerProfileStore.level();
+            String shortText = this.font.plainSubstrByWidth(level.shortName(), Math.max(20, adaptStatusW - 38));
+            int contentW = 24 + 5 + this.font.width(shortText);
+            int startContentX = adaptStatusX + Math.max(4, (adaptStatusW - contentW) / 2);
+            BeeSprite.drawBeeStripes(graphics, startContentX, adaptY + (adaptH - 10) / 2, level.level(), false);
+            graphics.text(this.font, shortText, startContentX + 29, adaptY + (adaptH - 8) / 2, HoneyUi.TEXT_MINT, false);
+        } else {
+            String fitStatus = this.font.plainSubstrByWidth("Alle Tipps dauerhaft aktiv", Math.max(20, adaptStatusW - 10));
+            graphics.centeredText(this.font, fitStatus, adaptStatusX + adaptStatusW / 2, adaptY + (adaptH - 8) / 2, HoneyUi.TEXT_SUBTITLE);
+        }
 
         // Crisp hover explanation above the adaptive scaffolding toggle
         if (adaptiveToggleBtn != null && adaptiveToggleBtn.isHovered()) {

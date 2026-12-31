@@ -36,20 +36,33 @@ public final class BeePraiseToast implements Toast {
     private Toast.Visibility wantedVisibility = Toast.Visibility.SHOW;
 
     public BeePraiseToast(java.util.List<String> words, int firstWordFilledHoneycombs) {
+        this(words, firstWordFilledHoneycombs, words != null ? words.size() : 0);
+    }
+
+    public BeePraiseToast(java.util.List<String> words, int firstWordFilledHoneycombs, int starsAwarded) {
         int count = words.size();
+        int stars = Math.max(0, starsAwarded);
         String first = words.get(0);
         this.filledHoneycombs = Math.max(0, Math.min(BienenHeft.MASTERY_GOAL, firstWordFilledHoneycombs));
         this.showCombs = (count == 1);
 
         if (count == 1) {
             this.title = "Prima! „" + first + "“ richtig!";
-            this.subtitle = (this.filledHoneycombs >= BienenHeft.MASTERY_GOAL)
-                ? "Alle 3 Waben voll! +1 ★"
-                : "+1 Wabe · +1 ★";
+            if (this.filledHoneycombs >= BienenHeft.MASTERY_GOAL) {
+                this.subtitle = stars > 0
+                    ? "Alle 3 Waben voll! +" + stars + " ★"
+                    : "+1 Wabe · Alle 3 voll!";
+            } else {
+                this.subtitle = stars > 0
+                    ? "+1 Wabe · +" + stars + " ★"
+                    : "+1 Wabe";
+            }
         } else {
             int extra = count - 1;
             this.title = "Prima! „" + first + "“ +" + extra + (extra == 1 ? " weiteres!" : " weitere!");
-            this.subtitle = "+" + count + " Waben · +" + count + " ★";
+            this.subtitle = stars > 0
+                ? "+" + count + " Waben · +" + stars + " ★"
+                : "+" + count + " Waben";
         }
 
         Font font = Minecraft.getInstance().font;
@@ -78,12 +91,12 @@ public final class BeePraiseToast implements Toast {
     public static BeePraiseToast forLevelUp(int newLevel) {
         if (newLevel == 2) {
             return new BeePraiseToast(
-                "Klasse! Deine Biene zeigt neue Tipps!",
-                "Jetzt auch für knifflige Wort-Paare"
+                "Klasse! Du hast 2 Bienenstreifen!",
+                "Jetzt auch Tipps für knifflige Wort-Paare"
             );
         }
         return new BeePraiseToast(
-            "Stark! Du bist jetzt Sprach-Profi!",
+            "Stark! Alle 3 Bienenstreifen!",
             "Deine Biene zeigt dir jetzt alle Feinheiten"
         );
     }

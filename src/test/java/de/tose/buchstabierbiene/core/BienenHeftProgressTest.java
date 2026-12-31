@@ -231,19 +231,40 @@ class BienenHeftProgressTest {
         assertTrue(export.contains("7 Tage"), "Export must include 7 Tage row");
         assertTrue(export.contains("30 T."), "Export must include 30 T. row");
         assertTrue(export.contains("12 Mon."), "Export must include 12 Mon. row");
+        assertTrue(export.contains("Sterne"), "Export must use unified 'Sterne' terminology");
+        assertFalse(export.contains("Bienchen"), "Export must no longer use legacy 'Bienchen' terminology");
         assertTrue(export.contains("Honig-Woche"), "Export must include Honig-Woche bar chart");
         assertTrue(export.contains("LOB-IDEEN"), "Export must include LOB-IDEEN section for parents");
         assertTrue(export.contains("Ruhetag"), "Export must gently label rest days as Ruhetag");
         assertTrue(export.contains("Abenteuer"), "Export praise ideas should celebrate concrete mastered words");
-        assertTrue(export.contains("Stufe 2"), "Export praise ideas should celebrate current scaffolding level");
+        assertTrue(export.contains("2 Bienenstreifen"), "Export praise ideas should celebrate current Bienenstreifen level");
         assertNoNegativeLanguage(export);
 
-        // Also check completely empty export stays warm and positive
+        // Check encouragingFooter singular/plural star phrasing ("1 Stern" vs "3 Sterne")
+        Map<String, ProgressStats.DailyProgress> oneStarMap = Map.of(today.toString(), day(1, 0, 0, 0, 0, 0, 1));
+        String oneStarFooter = ProgressStats.encouragingFooter(
+            ProgressStats.Range.WEEK_7D, ProgressStats.summarizeWeek(oneStarMap, today), 1, true
+        );
+        assertTrue(oneStarFooter.contains("1 Stern"), "Singular star footer must say '1 Stern', got: " + oneStarFooter);
+        assertFalse(oneStarFooter.contains("Bienchen"));
+        assertNoNegativeLanguage(oneStarFooter);
+
+        Map<String, ProgressStats.DailyProgress> threeStarsMap = Map.of(today.toString(), day(3, 0, 0, 0, 0, 0, 1));
+        String threeStarsFooter = ProgressStats.encouragingFooter(
+            ProgressStats.Range.WEEK_7D, ProgressStats.summarizeWeek(threeStarsMap, today), 1, true
+        );
+        assertTrue(threeStarsFooter.contains("3 Sterne"), "Plural star footer must say '3 Sterne', got: " + threeStarsFooter);
+        assertFalse(threeStarsFooter.contains("Bienchen"));
+        assertNoNegativeLanguage(threeStarsFooter);
+
+        // Also check completely empty export stays warm, uses Sterne, and stays positive
         String emptyExport = ProgressStats.buildExportProgressSection(
             Map.of(), today, 0, 0, 0, 0, 0, 0, List.of(), LearnerProfile.Level.DISCOVERER, false
         );
         assertTrue(emptyExport.contains("LOB-IDEEN"));
         assertTrue(emptyExport.contains("Ruhetag"));
+        assertTrue(emptyExport.contains("Sterne"));
+        assertFalse(emptyExport.contains("Bienchen"));
         assertNoNegativeLanguage(emptyExport);
     }
 

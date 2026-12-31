@@ -22,6 +22,88 @@ import java.util.Map;
 public final class ProgressStats {
     private static final DateTimeFormatter DAY_MONTH_FMT = DateTimeFormatter.ofPattern("dd.MM.");
 
+    public static final String[] RANK_NAMES = {
+        "Kleine Biene",
+        "Nektarsucher",
+        "Honigsammler",
+        "Wort-Entdecker",
+        "Blütenflieger",
+        "Satz-Baumeister",
+        "Super-Biene",
+        "Honig-Profi",
+        "Waben-Meister",
+        "Silberbiene",
+        "Schreib-Champion",
+        "Goldene Biene"
+    };
+
+    public static final int[] RANK_GOALS = { 0, 6, 16, 30, 50, 75, 110, 155, 210, 280, 360, 450 };
+
+    public static final int GOLDEN_PRESTIGE_STEP = 100;
+
+    private static final String[] ROMAN_NUMERALS = {
+        "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"
+    };
+
+    public record RankStatus(
+        int baseIndex,
+        String displayName,
+        String nextDisplayName,
+        int currentFloor,
+        int nextGoal,
+        int goldenTier
+    ) {}
+
+    /**
+     * Computes the child's current beehive rank, progress bounds, and endless Golden Bee prestige tier
+     * (from 450 ★ onward: Goldene Biene, Goldene Biene II, ..., Goldene Biene X, Goldene Biene 11, ...).
+     */
+    public static RankStatus rankStatusFor(int stars) {
+        int clamped = Math.max(0, stars);
+        int lastIdx = RANK_GOALS.length - 1;
+        int goldenStart = RANK_GOALS[lastIdx];
+
+        if (clamped >= goldenStart) {
+            int goldenTier = 1 + (clamped - goldenStart) / GOLDEN_PRESTIGE_STEP;
+            int currentFloor = goldenStart + (goldenTier - 1) * GOLDEN_PRESTIGE_STEP;
+            int nextGoal = currentFloor + GOLDEN_PRESTIGE_STEP;
+            return new RankStatus(
+                lastIdx,
+                goldenTierName(goldenTier),
+                goldenTierName(goldenTier + 1),
+                currentFloor,
+                nextGoal,
+                goldenTier
+            );
+        }
+
+        int idx = 0;
+        for (int i = 0; i < lastIdx; i++) {
+            if (clamped >= RANK_GOALS[i]) {
+                idx = i;
+            }
+        }
+        return new RankStatus(
+            idx,
+            RANK_NAMES[idx],
+            RANK_NAMES[idx + 1],
+            RANK_GOALS[idx],
+            RANK_GOALS[idx + 1],
+            0
+        );
+    }
+
+    private static String goldenTierName(int tier) {
+        String base = RANK_NAMES[RANK_NAMES.length - 1];
+        if (tier <= 1) {
+            return base;
+        }
+        if (tier < ROMAN_NUMERALS.length) {
+            return base + " " + ROMAN_NUMERALS[tier];
+        }
+        return base + " " + tier;
+    }
+
     private ProgressStats() {}
 
     /** Per-day positive learning counters stored in {@code heft.json} under ISO-8601 date keys. */
@@ -353,7 +435,9 @@ public final class ProgressStats {
             return "Sprach-Profi! Du schreibst schon richtig sicher und flott!";
         }
         if (summary.beesEarned() >= 1) {
-            return "Prima! " + summary.beesEarned() + " Bienchen gesammelt — weiter so!";
+            return summary.beesEarned() == 1
+                ? "Prima! 1 Stern ★ gesammelt — weiter so!"
+                : "Prima! " + summary.beesEarned() + " Sterne ★ gesammelt — weiter so!";
         }
         return "Jede kleine Übung bringt dich weiter — schön, dass du da bist!";
     }
@@ -393,7 +477,7 @@ public final class ProgressStats {
         sb.append("--------------------------------------------------\n");
         sb.append("DEIN FORTSCHRITT (7 Tage · 30 Tage · 12 Monate)\n");
         sb.append("--------------------------------------------------\n");
-        sb.append("Zeitraum | Tage | Bienchen | Fehlerfrei | Gemeistert | Geübt\n");
+        sb.append("Zeitraum | Tage | Sterne ★ | Fehlerfrei | Gemeistert | Geübt\n");
         sb.append("---------+------+----------+------------+------------+------\n");
         appendSummaryRow(sb, "7 Tage", week.activeDays(), week.beesEarned(), week.cleanMessages(), week.masteredWords(), week.practicedCount());
         appendSummaryRow(sb, "30 T.", month.activeDays(), month.beesEarned(), month.cleanMessages(), month.masteredWords(), month.practicedCount());
@@ -484,9 +568,9 @@ public final class ProgressStats {
 
         if (currentLevel != null && adaptiveEnabled) {
             String levelPraise = switch (currentLevel) {
-                case DISCOVERER -> "„Auf Stufe 1 (Basis-Entdecker) sammelst du in Ruhe Sicherheit bei wichtigen Alltagswörtern — prima Start!“";
-                case PRACTICED -> "„Du bist schon auf Stufe 2 (Sicherer Schreiber) und meisterst jetzt auch knifflige Wortpaare!“";
-                case LANGUAGE_PRO -> "„Stufe 3 (Sprach-Profi)! Du schreibst so sicher, dass die Biene dir schon alle feinen Deutsch-Tipps zutraut!“";
+                case DISCOVERER -> "„Mit deinem 1. Bienenstreifen (Basis-Entdecker) sammelst du in Ruhe Sicherheit bei wichtigen Alltagswörtern — prima Start!“";
+                case PRACTICED -> "„Du trägst schon 2 Bienenstreifen (Sicherer Schreiber) und meisterst jetzt auch knifflige Wortpaare!“";
+                case LANGUAGE_PRO -> "„Alle 3 Bienenstreifen (Sprach-Profi)! Du schreibst so sicher, dass die Biene dir schon alle feinen Deutsch-Tipps zutraut!“";
             };
             ideas.add(levelPraise);
         } else if (ideas.size() < 2) {
@@ -494,7 +578,7 @@ public final class ProgressStats {
         }
 
         if (ideas.size() < 2) {
-            ideas.add("„Ein kurzes gemeinsames Freuen über neue Bienchen und gemeisterte Wörter motiviert am allermeisten!“");
+            ideas.add("„Ein kurzes gemeinsames Freuen über neue Sterne ★ und gemeisterte Wörter motiviert am allermeisten!“");
         }
         return ideas.size() > 4 ? ideas.subList(0, 4) : ideas;
     }

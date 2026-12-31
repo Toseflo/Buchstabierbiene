@@ -28,14 +28,17 @@ public final class BienenHeft {
     public static final int MASTERY_GOAL = 3;
     public static final int RULE_MASTERY_GOAL = 3;
     public static final int CLEAN_STREAK_GOAL = 5;
+    public static final int MAX_CLEAN_STREAK_REWARDS_PER_DAY = 3;
+    public static final int MAX_WORD_EFFORT_BEES_PER_DAY = 2;
+    public static final int WORD_EFFORT_GOAL = 3;
+    public static final int WORD_MASTERY_BONUS_STARS = 2;
     public static final int MAX_WORD_MASTERY_BEES_PER_DAY = 3;
     public static final int MAX_CHAT_MASTERY_BEES_PER_DAY = 5;
     public static final int MAX_REWARDED_CLOZE_ROUNDS_PER_DAY = 6;
-    private static final long CLEAN_STREAK_COOLDOWN_MS = 5 * 60_000L; // 5 min cooldown between clean-streak celebrations
+    private static final long CLEAN_STREAK_COOLDOWN_MS = 5 * 60_000L; // 5 min cooldown between clean-chat celebrations
 
-    private static int cleanMessageStreak = 0;
-    private static long lastCleanStreakMs = 0L;
     private static int lastPracticeBeesAwarded = 0;
+    private static int lastChatMasteryStarsAwarded = 0;
 
     /** Spaced-repetition cooldown: 0s for 1st honeycomb, 15 min for 2nd, 12 hours for final 3rd honeycomb! */
     public static long requiredCooldownMs(WordEntry entry) {
@@ -120,8 +123,14 @@ public final class BienenHeft {
         String lastPracticeDate = "";
         int practicedToday = 0;
         int wordMasteryBeesToday = 0;
+        int wordPracticeEffortProgress = 0;
+        int wordPracticeEffortBeesToday = 0;
         int chatMasteryBeesToday = 0;
         int rewardedTrainingRoundsToday = 0;
+        int cleanMessageStreak = 0;
+        int cleanStreakRewardsToday = 0;
+        long lastCleanStreakMs = 0L;
+        boolean dailyFirstPracticeBonusAwardedToday = false;
         int totalClozeRoundsCompleted = 0;
         int totalCleanMessages = 0;
         int totalImprovedWords = 0;
@@ -183,9 +192,28 @@ public final class BienenHeft {
             data.lastPracticeDate = today;
             data.practicedToday = 0;
             data.wordMasteryBeesToday = 0;
+            data.wordPracticeEffortBeesToday = 0;
             data.chatMasteryBeesToday = 0;
             data.rewardedTrainingRoundsToday = 0;
+            data.cleanStreakRewardsToday = 0;
+            data.dailyFirstPracticeBonusAwardedToday = false;
         }
+    }
+
+    /**
+     * Awards a one-time-per-day "+1 ★" start bonus on the very first completed practice of the day
+     * (100% un-farmable because persisted in {@code heft.json} and reset only on date rollover).
+     */
+    private static int maybeAwardDailyStartStar(ProgressStats.DailyProgress dp) {
+        if (!data.dailyFirstPracticeBonusAwardedToday) {
+            data.dailyFirstPracticeBonusAwardedToday = true;
+            data.totalBienchen += 1;
+            if (dp != null) {
+                dp.beesEarned += 1;
+            }
+            return 1;
+        }
+        return 0;
     }
 
     private static void incrementPracticedToday() {
@@ -281,6 +309,7 @@ public final class BienenHeft {
      * {@link #MAX_CHAT_MASTERY_BEES_PER_DAY} per day) until mastered (3x).
      */
     public static synchronized List<String> checkMasteredInSentMessage(String message, Set<String> excludeWords) {
+        lastChatMasteryStarsAwarded = 0;
         if (message == null || message.isBlank() || data.entries.isEmpty()) {
             return List.of();
         }
@@ -324,6 +353,7 @@ public final class BienenHeft {
                         data.totalBienchen += 1;
                         data.chatMasteryBeesToday++;
                         dp.beesEarned += 1;
+                        lastChatMasteryStarsAwarded++;
                     }
                     praised.add(entry.word);
                     changed = true;
@@ -334,6 +364,11 @@ public final class BienenHeft {
             save();
         }
         return praised;
+    }
+
+    /** Returns how many stars (★) were actually awarded by the most recent {@link #checkMasteredInSentMessage} call. */
+    public static synchronized int getLastChatMasteryStarsAwarded() {
+        return lastChatMasteryStarsAwarded;
     }
 
     /**
@@ -413,9 +448,10 @@ public final class BienenHeft {
 
     /**
      * Records a successful voluntary practice attempt inside the Bienen-Heft ("Schau - Merk - Tipp!").
-     * Anti-farming: fills honeycombs (up to 3/3) without awarding per-step Bienchen on honeycombs 1 & 2,
-     * and grants a small capped mastery bonus (+1 ★, max {@link #MAX_WORD_MASTERY_BEES_PER_DAY}/day)
-     * only when a word reaches full mastery (3/3).
+     * Anti-farming:
+     * - Every 3 practiced word honeycombs earn +1 ★ effort star (capped at {@link #MAX_WORD_EFFORT_BEES_PER_DAY}/day).
+     * - Reaching full mastery (3/3) grants +{@link #WORD_MASTERY_BONUS_STARS} ★ (capped at {@link #MAX_WORD_MASTERY_BEES_PER_DAY}/day).
+     * - First completed practice of the day also grants the +1 ★ daily start star.
      *
      * @return remaining cooldown seconds (>0) if practiced too recently, or 0 on success
      */
@@ -439,15 +475,29 @@ public final class BienenHeft {
         entry.lastBeeMs = now;
         dp.wordPractices++;
         data.totalWordPractices++;
+
+        int awarded = 0;
+        data.wordPracticeEffortProgress++;
+        if (data.wordPracticeEffortProgress >= WORD_EFFORT_GOAL) {
+            data.wordPracticeEffortProgress = 0;
+            if (data.wordPracticeEffortBeesToday < MAX_WORD_EFFORT_BEES_PER_DAY) {
+                data.totalBienchen += 1;
+                data.wordPracticeEffortBeesToday++;
+                dp.beesEarned += 1;
+                awarded += 1;
+            }
+        }
         if (entry.isMastered()) {
             dp.masteredWords++;
             if (data.wordMasteryBeesToday < MAX_WORD_MASTERY_BEES_PER_DAY) {
-                data.totalBienchen += 1;
+                data.totalBienchen += WORD_MASTERY_BONUS_STARS;
                 data.wordMasteryBeesToday++;
-                lastPracticeBeesAwarded = 1;
-                dp.beesEarned += 1;
+                dp.beesEarned += WORD_MASTERY_BONUS_STARS;
+                awarded += WORD_MASTERY_BONUS_STARS;
             }
         }
+        awarded += maybeAwardDailyStartStar(dp);
+        lastPracticeBeesAwarded = awarded;
         incrementPracticedToday();
         save();
         return 0;
@@ -458,7 +508,7 @@ public final class BienenHeft {
         return recordPracticeSuccess(correctWord);
     }
 
-    /** Returns how many Bienchen (0 or 1) the most recent {@link #recordPracticeSuccess(String)} call awarded. */
+    /** Returns how many stars (★) the most recent {@link #recordPracticeSuccess(String)} call awarded. */
     public static synchronized int getLastPracticeBeesAwarded() {
         return lastPracticeBeesAwarded;
     }
@@ -470,7 +520,7 @@ public final class BienenHeft {
         }
     }
 
-    /** Moves a mastered word back into Übungswörter (0 honeycombs) while keeping all earned Bienchen! */
+    /** Moves a mastered word back into Übungswörter (0 honeycombs) while keeping all earned stars! */
     public static synchronized void resetWordForPractice(String word) {
         if (word == null) return;
         WordEntry entry = data.entries.get(word.toLowerCase(Locale.GERMAN));
@@ -483,33 +533,39 @@ public final class BienenHeft {
     }
 
     /**
-     * Tracks consecutive error-free chat messages (with >= 3 words).
-     * Every 5 clean messages (with a 5-minute cooldown), awards +2 Bienchen so children
-     * who write carefully without errors are genuinely rewarded!
+     * Collects error-free chat messages (with >= 3 words) without hard-resetting on mistakes!
+     * Every 5 collected clean messages (with a 5-minute cooldown and capped at
+     * {@link #MAX_CLEAN_STREAK_REWARDS_PER_DAY}/day = max. 6 ★/day), awards +2 ★.
+     * Persisted in {@code heft.json} so short sessions keep their progress and restarts cannot exploit it.
      */
     public static synchronized boolean recordSentChatCleanliness(int wordCount, boolean hadAnyIssueOrAssist) {
         if (hadAnyIssueOrAssist) {
-            cleanMessageStreak = 0;
-            return false;
+            return false; // Mistake simply doesn't count — never wipes earlier clean progress!
         }
         if (wordCount < 3) {
-            return false; // Ignore tiny "hi"/"ok" messages without breaking the streak
+            return false; // Ignore tiny "hi"/"ok" messages
         }
+        ensureToday();
         ProgressStats.DailyProgress dp = touchToday();
         dp.cleanMessages++;
         data.totalCleanMessages++;
         boolean rewarded = false;
-        cleanMessageStreak++;
-        if (cleanMessageStreak >= CLEAN_STREAK_GOAL) {
-            long now = System.currentTimeMillis();
-            if (lastCleanStreakMs == 0L || now - lastCleanStreakMs >= CLEAN_STREAK_COOLDOWN_MS) {
-                cleanMessageStreak = 0;
-                lastCleanStreakMs = now;
-                data.totalBienchen += 2;
-                dp.beesEarned += 2;
-                rewarded = true;
+        data.cleanMessageStreak++;
+        if (data.cleanMessageStreak >= CLEAN_STREAK_GOAL) {
+            if (data.cleanStreakRewardsToday < MAX_CLEAN_STREAK_REWARDS_PER_DAY) {
+                long now = System.currentTimeMillis();
+                if (data.lastCleanStreakMs == 0L || now - data.lastCleanStreakMs >= CLEAN_STREAK_COOLDOWN_MS) {
+                    data.cleanMessageStreak = 0;
+                    data.lastCleanStreakMs = now;
+                    data.cleanStreakRewardsToday++;
+                    data.totalBienchen += 2;
+                    dp.beesEarned += 2;
+                    rewarded = true;
+                } else {
+                    data.cleanMessageStreak = CLEAN_STREAK_GOAL;
+                }
             } else {
-                cleanMessageStreak = CLEAN_STREAK_GOAL;
+                data.cleanMessageStreak = 0;
             }
         }
         save();
@@ -630,10 +686,12 @@ public final class BienenHeft {
 
     /**
      * Records a completed 5-sentence (or custom) cloze training round.
-     * Awards +2 ★ for >= 4/5 correct, +1 ★ for 3/5 correct, up to
-     * {@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY} rewarded rounds per day.
+     * No zero-rounds: every completed round awards at least +1 ★ for staying with it
+     * (4–5/5 → +2 ★, 0–3/5 → +1 ★; for <5 sentences: >= 80% → +2 ★, else +1 ★), up to
+     * {@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY} rewarded rounds per day, plus the
+     * one-time-per-day +1 ★ daily start star on the very first practice of the day.
      *
-     * @return number of Bienchen awarded (0, 1, or 2)
+     * @return total number of stars (★) awarded
      */
     public static synchronized int recordClozeRoundCompleted(int correct, int total) {
         ensureToday();
@@ -642,23 +700,24 @@ public final class BienenHeft {
         dp.clozeRounds++;
         incrementPracticedToday();
 
-        int baseBees = 0;
+        int baseStars = 0;
         if (total > 0) {
             if (total >= 5) {
-                if (correct >= 4) baseBees = 2;
-                else if (correct >= 3) baseBees = 1;
+                baseStars = (correct >= 4) ? 2 : 1;
             } else {
-                if (correct * 5 >= total * 4) baseBees = 2;
-                else if (correct * 5 >= total * 3) baseBees = 1;
+                baseStars = (correct * 5 >= total * 4) ? 2 : 1;
             }
         }
 
         int awarded = 0;
-        if (baseBees > 0 && data.rewardedTrainingRoundsToday < MAX_REWARDED_CLOZE_ROUNDS_PER_DAY) {
+        if (baseStars > 0 && data.rewardedTrainingRoundsToday < MAX_REWARDED_CLOZE_ROUNDS_PER_DAY) {
             data.rewardedTrainingRoundsToday++;
-            data.totalBienchen += baseBees;
-            awarded = baseBees;
-            dp.beesEarned += awarded;
+            data.totalBienchen += baseStars;
+            awarded += baseStars;
+            dp.beesEarned += baseStars;
+        }
+        if (total > 0) {
+            awarded += maybeAwardDailyStartStar(dp);
         }
         save();
         return awarded;
@@ -666,10 +725,11 @@ public final class BienenHeft {
 
     /**
      * Records a successful single-rule practice (passing threshold reached on first try).
-     * Fills +1 honeycomb or levels up the unlimited Meisterwabe (★1 → ★2 → ★3 …) once the
+     * Fills +1 honeycomb or levels up the unlimited Meisterwabe (✦1 → ✦2 → ✦3 …) once the
      * spaced-repetition cooldown has elapsed. Awards +1 ★ for levels 1–2 and +2 ★ for reaching
      * the Meisterwabe (level 3) and every further prestige upgrade (level >= 4), against the
-     * daily fair training limit ({@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY}).
+     * daily fair training limit ({@link #MAX_REWARDED_CLOZE_ROUNDS_PER_DAY}), plus the one-time
+     * +1 ★ daily start star on the first practice of the day.
      * Never deducts honeycombs or sets cooldowns on failure (caller only invokes on pass).
      */
     public static synchronized RulePracticeResult recordRulePracticeSuccess(String ruleId) {
@@ -685,9 +745,10 @@ public final class BienenHeft {
         if (remCd > 0) {
             rp.needsReview = false;
             dp.clozeRounds++;
+            int dailyBonus = maybeAwardDailyStartStar(dp);
             incrementPracticedToday();
             save();
-            return new RulePracticeResult(false, 0, remCd, rp.honeycombs, rp.isMastered());
+            return new RulePracticeResult(false, dailyBonus, remCd, rp.honeycombs, rp.isMastered());
         }
 
         rp.honeycombs = Math.max(0, rp.honeycombs) + 1;
@@ -699,9 +760,10 @@ public final class BienenHeft {
         if (data.rewardedTrainingRoundsToday < MAX_REWARDED_CLOZE_ROUNDS_PER_DAY) {
             data.rewardedTrainingRoundsToday++;
             data.totalBienchen += rewardAmount;
-            awarded = rewardAmount;
-            dp.beesEarned += awarded;
+            awarded += rewardAmount;
+            dp.beesEarned += rewardAmount;
         }
+        awarded += maybeAwardDailyStartStar(dp);
         incrementPracticedToday();
         save();
         return new RulePracticeResult(true, awarded, 0, rp.honeycombs, rp.isMastered());
@@ -790,6 +852,11 @@ public final class BienenHeft {
         return data.totalBienchen;
     }
 
+    /** Alias for {@link #getTotalBienchen()} using the unified "Sterne (★)" terminology. */
+    public static synchronized int getTotalStars() {
+        return data.totalBienchen;
+    }
+
     public static synchronized List<WordEntry> getPracticeWords() {
         return data.entries.values().stream()
             .filter(e -> !e.isMastered())
@@ -825,7 +892,11 @@ public final class BienenHeft {
     public static synchronized String buildSummaryText(String rankName, java.time.LocalDate date) {
         List<WordEntry> mastered = getMasteredWords();
         List<WordEntry> practice = getPracticeWords();
-        int bees = data.totalBienchen;
+        int stars = data.totalBienchen;
+        String resolvedRank = (rankName != null && !rankName.isBlank())
+            ? rankName
+            : ProgressStats.rankStatusFor(stars).displayName();
+        String starWord = (stars == 1) ? "Stern" : "Sterne";
         String formattedDate = date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
 
         StringBuilder sb = new StringBuilder();
@@ -837,7 +908,7 @@ public final class BienenHeft {
         int masteredRules = getMasteredRuleCount();
         int clozeRounds = data.totalClozeRoundsCompleted;
 
-        sb.append("Rang: ").append(rankName).append(" (").append(bees).append(" Bienchen gesammelt)\n");
+        sb.append("Rang: ").append(resolvedRank).append(" (").append(stars).append(' ').append(starWord).append(" ★ gesammelt)\n");
         sb.append("Gemeisterte Wörter: ").append(mastered.size())
           .append(" | Aktuelle Übungswörter: ").append(practice.size()).append('\n');
         sb.append("Sprachregeln gemeistert: ").append(masteredRules)
@@ -879,7 +950,7 @@ public final class BienenHeft {
             data.dailyProgress != null ? data.dailyProgress : Map.of(),
             date != null ? date : LocalDate.now(),
             data.totalActiveDays,
-            bees,
+            stars,
             data.totalCleanMessages,
             mastered.size(),
             clozeRounds + data.totalWordPractices,

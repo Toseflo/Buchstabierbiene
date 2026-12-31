@@ -22,18 +22,20 @@ import java.util.Set;
  */
 public final class LearnerProfile {
 
-    /** Adaptive scaffolding difficulty levels. */
+    /** Adaptive scaffolding difficulty levels ("Bienenstreifen"). */
     public enum Level {
-        DISCOVERER(1, "Stufe 1 · Basis-Entdecker"),
-        PRACTICED(2, "Stufe 2 · Sicherer Schreiber"),
-        LANGUAGE_PRO(3, "Stufe 3 · Sprach-Profi");
+        DISCOVERER(1, "1 Bienenstreifen · Basis-Entdecker", "Basis-Entdecker"),
+        PRACTICED(2, "2 Bienenstreifen · Sicherer Schreiber", "Sicherer Schreiber"),
+        LANGUAGE_PRO(3, "3 Bienenstreifen · Sprach-Profi", "Sprach-Profi");
 
         private final int level;
         private final String label;
+        private final String shortName;
 
-        Level(int level, String label) {
+        Level(int level, String label, String shortName) {
             this.level = level;
             this.label = label;
+            this.shortName = shortName;
         }
 
         public int level() {
@@ -42,6 +44,10 @@ public final class LearnerProfile {
 
         public String label() {
             return label;
+        }
+
+        public String shortName() {
+            return shortName;
         }
 
         public static Level fromInt(int n) {

@@ -10,7 +10,7 @@
 ---
 
 > [!NOTE]
-> Kompakter Überblick ohne Code-Ballast — alle technischen Details, Konstanten und Schwellenwerte stehen in **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
+> Kompakter Überblick ohne Code-Ballast — alles zu **Bienen-Heft, Sternen (`★`), 12 Rängen, Langzeit-Üben & 3 Bienenstreifen** steht in **[lernen-und-leveln.md](lernen-und-leveln.md)** · Technische Details & Schwellenwerte in **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[Hauptseite (README)](../README.md)**.
 
 ---
 
@@ -31,23 +31,23 @@ Jedes Wort landet sofort in einer von drei Kategorien: **Grün** *(gültig im W�
 
 | Stufe | Was bleibt frei? | Was wird verbessert? |
 | :--- | :--- | :--- |
-| **Locker** | Auch starke Umgangssprache (`is`, `nich`, `net`, `willste`) | Nur echte Rechtschreib- & Tippfehler *(Tipp-Stufe max. **Stufe 2**)* |
-| **Normal** *(Standard)* | Gängige Chat-Kurzformen (`hab`, `geht's`, `kannste`, `bittee`) | Echte Tippfehler + `is`, `nich`, `wat`, `dat` *(**mitwachsende Tipps Stufe 1–3**)* |
-| **Streng** | Nur sauberes Hochdeutsch & Minecraft-/Chat-Allowlists | Zusätzlich Kurzformen (`hab → habe`, `gibts → gibt's`, `aufm → auf dem`) + immer volle **Stufe 3** |
+| **Locker** | Auch starke Umgangssprache (`is`, `nich`, `net`, `willste`) | Nur echte Rechtschreib- & Tippfehler *(max. **2 Bienenstreifen**)* |
+| **Normal** *(Standard)* | Gängige Chat-Kurzformen (`hab`, `geht's`, `kannste`, `bittee`) | Echte Tippfehler + `is`, `nich`, `wat`, `dat` *(**3 mitwachsende Bienenstreifen**)* |
+| **Streng** | Nur sauberes Hochdeutsch & Minecraft-/Chat-Allowlists | Zusätzlich Kurzformen (`hab → habe`, `gibts → gibt's`, `aufm → auf dem`) + immer alle **3 Bienenstreifen** |
 
-### 🌱 3 mitwachsende Tipp-Stufen — die Biene passt sich dem Kind an
+### 🌱 3 Bienenstreifen (mitwachsende Tipp-Stufen) — die Biene passt sich dem Kind an
 
-Nicht jedes Kind braucht am ersten Tag alle 17 Grammatik- und Verwechslungsregeln auf einmal. Deshalb beobachtet die Biene **100 % lokal** *(völlig ohne Noten, ohne Fehlerprozente im Heft und ohne Chat-Texte zu speichern)*, wie sicher das Kind bereits schreibt, und schaltet Regeln sanft in **3 Stufen** frei:
+Nicht jedes Kind braucht am ersten Tag alle 17 Grammatik- und Verwechslungsregeln auf einmal. Deshalb beobachtet die Biene **100 % lokal** *(völlig ohne Noten, ohne Fehlerprozente im Heft und ohne Chat-Texte zu speichern)*, wie sicher das Kind bereits schreibt, und schaltet Regeln sanft über **3 Bienenstreifen** frei *(klare 4er-Trennung: **Honigwaben** `⬡⬡⬡` → Funkel-Meisterwabe `✦1, ✦2 …` pro Wort & Sprachregel, **Sterne (`★`)** als Sammelpunkte, **3 Bienenstreifen** mit eigenem gold-schwarzem Streifen-Symbol für die mitwachsende Tipp-Tiefe und **12 Bienenstock-Ränge** bis zur Goldenen Biene II, III …)*:
 
-| Tipp-Stufe | Fokus der Biene | Was aktiv ist |
+| Bienenstreifen | Fokus der Biene | Was aktiv ist |
 | :--- | :--- | :--- |
-| **Stufe 1 · Basis-Entdecker** | In Ruhe Sicherheit bei wichtigen Alltagswörtern gewinnen — **keine Grammatik-Flut** | Alle Phonetik-, Tippfehler- & Lautregeln + getrennte Wörter mit Tippfehler (`fer gessen`) |
-| **Stufe 2 · Sicherer Schreiber** | Alltagswörter sitzen — jetzt kommen die **8 wichtigsten Verwechslungs- & Verb-Regeln** dazu | + `seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `du + -st`, `sahen/Sachen` |
-| **Stufe 3 · Sprach-Profi** | Feinschliff für sichere Schreiber | Alle **17 Satzregeln** (+ `das/dass`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `man/Mann`, `ist/isst`, `wir + -en`, `ihr + -t`) + Zusammenschreibung getrennter Nomen (`ein baum haus → Baumhaus`) |
+| **1 Bienenstreifen · Basis-Entdecker** | In Ruhe Sicherheit bei wichtigen Alltagswörtern gewinnen — **keine Grammatik-Flut** | Alle Phonetik-, Tippfehler- & Lautregeln + getrennte Wörter mit Tippfehler (`fer gessen`) |
+| **2 Bienenstreifen · Sicherer Schreiber** | Alltagswörter sitzen — jetzt kommen die **8 wichtigsten Verwechslungs- & Verb-Regeln** dazu | + `seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `du + -st`, `sahen/Sachen` |
+| **3 Bienenstreifen · Sprach-Profi** | Feinschliff für sichere Schreiber | Alle **17 Satzregeln** (+ `das/dass`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `man/Mann`, `ist/isst`, `wir + -en`, `ihr + -t`) + Zusammenschreibung getrennter Nomen (`ein baum haus → Baumhaus`) |
 
-- 💛 **Sanfte Pädagogik ohne Stress:** Ein Erst-Aufstieg wird mit einem einmaligen kleinen Lob-Toast gefeiert; sollte die Biene einmal sanft eine Stufe zurückgehen, geschieht das **komplett still** ohne jede negative Meldung.
+- 💛 **Sanfte Pädagogik ohne Stress:** Ein neuer Bienenstreifen wird beim ersten Erreichen mit einem einmaligen kleinen Lob-Toast gefeiert; sollte die Biene einmal sanft eine Stufe zurückgehen, geschieht das **komplett still** ohne jede negative Meldung.
 - 🛡️ **Stabil gegen müde Abende & Sommerferien:** Die Biene glättet wortgewichtet über längere Zeit und verlangt vor einer Rückstufung mindestens **2 verschiedene Kalendertage** — ein müder Abend oder **21 Tage Sommerferien** verändern die Stufe nicht! Auch 1-Klick-Korrekturen verzerren die Stufe nicht.
-- ⚙️ **Volle Kontrolle:** In den Einstellungen lassen sich die *Mitwachsenden Tipps* jederzeit ein-/ausschalten oder zurücksetzen. Im neuen 4. Bienen-Heft-Tab **`Fortschritt`** sieht das Kind seine aktuelle Stufe als **3 Mini-Waben** über einem rein positiven **Honig-Balkendiagramm** (**7 Tage · 30 Tage · 1 Jahr · Gesamt** — Ruhetage als sanfte Creme-Punkte statt roter Nullen!) und Eltern finden im **`Export .txt`** sogar konkrete **Lob-Ideen** zum gemeinsamen Mitfreuen.
+- ⚙️ **Volle Kontrolle & Fortschritt:** In den Einstellungen lassen sich die *Mitwachsenden Tipps* jederzeit ein-/ausschalten oder zurücksetzen. Alle Details zu den **3 Bienenstreifen**, den **fairen Sternen (`★`)**, den **12 Bienenstock-Rängen**, den **Langzeit-Timern** und dem **`Fortschritt`-Tab samt Eltern-Lob-Export** stehen übersichtlich in **[lernen-und-leveln.md](lernen-und-leveln.md)**.
 
 ---
 
@@ -126,7 +126,7 @@ Während Bild 2 reine Klang- und Tippfehler abfängt, deckt Bild 3 die **Struktu
 - **A · Halbieren:** Zerlegt nur Wörter mit `7–24` Buchstaben, bei denen genau eine Hälfte bereits ein gültiges Wort (oder Minecraft-Erstglied) ist — Fantasienamen bleiben unangetastet.
 - **B · Zusammenziehen:** Zieht Mengenangaben & Behälter (`ein Glas Wasser`, `ein Block Holz`), Verben (`heute Abend essen`, `dias farmen`), kurze Füllwörter (`bitte`, `weg`, `mal`) sowie Aufzählungen ohne Komma (`holz stein und eisen`) bewusst **nicht** zusammen.
 - **C · Trennen:** Trennt niemals echte Nomen-Komposita (*kein „Kohle block“*) und niemals trennbare Verben (`mitsammeln`, `hinbauen`).
-- **D · Satz-Kontext & Verwechslungen (17 Regeln, gestuft über Tipp-Stufe 2 & 3):** Feuern nur auf weitgehend sauberen Sätzen *(damit Basisfehler zuerst gelöst werden)* und schützen Adjektive & Partizipien (`du gut`, `hast du bestellt`), Befehlsformen (`Mach du das!`), kommalose Nebensätze (`er kommt du auch`, `ich weiß das du nicht`), Relativsätze (`der bogen den ich habe`), Ausrufe (`komm schon mann!`), Dativ-`ihr` (`ich helfe ihr seit gestern`) sowie 3.-Person-Sätze (`er kommt her und hilft mir`).
+- **D · Satz-Kontext & Verwechslungen (17 Regeln, gestuft über 2 & 3 Bienenstreifen):** Feuern nur auf weitgehend sauberen Sätzen *(damit Basisfehler zuerst gelöst werden)* und schützen Adjektive & Partizipien (`du gut`, `hast du bestellt`), Befehlsformen (`Mach du das!`), kommalose Nebensätze (`er kommt du auch`, `ich weiß das du nicht`), Relativsätze (`der bogen den ich habe`), Ausrufe (`komm schon mann!`), Dativ-`ihr` (`ich helfe ihr seit gestern`) sowie 3.-Person-Sätze (`er kommt her und hilft mir`).
 - **E · Wort-Generatoren:** `s- → sch-` vor Vokal greift nur auf häufige Alltagswörter *(damit `sone → Sonne` gewinnt, nicht `schone`)*; der Plural `-e → -en` greift nur, wenn Singular **und** `-en`-Plural im Wörterbuch existieren.
 
 </details>
@@ -153,13 +153,13 @@ Während Bild 2 reine Klang- und Tippfehler abfängt, deckt Bild 3 die **Struktu
 | Automatische Regel | Beispiele |
 | :--- | :--- |
 | **Teilwort-Reparatur** — repariert in langen zusammengesetzten Wörtern (*Komposita*, `7–24` Zeichen) nur die vertippte Hälfte *(inkl. Bindungs-`s`/`n`)* | `Diamantspizhacke` → **Diamantspitzhacke** · `geburztag` → **Geburtstag** |
-| **Getrennte Komposita** — zieht getrennt getippte Nomen zusammen *(mit Tippfehler ab Stufe 1; zwei gültige Nomen ab Stufe 3)* | `fer gessen` → **vergessen** · `ein baum haus` → **Baumhaus** |
+| **Getrennte Komposita** — zieht getrennt getippte Nomen zusammen *(mit Tippfehler ab 1 Bienenstreifen; zwei gültige Nomen ab 3 Bienenstreifen)* | `fer gessen` → **vergessen** · `ein baum haus` → **Baumhaus** |
 | **Verschmolzene Phrasen** — trennt zusammengetippte Phrasen *(schützt Nomen-Komposita & trennbare Verben)* | `garnicht` → **gar nicht** · `aufjedenfall` → **auf jeden Fall** |
 | **Plural `-e → -en`** — ergänzt fehlendes Plural-`-n` bei regulär gebildeten `-e`-Pluralen | `Papageie` → **Papageien** · `Diamante` → **Diamanten** |
 | **Smarte Großschreibung** — erkennt Nomen vs. Verb automatisch über die Häufigkeit der 3. Person | `hols` → **Holz** · `fackl` → **Fackel** · `fale` → **falle** |
 | **Gaming- & Verb-Bildung** — akzeptiert Mix-Komposita, `mit-`-Verben & gebeugte Denglisch-Verben | `Netherportal` ✓ · `Diaschwert` ✓ · `mitsammeln` ✓ · `gefarmt` ✓ |
-| **Verb-Kongruenz (`du`, `wir`, `ihr`)** — erkennt falsche Verb-Endungen & Vokalwechsel im Satz *(`du` ab Stufe 2; `wir`/`ihr` ab Stufe 3 — mit strengen Guards für Adjektive, Partizipien & 3.-Person-Sätze wie „er kommt her und hilft mir“)* | `du spielt` → **spielst** · `wir hat` → **haben** · `ihr hilft` / `kommt her und hilft mir` → **helft** · `dass ihr stirbt` → **sterbt** |
-| **Verwechslungs-Paare im Satz *(14 Paare + `[?]`-Merkregel)*** — **Stufe 2** (`seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `sahen/Sachen`) & **Stufe 3** (`man/Mann`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `das/dass`, `ist/isst`) · zeigt himmelblauen Mini-Hinweis + **`[?]`** direkt zum **Lückentext-Training im Bienen-Heft** *(27 Regeln, 190 Sätze)* | `wo seit ihr` → **seid** · `seid 2 h` → **seit** · `ich bin tod` → **tot** · `zu fiel` → **viel** · `im mehr` → **Meer** · `warum den` → **denn** |
+| **Verb-Kongruenz (`du`, `wir`, `ihr`)** — erkennt falsche Verb-Endungen & Vokalwechsel im Satz *(`du` ab 2 Bienenstreifen; `wir`/`ihr` ab 3 Bienenstreifen — mit strengen Guards für Adjektive, Partizipien & 3.-Person-Sätze wie „er kommt her und hilft mir“)* | `du spielt` → **spielst** · `wir hat` → **haben** · `ihr hilft` / `kommt her und hilft mir` → **helft** · `dass ihr stirbt` → **sterbt** |
+| **Verwechslungs-Paare im Satz *(14 Paare + `[?]`-Merkregel)*** — **2 Bienenstreifen** (`seid/seit`, `tot/Tod`, `wieder/wider`, `viel/fiel`, `war/wahr`, `mehr/Meer`, `sahen/Sachen`) & **3 Bienenstreifen** (`man/Mann`, `den/denn`, `wen/wenn`, `im/ihm`, `in/ihn`, `das/dass`, `ist/isst`) · zeigt himmelblauen Mini-Hinweis + **`[?]`** direkt zum **Lückentext-Training im Bienen-Heft** *(27 Regeln, 190 Sätze)* | `wo seit ihr` → **seid** · `seid 2 h` → **seit** · `ich bin tod` → **tot** · `zu fiel` → **viel** · `im mehr` → **Meer** · `warum den` → **denn** |
 | **Gesprochene Kurzformen** — löst `-ma`/`-mal`, `-ste`/`-stn`, `-s`, `aufm`/`mitm`, `i- → irgend-`, `-n → -en` auf | `kokmal` → **guck mal** · `willstn` → **willst du denn** · `aufm` → **auf dem** · `gehn` → **gehen** |
 | **Kontext-Kurzform *(Locker/Normal)*** — unterscheidet `hole es` von `Holz` anhand der Nachbarwörter | `ich hols kurz` ✓ · `gib mir hols` → **Holz** |
 
@@ -227,3 +227,7 @@ Allgemeine Rechtschreibprüfer rechnen fast nur mit **Buchstabenabstand** — f�
 | **[`unfriendly_filter.txt`](../src/client/resources/assets/buchstabierbiene/lists/unfriendly_filter.txt)** | 136 | Grundmuster für **Stufe 1 (Beleidigungen: 110)** & **Stufe 2 (Flüche: 26)** — Varianten & Wörterbuch-Schutz laufen im Code |
 | **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 487 | Jugendschutz- & Rausch-Sperrliste (sperrt > 1.500 unpassende Wörter & Nachnamen wie *Schmidt* statt *Schmied*) |
 | **`woerter.txt` / `server_words.txt` / `server_vocab.json`** | *frei* | Eigene Wörter (auch live im Spiel über **„Wörter & Namen“**), Server-Resource-Pack & anonym gelernte Server-Begriffe pro Server |
+
+---
+
+> 📒 **Weiterlesen:** Wie das Bienen-Heft, die **Sterne (`★`)**, die **12 Bienenstock-Ränge**, die **Langzeit-Timer** und der **Eltern-Lob-Export** funktionieren, zeigt **[lernen-und-leveln.md](lernen-und-leveln.md)** · Technische Entwickler-Referenz: **[sprachregeln.md](sprachregeln.md)** · Zurück zur **[README](../README.md)**.

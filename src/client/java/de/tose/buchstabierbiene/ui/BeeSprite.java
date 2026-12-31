@@ -87,6 +87,30 @@ public final class BeeSprite {
         drawBee(g, x, y, 1, false);
     }
 
+    /**
+     * Draws the 3-stripe "Bienenstreifen" emblem (24x10 px) for the adaptive scaffolding tier.
+     * Distinct from hexagonal honeycombs (used for words & rules) and stars (Bienchen).
+     */
+    public static void drawBeeStripes(GuiGraphicsExtractor g, int x, int y, int filledStripes, boolean lightBackground) {
+        int clamped = Math.max(0, Math.min(3, filledStripes));
+        int emptyBorder = lightBackground ? 0xFFDCCCAE : 0x779A7228;
+        int emptyFill = lightBackground ? 0xFFF5ECE0 : 0xFF241E16;
+        for (int i = 0; i < 3; i++) {
+            int sx = x + i * 9;
+            boolean active = i < clamped;
+            int border = active ? DARK : emptyBorder;
+            int fill = active ? YELLOW : emptyFill;
+            // Rounded 6x10 pixel stripe bar (1px chamfered corners)
+            px(g, sx + 1, y, 4, 10, border);
+            px(g, sx, y + 1, 6, 8, border);
+            px(g, sx + 1, y + 1, 4, 8, fill);
+            if (active) {
+                px(g, sx + 1, y + 1, 4, 1, SPARKLE);
+                px(g, sx + 1, y + 8, 4, 1, GOLD);
+            }
+        }
+    }
+
     private static void px(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x, y, x + w, y + h, color);
     }
