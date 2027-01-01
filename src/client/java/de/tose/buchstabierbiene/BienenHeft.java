@@ -290,6 +290,15 @@ public final class BienenHeft {
      */
     public static synchronized boolean recordImproved(String typed, String correctWord, boolean selfTyped) {
         if (correctWord == null || correctWord.isBlank()) return false;
+        // Pure 1-character space-boundary shifts ("da sist" -> "das ist", "wollenw ir" -> "wollen wir")
+        // are mechanical fast-typing slips and NEVER belong in the Bienen-Heft vocabulary list (on any tier).
+        if (GermanPhonetics.isSpaceBoundaryShift(typed, correctWord)) {
+            ProgressStats.DailyProgress dp = touchToday();
+            dp.improvedWords++;
+            data.totalImprovedWords++;
+            save();
+            return false;
+        }
         long now = System.currentTimeMillis();
         String key = correctWord.toLowerCase(Locale.GERMAN);
         WordEntry entry = data.entries.get(key);

@@ -180,7 +180,14 @@ class LevelingBalanceTest {
         assertFalse(GermanPhonetics.isPureKeyboardSlip("fer gessen", "vergessen"), "compound join is not a single slip");
         assertFalse(GermanPhonetics.isPureKeyboardSlip("haus", "Haus"), "identical lowercase is not a slip");
 
-        // Space-boundary 1-char shifts are pure mechanical fast-typing slips
+        // Space-boundary 1-char shifts are pure mechanical fast-typing slips (and never belong in Bienen-Heft!)
+        assertTrue(GermanPhonetics.isSpaceBoundaryShift("da sist", "das ist"));
+        assertTrue(GermanPhonetics.isSpaceBoundaryShift("dasi st", "das ist"));
+        assertTrue(GermanPhonetics.isSpaceBoundaryShift("wollenw ir", "wollen wir"));
+        assertFalse(GermanPhonetics.isSpaceBoundaryShift("da sist", "das war"));
+        assertFalse(GermanPhonetics.isSpaceBoundaryShift("fer gessen", "vergessen"));
+        assertFalse(GermanPhonetics.isSpaceBoundaryShift("keien", "keine"));
+
         assertTrue(GermanPhonetics.isPureKeyboardSlip("da sist", "das ist"), "early space shift is a pure keyboard slip");
         assertTrue(GermanPhonetics.isPureKeyboardSlip("dasi st", "das ist"), "late space shift is a pure keyboard slip");
         assertTrue(GermanPhonetics.isPureKeyboardSlip("ic hbin", "ich bin"), "early space shift 'ic hbin' is a pure slip");

@@ -588,27 +588,37 @@ public final class GermanPhonetics {
      *       and {@code ck}/{@code tz} hypercorrections).</li>
      * </ol>
      */
-    public static boolean isPureKeyboardSlip(String typed, String correctWord) {
+    /**
+     * Returns true if {@code typed} and {@code correctWord} are two-word phrases with identical
+     * letters where the space was simply pressed 1 character too early or too late
+     * (e.g. {@code "da sist" -> "das ist"}, {@code "wollenw ir" -> "wollen wir"}).
+     * Used by {@code BienenHeft} to keep pure fast-typing space shifts out of the vocabulary list on all tiers.
+     */
+    public static boolean isSpaceBoundaryShift(String typed, String correctWord) {
         if (typed == null || correctWord == null) return false;
         String t = typed.trim().toLowerCase(Locale.GERMAN);
         String c = correctWord.trim().toLowerCase(Locale.GERMAN);
-        if (t.length() < 2 || c.length() < 2 || t.equals(c)) return false;
-
-        // Case 0: Single-character space-boundary shift across two adjacent words
-        // (e.g. "da sist" -> "das ist", "ic hbin" -> "ich bin", "dasi st" -> "das ist")
+        if (t.length() < 4 || c.length() < 4 || t.equals(c)) return false;
         int tSpace = t.indexOf(' ');
         int cSpace = c.indexOf(' ');
-        if (tSpace > 0 && cSpace > 0
-                && t.indexOf(' ', tSpace + 1) < 0
-                && c.indexOf(' ', cSpace + 1) < 0) {
-            if (Math.abs(tSpace - cSpace) == 1) {
-                String tNoSpace = t.substring(0, tSpace) + t.substring(tSpace + 1);
-                String cNoSpace = c.substring(0, cSpace) + c.substring(cSpace + 1);
-                return tNoSpace.equals(cNoSpace);
-            }
+        if (tSpace <= 0 || cSpace <= 0
+                || t.indexOf(' ', tSpace + 1) >= 0
+                || c.indexOf(' ', cSpace + 1) >= 0) {
             return false;
         }
-        if (tSpace >= 0 || cSpace >= 0) return false;
+        if (Math.abs(tSpace - cSpace) != 1) return false;
+        String tNoSpace = t.substring(0, tSpace) + t.substring(tSpace + 1);
+        String cNoSpace = c.substring(0, cSpace) + c.substring(cSpace + 1);
+        return tNoSpace.equals(cNoSpace);
+    }
+
+    public static boolean isPureKeyboardSlip(String typed, String correctWord) {
+        if (typed == null || correctWord == null) return false;
+        if (isSpaceBoundaryShift(typed, correctWord)) return true;
+        String t = typed.trim().toLowerCase(Locale.GERMAN);
+        String c = correctWord.trim().toLowerCase(Locale.GERMAN);
+        if (t.length() < 2 || c.length() < 2 || t.equals(c)) return false;
+        if (t.indexOf(' ') >= 0 || c.indexOf(' ') >= 0) return false;
 
         int tl = t.length();
         int cl = c.length();

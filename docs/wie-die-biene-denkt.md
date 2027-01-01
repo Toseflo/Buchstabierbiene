@@ -145,7 +145,7 @@ Während Bild 2 reine Klang- und Tippfehler abfängt, deckt Bild 3 die **Struktu
 | **`sch`-Varianten & `sp / st`** — `sch/sh/ch`, `s- → sch-` *(Anlaut-Generator)*, `tsch/sh`, `schp/scht` *(auch in Komposita)* | `sule` → **Schule** · `shüs` → **Tschüss** · `Bauschtein` → **Baustein** |
 | **Verschliffene Laute** — wie „a“ gesprochenes `r` (`-er→-a`), verschlucktes `e`/`t`/`d`, `-tion/-zion`, `ng→n` | `tuam` → **Turm** · `habn` → **haben** · `vielleich` → **vielleicht** · `finer` → **Finger** |
 | **QWERTZ-Verklicker & Dreher** — Nachbartaste, Buchstabendreher oder 1 vergessener Buchstabe | `frnster` → **Fenster** · `kommeb` → **kommen** · `keien` → **keine** |
-| **Leerzeichen-Verschieber** — beim schnellen Tippen die Leertaste 1 Zeichen zu früh oder zu spät gedrückt *(ab Tipp-Paket `+ Wort-Paare` vom Flüchtigkeits-Schutz abgedeckt)* | `da sist` → **das ist** · `wiede rda` → **wieder da** · `wollenw ir` → **wollen wir** |
+| **Leerzeichen-Verschieber** — beim schnellen Tippen die Leertaste 1 Zeichen zu früh oder zu spät gedrückt *(landet nie als Übungswort im Bienen-Heft)* | `da sist` → **das ist** · `wiede rda` → **wieder da** · `wollenw ir` → **wollen wir** |
 | **Fehlender Vokal** — kurze Wörter komplett ohne Vokale (`3–5` Buchstaben) | `tst` → **Test** · `btt` → **Bett** · `brg` → **Berg** |
 | **Dehnung vs. Doppelvokal** — Chat-Betonung frei, echte Doppelvokal-Fehler (`aa`/`ee`/`oo`) markiert | `soooo` ✓ · `Schaaf` → **Schaf** · `geehn` → **gehen** |
 

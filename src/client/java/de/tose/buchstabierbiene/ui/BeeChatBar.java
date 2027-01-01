@@ -1139,10 +1139,11 @@ public final class BeeChatBar {
                         if (ModConfig.get().selfTypeMode) {
                             boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
                             BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
+                            boolean addedToHeft = !alreadyInHeft && BienenHeft.hasWord(sug.word());
                             if (lastActiveIssue.ruleId() != null && !lastActiveIssue.ruleId().isBlank()) {
                                 BienenHeft.recordRuleTriggered(lastActiveIssue.ruleId());
                             }
-                            showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: „" + sug.word() + "“");
+                            showPraise(addedToHeft ? "Ins Heft: „" + sug.word() + "“" : "Selbst verbessert!");
                             playGentleChime(1.15f);
                         }
                         lastActiveIssue = null;
@@ -1176,10 +1177,11 @@ public final class BeeChatBar {
         recordAssistedIssue(issue);
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
         BienenHeft.recordImproved(issue.typed(), replacement, false);
+        boolean addedToHeft = !alreadyInHeft && BienenHeft.hasWord(replacement);
         if (issue.ruleId() != null && !issue.ruleId().isBlank()) {
             BienenHeft.recordRuleTriggered(issue.ruleId());
         }
-        showPraise((alreadyInHeft ? "Verbessert: „" : "Ins Heft: „") + replacement + "“");
+        showPraise((addedToHeft ? "Ins Heft: „" : "Verbessert: „") + replacement + "“");
         playGentleChime(1.1f);
 
         // Warm cache update eliminates any 10ms jump or button flicker completely
