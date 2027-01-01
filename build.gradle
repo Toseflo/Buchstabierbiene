@@ -106,6 +106,7 @@ sourceSets {
 
 test {
 	useJUnitPlatform()
+	maxHeapSize = "1536m"
 	systemProperty "file.encoding", "UTF-8"
 	testLogging {
 		events "failed"

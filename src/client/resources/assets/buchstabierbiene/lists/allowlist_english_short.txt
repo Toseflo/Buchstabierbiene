@@ -41,6 +41,7 @@ gold
 good
 guys
 hate
+heal
 help
 hero
 holy
@@ -70,8 +71,10 @@ play
 pro
 raid
 real
+rush
 sand
 save
+scam
 seed
 shop
 sign
@@ -81,6 +84,7 @@ star
 stop
 team
 test
+trap
 trim
 true
 unc

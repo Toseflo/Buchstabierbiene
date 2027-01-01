@@ -145,6 +145,7 @@ Während Bild 2 reine Klang- und Tippfehler abfängt, deckt Bild 3 die **Struktu
 | **`sch`-Varianten & `sp / st`** — `sch/sh/ch`, `s- → sch-` *(Anlaut-Generator)*, `tsch/sh`, `schp/scht` *(auch in Komposita)* | `sule` → **Schule** · `shüs` → **Tschüss** · `Bauschtein` → **Baustein** |
 | **Verschliffene Laute** — wie „a“ gesprochenes `r` (`-er→-a`), verschlucktes `e`/`t`/`d`, `-tion/-zion`, `ng→n` | `tuam` → **Turm** · `habn` → **haben** · `vielleich` → **vielleicht** · `finer` → **Finger** |
 | **QWERTZ-Verklicker & Dreher** — Nachbartaste, Buchstabendreher oder 1 vergessener Buchstabe | `frnster` → **Fenster** · `kommeb` → **kommen** · `keien` → **keine** |
+| **Leerzeichen-Verschieber** — beim schnellen Tippen die Leertaste 1 Zeichen zu früh oder zu spät gedrückt *(ab Tipp-Paket `+ Wort-Paare` vom Flüchtigkeits-Schutz abgedeckt)* | `da sist` → **das ist** · `wiede rda` → **wieder da** · `wollenw ir` → **wollen wir** |
 | **Fehlender Vokal** — kurze Wörter komplett ohne Vokale (`3–5` Buchstaben) | `tst` → **Test** · `btt` → **Bett** · `brg` → **Berg** |
 | **Dehnung vs. Doppelvokal** — Chat-Betonung frei, echte Doppelvokal-Fehler (`aa`/`ee`/`oo`) markiert | `soooo` ✓ · `Schaaf` → **Schaf** · `geehn` → **gehen** |
 
@@ -200,6 +201,12 @@ Allgemeine Rechtschreibprüfer rechnen fast nur mit **Buchstabenabstand** — f�
 | Chat Spellcheck *(2.0.1)* | 50,2 % | 56,0 % | 29,6 % | 8,8 % | 17,2 % | 62,8 % |
 
 - 🛡️ **Phantasienamen-Schutz *(300 erfundene Welten-, Städte- & RPG-Namen)*:** **94,0 %** (`282/300`) bleiben bei Buchstabierbiene komplett still ohne unsinniges Rate-Popup *(Details & Diagramme in der [README](../README.md))*.
+- 🧠 **Satz-, Wortgrenzen- & Fehlalarm-Benchmarks *(reproduzierbar per `./gradlew test`, > 28.000 Prüffälle)*:**
+  - **6-Dimensionen Satz- & Wortgrenzen-Benchmark *(368 Held-Out-Sätze)*:** **100,0 % Precision · 96,3 % Recall · 0,00 % FPR** *(Einzelwort-Mods strukturell 0,0 %)*.
+  - **1-Zeichen-Leerzeichen-Verschieber *(375 Blind-Shifts + 175 FP-Fallen)*:** **100,0 % Precision · 80,0 % Recall · 0,00 % FPR** — zusätzlich auf **134.220 echten Chat-Nachrichten** eines ganzen Jahres geprüft (**90 Treffer, 97,8 %–98,9 % Precision, < 0,001 % FPR**).
+  - **Adversarial-False-Positive-Schild *(168 Red-Team-Fallen + 282 gültige Sätze)*:** **0 / 450 = 0,00 % Fehlalarme** auf höchster Tipp-Stufe.
+  - **Schweizer Deutsch *(alle 272 Top-20k-`ß`-Wörter + 200 Blind-Mutationen)*:** **100,0 % akzeptiert (`0/1.088` FPR)**, **0 `ß`-Vorschläge**, **85,0 % Top-1 / 91,5 % Top-3**.
+  - **Flüchtigkeits-Filter & Freundlichkeits-Scunthorpe-Schild:** **0,00 % FPR** auf **1.300** echten Rechtschreibfehlern (`isPureKeyboardSlip`) und **0,00 % FPR** auf **26.021** harmlosen deutschen/Allowlist-Wörtern (`FamilyFriendlyFilter`), bei **~2,0–2,4 ms Median-Latenz** pro Chat-Nachricht.
 
 ---
 
@@ -218,14 +225,14 @@ Allgemeine Rechtschreibprüfer rechnen fast nur mit **Buchstabenabstand** — f�
 
 | Liste (`assets/buchstabierbiene/lists/`) | Umfang | Inhalt & Beispiele |
 | :--- | :---: | :--- |
-| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 307 | Chat-Grüße, Kürzel & Kosenamen (`gg`, `wc`, `bzw`, `öm`, `cringe`, `slay`, `hundi`) |
+| **[`allowlist_chat.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_chat.txt)** | 309 | Chat-Grüße, Kürzel & Kosenamen (`gg`, `wc`, `bzw`, `jop`, `mid`, `cringe`, `slay`, `hundi`) |
 | **[`allowlist_minecraft.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_minecraft.txt)** | 529 | Minecraft **1.0–26.4 („Deep Freeze“)**, Verzauberungen, PvP, Denglisch-Verben & Modi (`Netherit`, `Brucheis`, `Frostbite`, `Enderchest`) |
 | **[`allowlist_kids_world.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_kids_world.txt)** | 52 | Kinder-Lebenswelt & Hobbys (`Roblox`, `Pokémon`, `Ninjago`, `Toniebox`, `Hytale`, `Capybara`) |
-| **[`allowlist_english_short.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_english_short.txt)** | 95 | Erlaubte kurze 3–4-Buchstaben-Gaming-Wörter (`nice`, `cool`, `game`, `mace`, `raid`, `void`, `shop`) |
+| **[`allowlist_english_short.txt`](../src/client/resources/assets/buchstabierbiene/lists/allowlist_english_short.txt)** | 99 | Erlaubte kurze 3–4-Buchstaben-Gaming-Wörter (`nice`, `cool`, `game`, `mace`, `raid`, `trap`, `heal`, `rush`) |
 | **[`colloquial_modes.txt`](../src/client/resources/assets/buchstabierbiene/lists/colloquial_modes.txt)** | 154 | Umgangssprache je Strenge (`is`, `nich`, `hab`, `kannste`), Lexikon-Fallen (`gros`, `heist`, `letzen`) & Nomen-Großschreibung |
 | **[`kids_overrides.txt`](../src/client/resources/assets/buchstabierbiene/lists/kids_overrides.txt)** | 79 | Feste Direkt-Korrekturen für ultrakurze Wörter, Dialekte & Streng-Kürzungen (`is → ist`, `wat → was`, `dat → das`, `eigl → eigentlich`, `tüs → Tschüss`) |
 | **[`unfriendly_filter.txt`](../src/client/resources/assets/buchstabierbiene/lists/unfriendly_filter.txt)** | 136 | Grundmuster für **Stufe 1 (Beleidigungen: 110)** & **Stufe 2 (Flüche: 26)** — Varianten & Wörterbuch-Schutz laufen im Code |
-| **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 487 | Jugendschutz- & Rausch-Sperrliste (sperrt > 1.500 unpassende Wörter & Nachnamen wie *Schmidt* statt *Schmied*) |
+| **[`blocked_suggestions.txt`](../src/client/resources/assets/buchstabierbiene/lists/blocked_suggestions.txt)** | 488 | Jugendschutz- & Rausch-Sperrliste (sperrt > 1.500 unpassende Wörter & Nachnamen wie *Schmidt* statt *Schmied*) |
 | **`woerter.txt` / `server_words.txt` / `server_vocab.json`** | *frei* | Eigene Wörter (auch live im Spiel über **„Wörter & Namen“**), Server-Resource-Pack & anonym gelernte Server-Begriffe pro Server |
 
 ---

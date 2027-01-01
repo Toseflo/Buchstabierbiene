@@ -126,12 +126,12 @@ wichs\p{L}*
 (?:fresse|maul)\s+halten
 (?:niemand|keiner)\s+mag\s+dich
 deine\s+(?:mudda|mudder)
-du\s+(?:bist\s+(?:(?:so\s+)?ein(?:e)?\s+)?)?(?:[\p{L}]{3,14}\s+)?(?:opfer|opfa|idiot|depp|trottel|blödmann|dummkopf|penner|vollidiot|hurensohn|huso|arschloch|spast|spasti|spacko|mongo|schwuchtel|wichser|schlampe|hure|nutte|fotze|missgeburt|bastard)
+du\s+(?:bist\s+(?:(?:so\s+)?ein(?:e)?\s+)?)?(?:(?!kein(?:e|en|er|em|es)?\b|nicht\b|das\b|den\b|dem\b|der\b)[\p{L}]{3,14}\s+)?(?:opfer|opfa|idiot|depp|trottel|blödmann|dummkopf|penner|vollidiot|hurensohn|huso|arschloch|spast|spasti|spacko|mongo|schwuchtel|wichser|schlampe|hure|nutte|fotze|missgeburt|bastard)
 fick(?:t)?\s+(?:dich|euch|deine\s+(?:mutter|mudda|mudder))
 fuck\s+(?:you|off|u)
 halt(?:'?s|\s+mal)?(?:\s+dein|\s+das)?\s+maul
 halt(?:\s+mal)?\s+(?:deine|die)\s+(?:fresse|schnauze)
-ihr\s+(?:seid\s+(?:alle(?:s)?\s+)?)?(?:[\p{L}]{3,14}\s+)?(?:opfer|idioten|deppen|trottel|vollidioten|hurensöhne|husos|arschlöcher|spasten|spastis|spackos|mongos|schwuchteln|wichser|schlampen|huren|nutten|fotzen|missgeburten|bastarde)
+ihr\s+(?:seid\s+(?:alle(?:s)?\s+)?)?(?:(?!kein(?:e|en|er|em|es)?\b|nicht\b|das\b|den\b|dem\b|der\b)[\p{L}]{3,14}\s+)?(?:opfer|idioten|deppen|trottel|vollidioten|hurensöhne|husos|arschlöcher|spasten|spastis|spackos|mongos|schwuchteln|wichser|schlampen|huren|nutten|fotzen|missgeburten|bastarde)
 leck\s+mich(?:\s+am\s+arsch)?
 verpisst?\s+(?:dich|euch)
 

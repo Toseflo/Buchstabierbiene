@@ -1,6 +1,7 @@
 package de.tose.buchstabierbiene.core;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -16,10 +17,14 @@ class SpellEngineTest {
     private static SpellEngine engine;
 
     @BeforeAll
-    static void loadEngine() throws Exception {
-        engine = new SpellEngine();
-        engine.load(rel -> SpellEngineTest.class.getResourceAsStream("/assets/buchstabierbiene/" + rel));
+    static void loadEngine() {
+        engine = SharedTestEngine.get();
         assertTrue(engine.isReady(), "SpellEngine must load cleanly from bundled resources");
+    }
+
+    @BeforeEach
+    void resetEngine() {
+        SharedTestEngine.resetDefault(engine);
     }
 
     @Test

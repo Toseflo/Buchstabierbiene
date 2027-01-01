@@ -8,6 +8,7 @@ import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
 import de.tose.buchstabierbiene.NicknameStore;
 import de.tose.buchstabierbiene.ServerContextScanner;
+import de.tose.buchstabierbiene.core.ChatTextHelpers;
 import de.tose.buchstabierbiene.core.ClozeTrainer;
 import de.tose.buchstabierbiene.core.FamilyFriendlyFilter;
 import de.tose.buchstabierbiene.core.LearnerProfile;
@@ -154,6 +155,7 @@ public final class BeeChatBar {
     private final List<ChipRect> chips = new ArrayList<>();
     private final List<RuleHelpRect> ruleHelpRects = new ArrayList<>();
     private final Set<String> assistedWordsInCurrentMessage = new HashSet<>();
+    private final Set<String> shownSuggestionsInCurrentMessage = new HashSet<>();
     private final Set<String> assistedBasicWordsInCurrentMessage = new HashSet<>();
     private final Set<String> assistedContextWordsInCurrentMessage = new HashSet<>();
     private final EnumMap<LearnerProfile.ErrorCategory, Integer> assistedCategoriesInCurrentMessage = new EnumMap<>(LearnerProfile.ErrorCategory.class);
@@ -167,9 +169,6 @@ public final class BeeChatBar {
     private static final long PATIENCE_WINDOW_MS = 90_000L;     // 90s patience window for "?" / "???" pings with no reply yet
     private static final long BURST_SPAM_WINDOW_MS = 10_000L;   // >= 3 messages sent within 10s
     private static final java.util.regex.Pattern QUESTION_PING_PATTERN = java.util.regex.Pattern.compile("^[?!.\\s]+$");
-    private static final java.util.regex.Pattern PAIR_FLOOD_PATTERN = java.util.regex.Pattern.compile(
-        "(?iu)([\\p{L}]{2})\\1{4,}"
-    );
 
     public BeeChatBar(Screen parentScreen, EditBox input) {
         this.parentScreen = parentScreen;
@@ -247,7 +246,7 @@ public final class BeeChatBar {
 
         // 3. Gentle Caps-Lock reminder (>= 8 letters, >= 75% uppercase) spoken by the bee on the right:
         // unified speech bubble "[ Alles GROẞ — Feststelltaste an?  [Klein machen] [Ausschalten?] ]▸ 🐝"
-        if (visibleWarn.isEmpty() && isAccidentalCapsLock(text)) {
+        if (visibleWarn.isEmpty() && ChatTextHelpers.isAccidentalCapsLock(text, ServerContextScanner.getOnlinePlayerNames())) {
             String fixedFull = getCachedCapsFixed(text, engine);
             if (!fixedFull.equals(text)) {
                 pinnedBannerHelpTopic = null;
@@ -300,7 +299,7 @@ public final class BeeChatBar {
         }
 
         // 3b. Gentle character-flood / spam reminder ("aaaaaaaaaaaaahhhhhhhhhhh" -> "[Kürzen] [?]" with cached hover preview!)
-        if (visibleWarn.isEmpty() && isCharacterFlood(text)) {
+        if (visibleWarn.isEmpty() && ChatTextHelpers.isCharacterFlood(text)) {
             String fixedFull = getCachedFloodFixed(text, engine);
             if (!fixedFull.equals(text)) {
                 String btnLabel = "Kürzen";
@@ -526,6 +525,7 @@ public final class BeeChatBar {
                 }
 
                 chips.add(new ChipRect(cx, cy, cw, rowH, col.issue, sug));
+                shownSuggestionsInCurrentMessage.add(sug.word().toLowerCase(Locale.GERMAN));
                 rowY = cy - 2;
             }
 
@@ -1022,7 +1022,9 @@ public final class BeeChatBar {
         int assistedContext = assistedContextWordsInCurrentMessage.size();
         EnumMap<LearnerProfile.ErrorCategory, Integer> catHits = new EnumMap<>(LearnerProfile.ErrorCategory.class);
         catHits.putAll(assistedCategoriesInCurrentMessage);
-        List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody, assistedWordsInCurrentMessage);
+        Set<String> excludeFromMastery = new HashSet<>(assistedWordsInCurrentMessage);
+        excludeFromMastery.addAll(shownSuggestionsInCurrentMessage);
+        List<String> mastered = BienenHeft.checkMasteredInSentMessage(chatBody, excludeFromMastery);
         clearCurrentMessageTracking();
 
         int wordCount = TextTokenizer.tokenize(chatBody).size();
@@ -1109,6 +1111,7 @@ public final class BeeChatBar {
 
     private void clearCurrentMessageTracking() {
         assistedWordsInCurrentMessage.clear();
+        shownSuggestionsInCurrentMessage.clear();
         assistedBasicWordsInCurrentMessage.clear();
         assistedContextWordsInCurrentMessage.clear();
         assistedCategoriesInCurrentMessage.clear();
@@ -1116,9 +1119,10 @@ public final class BeeChatBar {
 
     private void onTextChanged(String newText, SpellEngine engine) {
         String prevText = tracker.lastText();
-        // Only record self-typed corrections into the Bienen-Heft when in "Selbst abtippen" mode
-        // (in normal mode, fixing a quick typo yourself stays quiet and doesn't clutter the Heft!)
-        if (ModConfig.get().selfTypeMode && lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
+        // Track manual corrections of any visible suggestion in BOTH modes (so fixing a shown suggestion by hand
+        // never awards a free chat-mastery star or biases Schreib-Sicherheit), while only adding to the Bienen-Heft
+        // on self-typed fixes in "Selbst abtippen" mode so Normal mode stays quiet and uncluttered.
+        if (lastActiveIssue != null && !lastActiveIssue.suggestions().isEmpty()) {
             Set<String> newTokens = extractLowerTokens(newText);
             Set<String> oldTokens = extractLowerTokens(prevText);
             String typedLow = lastActiveIssue.typed().toLowerCase(Locale.GERMAN);
@@ -1132,13 +1136,15 @@ public final class BeeChatBar {
                     if (matched) {
                         assistedWordsInCurrentMessage.add(sugLow);
                         recordAssistedIssue(lastActiveIssue);
-                        boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
-                        BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
-                        if (lastActiveIssue.ruleId() != null && !lastActiveIssue.ruleId().isBlank()) {
-                            BienenHeft.recordRuleTriggered(lastActiveIssue.ruleId());
+                        if (ModConfig.get().selfTypeMode) {
+                            boolean alreadyInHeft = BienenHeft.hasWord(sug.word());
+                            BienenHeft.recordImproved(lastActiveIssue.typed(), sug.word(), true);
+                            if (lastActiveIssue.ruleId() != null && !lastActiveIssue.ruleId().isBlank()) {
+                                BienenHeft.recordRuleTriggered(lastActiveIssue.ruleId());
+                            }
+                            showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: „" + sug.word() + "“");
+                            playGentleChime(1.15f);
                         }
-                        showPraise(alreadyInHeft ? "Selbst verbessert!" : "Ins Heft: „" + sug.word() + "“");
-                        playGentleChime(1.15f);
                         lastActiveIssue = null;
                         selfTypeNudge = null;
                         break;
@@ -1275,20 +1281,6 @@ public final class BeeChatBar {
         return tracker.isActivelyTyping(issue, text, input.getCursorPosition(), now);
     }
 
-    private static boolean isAccidentalCapsLock(String text) {
-        int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0) return false;
-        int letters = 0, upper = 0;
-        for (int i = start; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isLetter(c)) {
-                letters++;
-                if (Character.isUpperCase(c)) upper++;
-            }
-        }
-        return letters >= 8 && upper * 100 >= letters * 75;
-    }
-
     private String getCachedCapsFixed(String text, SpellEngine engine) {
         if (text.equals(cachedCapsSrc) && cachedCapsFixed != null) {
             return cachedCapsFixed;
@@ -1318,120 +1310,11 @@ public final class BeeChatBar {
         tracker.onTextChanged(fixed, engine, true);
     }
 
-    /**
-     * Detects character-flood spam:
-     * 1) Any single run of >= 6 identical characters ("aaaaaa", "??????", "!!!!!!"), OR
-     * 2) >= 4 excess repeated characters across runs of >= 3 ("hhhhhaaaaaaallllllooooooo", "hhhaaalllooo"), OR
-     * 3) >= 5 consecutive repeats of a 2-letter pair ("hahahahahaha", "xdxdxdxdxd"),
-     * while leaving normal expressive stretches like "soooo", "neiiin", "jaaa!", "hahaha" completely untouched!
-     */
-    private static boolean isCharacterFlood(String text) {
-        int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || text.length() - start < 6) return false;
-        String body = text.substring(start);
-        int excessOverTwo = 0;
-        int i = 0;
-        while (i < body.length()) {
-            char c = Character.toLowerCase(body.charAt(i));
-            int j = i + 1;
-            if (!Character.isWhitespace(c)) {
-                while (j < body.length() && Character.toLowerCase(body.charAt(j)) == c) {
-                    j++;
-                }
-                int run = j - i;
-                if (run >= 6) return true;
-                if (run >= 3) {
-                    excessOverTwo += (run - 2);
-                    if (excessOverTwo >= 4) return true;
-                }
-            }
-            i = j;
-        }
-        return PAIR_FLOOD_PATTERN.matcher(body).find();
-    }
-
-    private static String shortenCharacterFlood(String text, SpellEngine engine) {
-        int start = TextTokenizer.extractChatBodyStart(text);
-        if (start < 0 || start >= text.length()) return text;
-        String prefix = text.substring(0, start);
-        String body = PAIR_FLOOD_PATTERN.matcher(text.substring(start)).replaceAll("$1$1$1");
-
-        StringBuilder out = new StringBuilder(body.length());
-        int idx = 0;
-        while (idx < body.length()) {
-            char ch = body.charAt(idx);
-            if (Character.isLetter(ch)) {
-                int end = idx + 1;
-                while (end < body.length() && Character.isLetter(body.charAt(end))) {
-                    end++;
-                }
-                String wordTok = body.substring(idx, end);
-                Optional<String> dictFixed = (engine != null) ? engine.unstretchFloodedWord(wordTok) : Optional.empty();
-                if (dictFixed.isPresent()) {
-                    out.append(dictFixed.get());
-                } else {
-                    out.append(collapseFallbackLetterRuns(wordTok));
-                }
-                idx = end;
-            } else if (Character.isWhitespace(ch)) {
-                out.append(ch);
-                idx++;
-            } else {
-                int end = idx + 1;
-                while (end < body.length() && body.charAt(end) == ch) {
-                    end++;
-                }
-                int runLen = end - idx;
-                out.append(body, idx, idx + Math.min(runLen, 2));
-                idx = end;
-            }
-        }
-        return prefix + out;
-    }
-
-    private static String collapseFallbackLetterRuns(String wordTok) {
-        int stretchedRuns = 0;
-        for (int i = 0; i < wordTok.length(); ) {
-            char low = Character.toLowerCase(wordTok.charAt(i));
-            int j = i + 1;
-            while (j < wordTok.length() && Character.toLowerCase(wordTok.charAt(j)) == low) j++;
-            if (j - i >= 3) stretchedRuns++;
-            i = j;
-        }
-        StringBuilder sb = new StringBuilder(wordTok.length());
-        boolean prevWasStretchedVowel = false;
-        for (int i = 0; i < wordTok.length(); ) {
-            char c = wordTok.charAt(i);
-            char cLow = Character.toLowerCase(c);
-            int j = i + 1;
-            while (j < wordTok.length() && Character.toLowerCase(wordTok.charAt(j)) == cLow) j++;
-            int runLen = j - i;
-            if (runLen <= 2) {
-                sb.append(wordTok, i, j);
-                prevWasStretchedVowel = false;
-            } else {
-                boolean vowel = "aeiouäöü".indexOf(cLow) >= 0;
-                int keep;
-                if (stretchedRuns >= 2) {
-                    keep = 1; // Multi-run gibberish ("asdfggggghhhhh") -> collapse cleanly to 1
-                } else if (cLow == 'h' && prevWasStretchedVowel) {
-                    keep = 1;
-                } else {
-                    keep = vowel ? 3 : 2;
-                }
-                sb.append(wordTok, i, i + Math.min(runLen, keep));
-                prevWasStretchedVowel = vowel;
-            }
-            i = j;
-        }
-        return sb.toString();
-    }
-
     private String getCachedFloodFixed(String text, SpellEngine engine) {
         if (text.equals(cachedFloodSrc) && cachedFloodFixed != null) {
             return cachedFloodFixed;
         }
-        String fixed = shortenCharacterFlood(text, engine);
+        String fixed = ChatTextHelpers.shortenCharacterFlood(text, engine);
         cachedFloodSrc = text;
         cachedFloodFixed = fixed;
         return fixed;

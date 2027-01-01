@@ -105,6 +105,7 @@ jep
 jmd
 jo
 joar
+jop
 judgen
 juhu
 jup
@@ -282,6 +283,7 @@ highkey
 lowkey
 meme
 memes
+mid
 nerfen
 ngl
 nocap

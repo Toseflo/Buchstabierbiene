@@ -346,9 +346,23 @@ public final class FamilyFriendlyFilter {
             }
             for (String pref : skelPrefixes) {
                 // Short 3-char skeleton prefixes ("foz", "wix") require raw candidate length >= 5;
-                // additionally guard "foz" against kid typo "fozil" (Fossil) by requiring tz/dz/votz/fotz onset!
+                // additionally guard "foz" against kid typo "fozil" (Fossil) by requiring tz/dz/votz/fotz onset,
+                // guard "Seis" against non-German names like "Shaista", and guard "wix" against benign "Wixsite"!
                 if (pref.length() <= 3 && cand.length() < 5) continue;
                 if (pref.equals("foz") && !(cand.startsWith("fotz") || cand.startsWith("fodz") || cand.startsWith("votz") || cand.startsWith("vodz"))) {
+                    continue;
+                }
+                if (pref.equals("Seis")
+                        && !cand.startsWith("sch")
+                        && !cand.startsWith("sheis")
+                        && !cand.startsWith("shaiss")
+                        && !sk.equals("Seis")
+                        && !sk.equals("Seise")) {
+                    continue;
+                }
+                if (pref.equals("wix")
+                        && !(sk.startsWith("wixe") || sk.startsWith("wixa")
+                            || sk.startsWith("wixt") || sk.startsWith("wixst"))) {
                     continue;
                 }
                 if (sk.startsWith(pref)) {
@@ -498,8 +512,8 @@ public final class FamilyFriendlyFilter {
             w = w.substring(0, w.length() - 2) + "rt";
         }
 
-        // Collapse consecutive duplicate letters (keep "tt" on <= 5-char words so "nuten" != "nutten"!)
-        boolean keepShortTt = w.length() <= 5;
+        // Collapse consecutive duplicate letters (keep "tt" on <= 6-char words so "nuten" != "nutten"!)
+        boolean keepShortTt = w.length() <= 6;
         StringBuilder sb = new StringBuilder(w.length());
         for (int i = 0; i < w.length(); i++) {
             char c = w.charAt(i);

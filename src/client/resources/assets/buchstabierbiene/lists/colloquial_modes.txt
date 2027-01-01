@@ -25,7 +25,6 @@ stehn
 tschuldigung
 wärn
 wat
-weisste
 
 # [strict_disallowed]: Im Alltag ("Locker" & "Normal") erlaubt, aber im
 # Schul-Übungsmodus ("Streng") bewusst als Umgangssprache markiert
@@ -99,6 +98,7 @@ wa
 wär
 wartma
 wech
+weisste
 weißte
 willste
 wirs

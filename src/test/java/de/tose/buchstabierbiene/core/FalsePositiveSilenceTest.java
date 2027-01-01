@@ -340,9 +340,8 @@ class FalsePositiveSilenceTest {
     );
 
     @BeforeAll
-    static void loadEngine() throws Exception {
-        engine = new SpellEngine();
-        engine.load(rel -> FalsePositiveSilenceTest.class.getResourceAsStream("/assets/buchstabierbiene/" + rel));
+    static void loadEngine() {
+        engine = SharedTestEngine.get();
         assertTrue(engine.isReady(), "SpellEngine must load cleanly from bundled resources");
     }
 

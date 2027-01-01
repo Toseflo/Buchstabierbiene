@@ -1,6 +1,7 @@
 package de.tose.buchstabierbiene.core;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -16,10 +17,14 @@ class ContextRulesTest {
     private static SpellEngine engine;
 
     @BeforeAll
-    static void loadEngine() throws Exception {
-        engine = new SpellEngine();
-        engine.load(rel -> ContextRulesTest.class.getResourceAsStream("/assets/buchstabierbiene/" + rel));
+    static void loadEngine() {
+        engine = SharedTestEngine.get();
         assertTrue(engine.isReady(), "SpellEngine must load cleanly from bundled resources");
+    }
+
+    @BeforeEach
+    void resetEngine() {
+        SharedTestEngine.resetDefault(engine);
     }
 
     private static SpellEngine.Issue assertRuleFix(
@@ -687,5 +692,96 @@ class ContextRulesTest {
         // Once the basic typos are fixed, the context rules fire cleanly again!
         assertRuleFix("ihr seit alle voll komisch", "seit", "seid", "seid_seit", "von „sein“");
         assertRuleFix("du hat alle meine sachen geklaut", "hat", "hast", "du_verb", "du → -st");
+    }
+
+    @Test
+    void spaceBoundaryShiftFastTyping() {
+        // Space pressed 1 char too EARLY (both tokens invalid or ultra-rare)
+        assertSpaceShift("ic hbin gleich da", "ic hbin", "ich bin");
+        assertSpaceShift("kom mmit in die mine", "kom mmit", "komm mit");
+        assertSpaceShift("un ddu kommst auch", "un ddu", "und du");
+        assertSpaceShift("das is tein haus", "is tein", "ist ein");
+        assertSpaceShift("bin gleich wiede rda", "wiede rda", "wieder da");
+        assertSpaceShift("ich mus slos", "mus slos", "muss los");
+        assertSpaceShift("abe rnicht weglaufen", "abe rnicht", "aber nicht");
+        assertSpaceShift("dann kan nich dir dias geben", "kan nich", "kann ich");
+
+        // Space pressed 1 char too EARLY (first token accidentally valid, second invalid)
+        assertSpaceShift("da sist echt cool", "da sist", "das ist");
+        assertSpaceShift("Da sist echt cool", "Da sist", "Das ist");
+        assertSpaceShift("wa sist passiert", "wa sist", "was ist");
+        assertSpaceShift("ich hab edas gebaut", "hab edas", "habe das");
+        assertSpaceShift("ich geh ezum spawn", "geh ezum", "gehe zum");
+        assertSpaceShift("ich mach edas gleich", "mach edas", "mache das");
+
+        // Space pressed 1 char too LATE (second token lost its first letter -> invalid)
+        assertSpaceShift("dasi st echt cool", "dasi st", "das ist");
+        assertSpaceShift("Dasi st echt cool", "Dasi st", "Das ist");
+        assertSpaceShift("wirs ind bereit", "wirs ind", "wir sind");
+        assertSpaceShift("kanna uch sein", "kanna uch", "kann auch");
+        assertSpaceShift("wollenw ir weiterspielen", "wollenw ir", "wollen wir");
+        assertSpaceShift("passta uf die lava auf", "passta uf", "passt auf");
+        assertSpaceShift("sos chnell gebaut", "sos chnell", "so schnell");
+        assertSpaceShift("kenne ich leidern icht", "leidern icht", "leider nicht");
+
+        // False-positive traps (verified against 134,220 real chat messages!):
+        assertNoIssues(
+            "da ist mein haus",
+            "an der brücke",
+            "ich bin hier",
+            "wir sind bereit"
+        );
+        // Key-repeat & QWERTZ fat-finger traps
+        assertNoSpaceShift("er hat ddas", "hat ddas");
+        assertNoSpaceShift("ich bin sso", "bin sso");
+        assertNoSpaceShift("ich baue nhaus", "baue nhaus");
+        // Punctuation between tokens blocks space-shift
+        List<SpellEngine.Issue> punct = engine.checkMessage("da, sist", List.of());
+        assertTrue(punct.stream().noneMatch(i -> i.typed().contains(",")),
+            () -> "Punctuation between tokens must block space-shift: " + punct);
+        // Must NEVER mutate an already-valid common second token (real-log FPs: clitics, chat slang, stray letter)
+        assertNoSpaceShift("das istn ein test", "istn ein");
+        assertNoSpaceShift("ich mache nochn ein mal", "nochn ein");
+        assertNoSpaceShift("jab und es regnet", "jab und");
+        assertNoSpaceShift("jab ist ja auch egal", "jab ist");
+        assertNoSpaceShift("ich dachte dasm ich das habe", "dasm ich");
+        assertNoSpaceShift("ok ich haber ein schwert", "haber ein");
+        assertNoSpaceShift("anb in dein tor", "anb in");
+        assertNoSpaceShift("abe in der höhle ist es dunkel", "abe in");
+        assertNoSpaceShift("gam sa ham ni da", "sa ham");
+        assertNoSpaceShift("gam sa him da", "sa him");
+        // Pedagogical homophone & ungrammatical bigram traps discovered in 1-year log
+        assertNoSpaceShift("das sist dein betrag", "das sist");
+        assertNoSpaceShift("wie das sden passieren konnte", "das sden");
+        assertNoSpaceShift("ich bin später wide rda", "wide rda");
+        assertNoSpaceShift("wei bruhen eine höhle", "wei bruhen");
+        assertNoSpaceShift("dan kach das einfach", "dan kach");
+        assertNoSpaceShift("nein dan kast du alles kaputtmachen", "dan kast");
+        assertNoSpaceShift("warum sind wir dan nich gegangen", "dan nich");
+        assertNoSpaceShift("ich kan nist bauen", "kan nist");
+        assertNoSpaceShift("ist er auch bei muns", "bei muns");
+        assertNoSpaceShift("gerüste auf sder falltür", "auf sder");
+        assertNoSpaceShift("du musst gleich in stagen", "in stagen");
+        assertNoSpaceShift("sie leitet es an she weiter", "an she");
+        assertNoSpaceShift("habe ei nkomme gerade", "ei nkomme");
+    }
+
+    private static void assertNoSpaceShift(String sentence, String forbiddenSpan) {
+        List<SpellEngine.Issue> issues = engine.checkMessage(sentence, List.of());
+        assertTrue(issues.stream().noneMatch(i ->
+                i.typed().equalsIgnoreCase(forbiddenSpan) && !i.joinedCompound()),
+            () -> "Must NOT space-shift '" + forbiddenSpan + "' in \"" + sentence + "\", got: " + issues);
+    }
+
+    private static void assertSpaceShift(String sentence, String expectedTypedSpan, String expectedFix) {
+        List<SpellEngine.Issue> issues = engine.checkMessage(sentence, List.of());
+        Optional<SpellEngine.Issue> match = issues.stream()
+            .filter(i -> i.typed().equals(expectedTypedSpan))
+            .findFirst();
+        assertTrue(match.isPresent(), () -> "Expected space-shift span '" + expectedTypedSpan
+            + "' -> '" + expectedFix + "' in \"" + sentence + "\", got: " + issues);
+        assertFalse(match.get().suggestions().isEmpty(), () -> "Expected suggestion for '" + expectedTypedSpan + "'");
+        assertEquals(expectedFix, match.get().suggestions().get(0).word(),
+            () -> "Wrong space-shift suggestion for \"" + sentence + "\": " + match.get().suggestions());
     }
 }

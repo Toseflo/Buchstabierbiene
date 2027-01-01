@@ -558,7 +558,7 @@ public final class GermanPhonetics {
         return 1.0;
     }
 
-    private static boolean isQwertzNeighbor(char a, char b) {
+    public static boolean isQwertzNeighbor(char a, char b) {
         String adj = switch (a) {
             case 'a' -> "sqwy"; case 'b' -> "vgn"; case 'c' -> "xdfv"; case 'd' -> "sfec";
             case 'e' -> "wrds"; case 'f' -> "dgrc"; case 'g' -> "fhtv"; case 'h' -> "gjzb";
@@ -593,7 +593,22 @@ public final class GermanPhonetics {
         String t = typed.trim().toLowerCase(Locale.GERMAN);
         String c = correctWord.trim().toLowerCase(Locale.GERMAN);
         if (t.length() < 2 || c.length() < 2 || t.equals(c)) return false;
-        if (t.indexOf(' ') >= 0 || c.indexOf(' ') >= 0) return false;
+
+        // Case 0: Single-character space-boundary shift across two adjacent words
+        // (e.g. "da sist" -> "das ist", "ic hbin" -> "ich bin", "dasi st" -> "das ist")
+        int tSpace = t.indexOf(' ');
+        int cSpace = c.indexOf(' ');
+        if (tSpace > 0 && cSpace > 0
+                && t.indexOf(' ', tSpace + 1) < 0
+                && c.indexOf(' ', cSpace + 1) < 0) {
+            if (Math.abs(tSpace - cSpace) == 1) {
+                String tNoSpace = t.substring(0, tSpace) + t.substring(tSpace + 1);
+                String cNoSpace = c.substring(0, cSpace) + c.substring(cSpace + 1);
+                return tNoSpace.equals(cNoSpace);
+            }
+            return false;
+        }
+        if (tSpace >= 0 || cSpace >= 0) return false;
 
         int tl = t.length();
         int cl = c.length();
