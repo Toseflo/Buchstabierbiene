@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -49,6 +50,17 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
         boolean hasItem = !slot0.isEmpty();
         String defaultName = hasItem ? slot0.getHoverName().getString() : "";
         buchstabierbiene$getAnvilBar().render(graphics, this.width, this.topPos, hasItem, defaultName, nameBox.getValue(), mouseX, mouseY);
+    }
+
+    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+    private void buchstabierbiene$onAnvilKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (!((Object) this instanceof AnvilScreen)) return;
+        EditBox nameBox = ((AnvilScreenAccessor) (Object) this).buchstabierbiene$getNameBox();
+        if (nameBox == null || !nameBox.isFocused()) return;
+
+        if (buchstabierbiene$getAnvilBar().keyPressed(event.key(), event.modifiers(), nameBox.getValue(), nameBox::setValue)) {
+            cir.setReturnValue(true);
+        }
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

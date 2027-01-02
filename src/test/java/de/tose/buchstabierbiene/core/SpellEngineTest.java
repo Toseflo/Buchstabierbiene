@@ -355,4 +355,58 @@ class SpellEngineTest {
             assertEquals(tc[1], sugs.get(0), () -> "'" + tc[0] + "' expected Top-1 '" + tc[1] + "', got " + sugs);
         }
     }
+
+    @Test
+    void diminutiveOnlinePlayerNicknamesAcceptedSafely() {
+        Set<String> expanded = TextTokenizer.expandPlayerNicknames(List.of("Archerymaister", "Toseflo", "Spieler99"));
+        assertTrue(expanded.contains("archy"), () -> "Expected 'archy' in " + expanded);
+        assertTrue(expanded.contains("archi"), () -> "Expected 'archi' in " + expanded);
+        assertTrue(expanded.contains("archie"), () -> "Expected 'archie' in " + expanded);
+        assertTrue(expanded.contains("tosy"), () -> "Expected 'tosy' in " + expanded);
+
+        List<SpellEngine.Issue> nickIssues = engine.checkMessage("Hi Archy, kommst du gleich?", List.of("Archerymaister"));
+        assertTrue(nickIssues.isEmpty(), () -> "Expected Archy to be accepted for online player Archerymaister, got " + nickIssues);
+
+        List<SpellEngine.Issue> typoIssues = engine.checkMessage("ich spile heute mit", List.of("Spieler99"));
+        assertTrue(typoIssues.stream().anyMatch(iss -> iss.typed().equals("spile")),
+            () -> "Expected 'spile' to still be flagged as spelling error, got " + typoIssues);
+    }
+
+    @Test
+    void quickRememberGuardrailsProtectChildrenFromSavingTypos() {
+        // Real nickname / fantasy word (not close to a common German typo) MAY be quick-remembered when opt-in is enabled
+        SpellEngine.Issue archyIssue = new SpellEngine.Issue(0, 5, "Archy", false, engine.suggest("Archy"));
+        assertTrue(engine.canQuickRememberIssue(archyIssue),
+            () -> "Expected 'Archy' to be allowed by canQuickRememberIssue, suggestions=" + archyIssue.suggestions());
+
+        // Common spelling mistakes, overrides, context rules, compounds, space shifts & swear words MUST be blocked!
+        String[] blockedTypos = {"heuser", "spilen", "fil", "gipt", "is", "halo"};
+        for (String bad : blockedTypos) {
+            List<SpellEngine.Issue> issues = engine.checkMessage("ich habe " + bad + " gesehen", List.of());
+            SpellEngine.Issue hit = issues.stream().filter(i -> i.typed().equalsIgnoreCase(bad)).findFirst().orElse(null);
+            assertNotNull(hit, () -> "Expected '" + bad + "' to be flagged");
+            assertFalse(engine.canQuickRememberIssue(hit),
+                () -> "Expected close typo/override '" + bad + "' to be BLOCKED from quick-remember");
+        }
+
+        // Context rule ("wo seit ihr") must be blocked
+        List<SpellEngine.Issue> ctxIssues = engine.checkMessage("wo seit ihr", List.of());
+        assertFalse(ctxIssues.isEmpty());
+        assertFalse(engine.canQuickRememberIssue(ctxIssues.get(0)), "Context-rule issue must never be quick-remembered");
+
+        // Space-boundary shift ("da sist") must be blocked
+        List<SpellEngine.Issue> shiftIssues = engine.checkMessage("da sist gut", List.of());
+        assertFalse(shiftIssues.isEmpty());
+        assertFalse(engine.canQuickRememberIssue(shiftIssues.get(0)), "Space-boundary shift must never be quick-remembered");
+
+        // Joined compound ("fer gessen") must be blocked
+        List<SpellEngine.Issue> compIssues = engine.checkMessage("ich habe das fer gessen", List.of());
+        assertTrue(compIssues.stream().anyMatch(SpellEngine.Issue::joinedCompound));
+        SpellEngine.Issue comp = compIssues.stream().filter(SpellEngine.Issue::joinedCompound).findFirst().orElseThrow();
+        assertFalse(engine.canQuickRememberIssue(comp), "Compound-join issue must never be quick-remembered");
+
+        // Unfriendly word must be blocked
+        SpellEngine.Issue swearIssue = new SpellEngine.Issue(0, 5, "Arsch", false, List.of());
+        assertFalse(engine.canQuickRememberIssue(swearIssue), "Unfriendly word must never be quick-remembered");
+    }
 }

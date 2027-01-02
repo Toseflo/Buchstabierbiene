@@ -188,7 +188,7 @@ public final class TextTokenizer {
 
     /**
      * Derives natural short nicknames from online player names (e.g. "AlexCraft99" -> "alex",
-     * "MilaQueen07" -> "mila", "LeoPVP" -> "leo").
+     * "MilaQueen07" -> "mila", "LeoPVP" -> "leo", "Archerymaister" -> "archy"/"archi").
      */
     public static Set<String> expandPlayerNicknames(Collection<String> playerNames) {
         Set<String> allowed = new HashSet<>();
@@ -202,14 +202,39 @@ public final class TextTokenizer {
                 .replaceAll("(pvp|mc|yt|tv|hd|lp|xd|queen|king|hero|flo|boy|girl)$", "");
             if (base.length() >= 3) {
                 allowed.add(base);
+                addDiminutiveNicknames(base, allowed);
             }
             // Also strip leading digits/symbols and take first alphabetic chunk
             String alpha = lower.replaceAll("^[^a-zäöüß]+", "").replaceAll("[^a-zäöüß].*$", "");
             if (alpha.length() >= 3) {
                 allowed.add(alpha);
+                addDiminutiveNicknames(alpha, allowed);
             }
         }
         return allowed;
+    }
+
+    /**
+     * Adds common German/English pet-name diminutives ("-y", "-i", "-ie") derived from the first
+     * 4 letters of a longer online player name (e.g. "Archerymaister" -> "archy", "archi", "archie";
+     * "Toseflo" -> "tosi", "tosy"). Strictly requires a consonant-ending stem so ordinary short German
+     * typos are never accidentally shadowed.
+     */
+    private static void addDiminutiveNicknames(String stem, Set<String> out) {
+        if (stem == null || stem.length() < 6) return;
+        String p4 = stem.substring(0, 4);
+        if (!p4.matches("[a-zäöü]{4}")) return;
+        char c3 = p4.charAt(3);
+        boolean c3Vowel = "aeiouäöüy".indexOf(c3) >= 0;
+        if (!c3Vowel) {
+            out.add(p4 + "y");
+            out.add(p4 + "i");
+            out.add(p4 + "ie");
+        } else if (c3 == 'e' && "aeiouäöüy".indexOf(p4.charAt(2)) < 0) {
+            String p3 = p4.substring(0, 3);
+            out.add(p3 + "y");
+            out.add(p3 + "i");
+        }
     }
 
     private static boolean isStretchedRun(char low, int run, boolean atEnd) {

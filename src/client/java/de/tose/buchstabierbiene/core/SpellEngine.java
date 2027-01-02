@@ -428,6 +428,36 @@ public final class SpellEngine {
         return wordLists.forceFlag.contains(lower);
     }
 
+    /**
+     * Child-safe guardrail for the opt-in chat quick-remember action ({@code ModConfig.quickRememberInChat}):
+     * returns true ONLY for standalone unknown words/nicknames (e.g. "Archy", "Valheim", "Zorgul") and
+     * strictly blocks context rules ("seid/seit"), compound joins, space shifts, family-friendly violations,
+     * curated overrides, and close elementary-school phonetic typos ("heuser", "spilen", "fil", "gipt").
+     */
+    public boolean canQuickRememberIssue(Issue issue) {
+        if (!ready || issue == null || issue.typed() == null) return false;
+        if (issue.joinedCompound()) return false;
+        if (issue.ruleId() != null && !issue.ruleId().isBlank()) return false;
+        String typed = issue.typed().trim();
+        if (typed.length() < 3 || typed.length() > 24 || typed.contains(" ")) return false;
+        if (!isPureAlphabetic(typed)) return false;
+        if (FamilyFriendlyFilter.check(typed, FamilyFriendlyFilter.FilterMode.ALL).isPresent()) return false;
+        String low = typed.toLowerCase(Locale.GERMAN);
+        if (isForceFlagged(low) || !phonetics.overrideSuggestions(low).isEmpty()) return false;
+        if (!issue.suggestions().isEmpty()) {
+            String topSug = issue.suggestions().get(0).word();
+            if (!topSug.contains(" ")) {
+                String topLow = topSug.toLowerCase(Locale.GERMAN);
+                double dist = GermanPhonetics.weightedDistance(low, topLow);
+                boolean samePKey = GermanPhonetics.grundschulKey(low).equals(GermanPhonetics.grundschulKey(topLow));
+                int rank = phonetics.frequencyRank(topSug);
+                if (samePKey && dist <= 0.70) return false;
+                if (dist <= 0.60 && rank < 10_000) return false;
+            }
+        }
+        return true;
+    }
+
     public void addDomainTerms(Collection<String> terms) {
         for (String t : terms) {
             if (t != null && t.length() >= 2) {

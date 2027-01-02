@@ -46,6 +46,8 @@ public final class ModConfig {
     public FamilyFriendlyFilter.FilterMode familyFriendlyMode = FamilyFriendlyFilter.FilterMode.ALL;
     /** Mitwachsende Tipps: automatically adapts language/grammar tip depth to the child's writing fluency. */
     public boolean adaptiveScaffolding = true;
+    /** Opt-in power-user shortcut (default OFF for kids): allow right-click / Ctrl++ on non-phonetic words/names in chat to add to woerter.txt. */
+    public boolean quickRememberInChat = false;
 
     public SpellEngine.Strictness safeStrictness() {
         return strictness != null ? strictness : SpellEngine.Strictness.NORMAL;

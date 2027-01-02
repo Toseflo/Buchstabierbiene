@@ -3,6 +3,7 @@ package de.tose.buchstabierbiene.ui;
 import com.mojang.blaze3d.platform.InputConstants;
 import de.tose.buchstabierbiene.BienenHeft;
 import de.tose.buchstabierbiene.BuchstabierbieneClient;
+import de.tose.buchstabierbiene.CustomWordsStore;
 import de.tose.buchstabierbiene.LearnerProfileStore;
 import de.tose.buchstabierbiene.ModConfig;
 import de.tose.buchstabierbiene.ModConfigScreen;
@@ -104,10 +105,13 @@ public final class BeeChatBar {
         }
     }
 
+    private record UndoEntry(String prevText, int prevCursor, List<String> ignoredWordsToAdd, String rememberedWordToRemove) {}
+
     private static final class WordColumn {
         final SpellEngine.Issue issue;
         final int anchorX; // exact center X of the misspelled word in EditBox
         int x;
+        int topY;
         final int w;
         final int h;
         final List<SpellEngine.Suggestion> suggestions;
@@ -154,6 +158,15 @@ public final class BeeChatBar {
     private String cachedFloodFixed = null;
     private final List<ChipRect> chips = new ArrayList<>();
     private final List<RuleHelpRect> ruleHelpRects = new ArrayList<>();
+    private List<WordColumn> lastRenderedColumns = List.of();
+    private boolean kbFocusActive = false;
+    private int kbFocusedIssueStart = -1;
+    private int kbFocusedSugIdx = 0;
+    private int suppressNextCharCodepoint = -1;
+    private long suppressNextCharUntilMs = 0L;
+    private final Deque<UndoEntry> undoStack = new ArrayDeque<>();
+    private static final int MAX_UNDO_ENTRIES = 8;
+    private final Set<String> ignoredIssuesInCurrentMessage = new HashSet<>();
     private final Set<String> assistedWordsInCurrentMessage = new HashSet<>();
     private final Set<String> shownSuggestionsInCurrentMessage = new HashSet<>();
     private final Set<String> assistedBasicWordsInCurrentMessage = new HashSet<>();
@@ -294,6 +307,8 @@ public final class BeeChatBar {
                 } else if (beeHovered) {
                     drawBeeTooltip(graphics, font, screenWidth, barY);
                 }
+                lastRenderedColumns = List.of();
+                kbFocusActive = false;
                 return;
             }
         }
@@ -348,6 +363,8 @@ public final class BeeChatBar {
                 } else if (beeHovered) {
                     drawBeeTooltip(graphics, font, screenWidth, barY);
                 }
+                lastRenderedColumns = List.of();
+                kbFocusActive = false;
                 return;
             }
         }
@@ -382,11 +399,14 @@ public final class BeeChatBar {
             } else if (beeHovered) {
                 drawBeeTooltip(graphics, font, screenWidth, barY);
             }
+            lastRenderedColumns = List.of();
+            kbFocusActive = false;
             return;
         }
 
         // 4. Dynamic per-word vertical suggestion columns directly above each misspelled word!
-        List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, cursorX, maxBarRight);
+        boolean ctrlPeek = !cfg.selfTypeMode && BeeShortcutKeys.isControlPeekHeld();
+        List<WordColumn> columns = buildWordColumns(text, font, cfg.selfTypeMode, ctrlPeek, cursorX, maxBarRight);
 
         // 5. Speech bubble right next to the bee (as if the bee is saying it!):
         // Friendly-language reminder takes priority over praise, while keeping spelling columns visible on the left!
@@ -448,6 +468,8 @@ public final class BeeChatBar {
         }
 
         if (columns.isEmpty()) {
+            lastRenderedColumns = List.of();
+            kbFocusActive = false;
             if (pendingBannerCard != null) {
                 drawBannerHelpCard(graphics, font, pendingBannerCard.minX(), pendingBannerCard.anchorRight(),
                     pendingBannerCard.bannerY(), pendingBannerCard.topic().explanation, screenWidth);
@@ -456,18 +478,31 @@ public final class BeeChatBar {
             }
             return;
         }
+        lastRenderedColumns = columns;
+        int focusedColIdx = kbFocusActive ? findFocusedColumnIndex(columns) : -1;
+        if (kbFocusActive && focusedColIdx < 0) {
+            kbFocusActive = false;
+        }
+        int peekColIdx = (!kbFocusActive && ctrlPeek) ? findCursorClosestColumnIndex(columns) : -1;
 
         int bottomAnchorY = input.getY() - 5; // 5px above EditBox leaves room for the golden pointer triangle!
         int minColTopY = barY;
         RuleHelpRect hoveredRuleHelp = null;
+        WordColumn focusedColRef = null;
 
-        for (WordColumn col : columns) {
+        for (int colIdx = 0; colIdx < columns.size(); colIdx++) {
+            WordColumn col = columns.get(colIdx);
+            boolean isFocusedCol = (colIdx == focusedColIdx);
+            boolean isPeekCol = (colIdx == peekColIdx);
+            if (isFocusedCol) focusedColRef = col;
             int colTopY = Math.max(4, bottomAnchorY - col.h);
+            col.topY = colTopY;
             minColTopY = Math.min(minColTopY, colTopY);
             int colBottomY = colTopY + col.h;
 
             // Column container box
-            int boxBorder = cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER;
+            int boxBorder = cfg.selfTypeMode ? COPY_CARD_BORDER
+                : ((isFocusedCol || isPeekCol) ? TEXT_CHANGED : BAR_BORDER);
             HoneyUi.drawRoundedBox(graphics, col.x, colTopY, col.w, col.h, BAR_BG, boxBorder);
 
             // Little golden pointer down to the word (straight triangle if aligned, crisp 45° slanted arrow ↙/↘ if shifted!)
@@ -497,6 +532,10 @@ public final class BeeChatBar {
 
             int rowY = colBottomY - 3; // Draw bottom-up so #1 best suggestion sits closest to the misspelled word!
             int rowH = 15;
+            // Calm Live-Peek: zero numbers during everyday typing! Only show 1/2/3 on the single active column while
+            // holding Ctrl or inside explicit keyboard-focus mode.
+            boolean showNumbers = !cfg.selfTypeMode && (isFocusedCol || isPeekCol);
+            int clampedKbSug = isFocusedCol ? Math.max(0, Math.min(kbFocusedSugIdx, col.suggestions.size() - 1)) : -1;
 
             for (int i = 0; i < col.suggestions.size(); i++) {
                 SpellEngine.Suggestion sug = col.suggestions.get(i);
@@ -505,18 +544,27 @@ public final class BeeChatBar {
                 int cw = col.w - 6;
 
                 boolean isPrimary = (i == 0);
-                int cursorPos = input.getCursorPosition();
-                boolean tabReady = !cfg.selfTypeMode && isPrimary && col.issue == active
-                    && cursorPos >= col.issue.start() && cursorPos <= col.issue.end() + 1;
+                boolean kbSelected = isFocusedCol && (i == clampedKbSug);
                 boolean hovered = !cfg.selfTypeMode && mouseX >= cx && mouseX <= cx + cw && mouseY >= cy && mouseY <= cy + rowH;
-                int bg = hovered ? CHIP_HOVER : (isPrimary ? CHIP_TOP_BG : CHIP_BG);
+                int bg = (hovered || kbSelected) ? CHIP_HOVER : (isPrimary ? CHIP_TOP_BG : CHIP_BG);
                 int border = cfg.selfTypeMode ? COPY_CARD_BORDER
-                    : ((hovered || tabReady) ? TEXT_CHANGED : (isPrimary ? CHIP_BORDER : CHIP_SUB_BORDER));
+                    : ((hovered || kbSelected) ? TEXT_CHANGED : (isPrimary ? CHIP_BORDER : CHIP_SUB_BORDER));
                 HoneyUi.drawRoundedBox(graphics, cx, cy, cw, rowH, bg, border);
+
+                int contentLeft = cx;
+                int contentW = cw;
+                if (showNumbers) {
+                    String badge = kbSelected ? ("▸" + (i + 1)) : Integer.toString(i + 1);
+                    int badgeColor = (kbSelected || hovered) ? TEXT_CHANGED : 0xFFD6B982;
+                    graphics.text(font, badge, cx + 3, cy + 4, badgeColor, false);
+                    int badgeW = font.width(badge) + 4;
+                    contentLeft = cx + badgeW;
+                    contentW = Math.max(10, cw - badgeW - 2);
+                }
 
                 // Center diff-highlighted word inside the chip
                 int wordW = font.width(sug.word());
-                int tx = cx + (cw - wordW) / 2;
+                int tx = contentLeft + (contentW - wordW) / 2;
                 int ty = cy + 4;
                 for (WordDiff.Segment seg : sug.diff()) {
                     int color = seg.changed() ? TEXT_CHANGED : TEXT_NORMAL;
@@ -555,6 +603,20 @@ public final class BeeChatBar {
                     graphics.text(font, col.joinTag, col.x + (col.w - lw) / 2, colTopY + 3, TIP_COLOR, false);
                 }
             }
+        }
+
+        // Tiny 1-line focus-mode legend cleanly above the focused column (only visible while actively in keyboard-focus mode!)
+        if (kbFocusActive && focusedColRef != null && hoveredRuleHelp == null) {
+            boolean canRemember = cfg.quickRememberInChat && engine.canQuickRememberIssue(focusedColRef.issue);
+            String hint = canRemember
+                ? "↑↓ / 1–3 · Enter · Entf · Strg++ Merken · Esc"
+                : "↑↓ / 1–3 · Enter · Entf · Esc";
+            String fitHint = font.plainSubstrByWidth(hint, Math.max(80, screenWidth - 18));
+            int hw = font.width(fitHint) + 10;
+            int hx = Math.max(4, Math.min(focusedColRef.x + (focusedColRef.w - hw) / 2, screenWidth - hw - 4));
+            int hy = Math.max(2, focusedColRef.topY - 17);
+            HoneyUi.drawRoundedBox(graphics, hx, hy, hw, 14, BAR_BG, BAR_BORDER);
+            graphics.text(font, fitHint, hx + 5, hy + 3, 0xFFE2D3B8, false);
         }
 
         // Calm inline self-type nudge placed cleanly ABOVE the tallest suggestion column (never covers the word!)
@@ -688,19 +750,23 @@ public final class BeeChatBar {
     }
 
     private void drawBeeTooltip(GuiGraphicsExtractor graphics, Font font, int screenWidth, int barY) {
-        String label = font.plainSubstrByWidth("Links: Bienen-Heft · Rechts: Einstellungen · Mitte: Wörter", Math.max(80, screenWidth - 18));
-        int tw = font.width(label) + 10;
+        int maxW = Math.max(80, screenWidth - 18);
+        String line1 = font.plainSubstrByWidth("Links: Heft · Mitte: Wörter · Rechts: Optionen", maxW);
+        String line2 = font.plainSubstrByWidth("Tastatur: Strg+Tab / Strg+Leer (Fix) · Strg+Z (Zurück)", maxW);
+        int tw = Math.max(font.width(line1), font.width(line2)) + 10;
+        int th = 27;
         int tipX = Math.max(4, Math.min(beeX + beeW - tw, screenWidth - tw - 4));
-        int tipY = Math.max(2, barY - 21);
-        HoneyUi.drawRoundedBox(graphics, tipX, tipY, tw, 17, BAR_BG, BAR_BORDER);
-        graphics.text(font, label, tipX + 5, tipY + 5, TEXT_CHANGED, false);
+        int tipY = Math.max(2, barY - th - 4);
+        HoneyUi.drawRoundedBox(graphics, tipX, tipY, tw, th, BAR_BG, BAR_BORDER);
+        graphics.text(font, line1, tipX + 5, tipY + 5, TEXT_CHANGED, false);
+        graphics.text(font, line2, tipX + 5, tipY + 15, 0xFFE2D3B8, false);
     }
 
     /**
-     * Builds up to 4 per-word vertical columns anchored directly above their misspelled words,
+     * Builds up to 3 per-word vertical columns anchored directly above their misspelled words,
      * then dynamically resolves horizontal overlaps while keeping columns within [minX, maxRight].
      */
-    private List<WordColumn> buildWordColumns(String text, Font font, boolean selfTypeMode, int minX, int maxRight) {
+    private List<WordColumn> buildWordColumns(String text, Font font, boolean selfTypeMode, boolean ctrlPeek, int minX, int maxRight) {
         EditBoxAccessor acc = (EditBoxAccessor) input;
         int displayPos = acc.buchstabierbiene$displayPos();
         int textX = acc.buchstabierbiene$textX();
@@ -709,9 +775,12 @@ public final class BeeChatBar {
 
         long now = System.currentTimeMillis();
         List<WordColumn> cols = new ArrayList<>();
+        SpellEngine.Issue peekIssue = (!kbFocusActive && ctrlPeek) ? pickActiveIssue() : null;
         for (SpellEngine.Issue issue : tracker.currentIssues()) {
             if (issue.suggestions().isEmpty()) continue;
-            if (isActivelyTypingIssue(issue, text, now)) continue;
+            if (isIssueIgnored(issue)) continue;
+            boolean isPinnedFocus = kbFocusActive && issue.start() == kbFocusedIssueStart;
+            if (!isPinnedFocus && isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
 
             int visStart = Math.max(0, issue.start() - displayPos);
@@ -732,8 +801,10 @@ public final class BeeChatBar {
             else if (selfTypeMode) tag = "Abschreiben";
 
             int maxTextW = tag != null ? (font.width(tag) + (hasRuleHint ? 14 : 0)) : 0;
+            boolean needsBadgePad = !selfTypeMode && (isPinnedFocus || (peekIssue != null && issue.start() == peekIssue.start()));
+            int numPad = needsBadgePad ? (isPinnedFocus ? 16 : 11) : 0;
             for (SpellEngine.Suggestion s : sugs) {
-                maxTextW = Math.max(maxTextW, font.width(s.word()));
+                maxTextW = Math.max(maxTextW, font.width(s.word()) + numPad);
             }
             int colW = Math.max(38, maxTextW + 16);
             int headerH = (tag != null) ? (hasRuleHint ? 13 : 11) : 0;
@@ -747,16 +818,24 @@ public final class BeeChatBar {
         int gap = 5;
 
         // 1. Placement-aware selection when > 3 misspelled words are visible:
-        // Always include the word closest to the cursor, then pick up to 2 more balancing cursor proximity
-        // AND clean horizontal fit (so well-spaced words like "heuser ... wil ... hols" win over 3 cramped ones!).
+        // Pin keyboard-focused column first (if active), then pick cursor-closest + up to 2 well-spaced companions.
         if (cols.size() > 3) {
             int cursor = input.getCursorPosition();
             List<WordColumn> remaining = new ArrayList<>(cols);
             List<WordColumn> selected = new ArrayList<>(3);
 
-            // Always pick cursor-closest word first
-            remaining.sort(Comparator.comparingInt(c -> cursorDistance(cursor, c.issue)));
-            selected.add(remaining.remove(0));
+            if (kbFocusActive) {
+                for (int i = 0; i < remaining.size(); i++) {
+                    if (remaining.get(i).issue.start() == kbFocusedIssueStart) {
+                        selected.add(remaining.remove(i));
+                        break;
+                    }
+                }
+            }
+            if (selected.isEmpty() && !remaining.isEmpty()) {
+                remaining.sort(Comparator.comparingInt(c -> cursorDistance(cursor, c.issue)));
+                selected.add(remaining.remove(0));
+            }
 
             while (selected.size() < 3 && !remaining.isEmpty()) {
                 WordColumn bestCand = null;
@@ -836,7 +915,11 @@ public final class BeeChatBar {
                 }
             }
             while (cols.size() > 1 && cols.get(0).x < minX) {
-                cols.remove(0);
+                if (kbFocusActive && cols.get(0).issue.start() == kbFocusedIssueStart) {
+                    cols.remove(cols.size() - 1);
+                } else {
+                    cols.remove(0);
+                }
             }
             if (!cols.isEmpty() && cols.get(0).x < minX) {
                 cols.get(0).x = minX;
@@ -875,6 +958,7 @@ public final class BeeChatBar {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!ModConfig.get().enabled) return false;
+        kbFocusActive = false;
 
         if (button == InputConstants.MOUSE_BUTTON_LEFT && bannerHelpBtnW > 0
             && mouseX >= bannerHelpBtnX && mouseX <= bannerHelpBtnX + bannerHelpBtnW
@@ -917,6 +1001,17 @@ public final class BeeChatBar {
                 return true;
             }
         }
+
+        // Opt-in Pro Quick-Remember via right-click on a suggestion column (default OFF for children!)
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && ModConfig.get().quickRememberInChat && !ModConfig.get().selfTypeMode) {
+            for (WordColumn col : lastRenderedColumns) {
+                if (mouseX >= col.x && mouseX <= col.x + col.w && mouseY >= col.topY && mouseY <= col.topY + col.h) {
+                    tryQuickRememberIssue(col.issue);
+                    return true;
+                }
+            }
+        }
+
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
 
         for (RuleHelpRect rh : ruleHelpRects) {
@@ -940,24 +1035,152 @@ public final class BeeChatBar {
         return false;
     }
 
+    /**
+     * Swallows the follow-up GLFW {@code charTyped} callback right after focus-mode consumes a plain
+     * {@code 1 / 2 / 3} digit key so no stray digit is ever inserted into the chat EditBox.
+     */
+    public boolean charTyped(int codepoint) {
+        if (suppressNextCharCodepoint >= 0 && codepoint == suppressNextCharCodepoint
+                && System.currentTimeMillis() <= suppressNextCharUntilMs) {
+            suppressNextCharCodepoint = -1;
+            return true;
+        }
+        return false;
+    }
+
     public boolean keyPressed(int keyCode, int modifiers) {
-        if (!ModConfig.get().enabled || ModConfig.get().selfTypeMode) return false;
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled) return false;
         String text = input.getValue();
-        // Kid-friendly 1-key Tab shortcut: accepts #1 suggestion ONLY when the popup is visibly shown at the cursor
-        // (never steals /command completion or mid-word player-name Tab-completion!)
-        if (keyCode == InputConstants.KEY_TAB && text != null && !text.startsWith("/")) {
-            SpellEngine.Issue active = pickActiveIssue();
-            if (active != null && !active.suggestions().isEmpty()
-                && !isActivelyTypingIssue(active, text, System.currentTimeMillis())) {
-                int cursor = input.getCursorPosition();
-                if (cursor >= active.start() && cursor <= active.end() + 1) {
-                    applySuggestion(active, active.suggestions().get(0));
+
+        // 1. Local 1-step Undo (Ctrl+Z / macOS Cmd+Z) — restores text, cursor, and undoes Quick-Remember!
+        if (!cfg.selfTypeMode && BeeShortcutKeys.isUndoKey(keyCode, modifiers) && !undoStack.isEmpty()) {
+            performUndo();
+            return true;
+        }
+
+        // 2. Opt-in Quick-Remember (Ctrl + +) — default OFF for kids, strictly guarded by canQuickRememberIssue!
+        if (!cfg.selfTypeMode && cfg.quickRememberInChat && BeeShortcutKeys.isQuickRememberKey(keyCode, modifiers)) {
+            SpellEngine.Issue target = pickKeyboardTargetIssue(text);
+            if (target != null) {
+                tryQuickRememberIssue(target);
+                return true;
+            }
+            return false;
+        }
+
+        // 3. Primary surgical Quick-Fix: Ctrl+Tab (universal) / Ctrl+Space / Ctrl+.
+        // Bare Tab stays 100% Minecraft's own; Ctrl+Enter is intentionally NEVER bound!
+        if (BeeShortcutKeys.isQuickFixKey(keyCode, modifiers)) {
+            boolean alwaysConsume = (keyCode == InputConstants.KEY_TAB);
+            if (cfg.selfTypeMode) {
+                if (!lastRenderedColumns.isEmpty() || capsConvertBtnW > 0 || spamBtnW > 0) {
+                    this.selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+                    this.selfTypeNudgeUntilMs = System.currentTimeMillis() + 2400L;
                     return true;
+                }
+                return alwaysConsume;
+            }
+            return handleQuickFixShortcut(text, alwaysConsume);
+        }
+
+        // 4. Explicit Power-User Batch Fix: Ctrl+Shift+Tab / Ctrl+Shift+Space
+        if (BeeShortcutKeys.isBatchFixKey(keyCode, modifiers)) {
+            boolean alwaysConsume = (keyCode == InputConstants.KEY_TAB);
+            if (cfg.selfTypeMode) {
+                if (!lastRenderedColumns.isEmpty()) {
+                    this.selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+                    this.selfTypeNudgeUntilMs = System.currentTimeMillis() + 2400L;
+                    return true;
+                }
+                return alwaysConsume;
+            }
+            return handleBatchFixShortcut(text, alwaysConsume);
+        }
+
+        // 5. Direct suggestion pick anywhere in the sentence: Ctrl+1 / Ctrl+2 / Ctrl+3
+        if (!cfg.selfTypeMode) {
+            int ctrlNum = BeeShortcutKeys.ctrlNumberIndex(keyCode, modifiers);
+            if (ctrlNum >= 0) {
+                SpellEngine.Issue target = pickKeyboardTargetIssue(text);
+                if (target != null && ctrlNum < target.suggestions().size()) {
+                    kbFocusActive = false;
+                    applySuggestion(target, target.suggestions().get(ctrlNum));
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // 6. Keyboard-focus mode (entered explicitly via Quick-Fix on an ambiguous 2-3 suggestion word)
+        if (!cfg.selfTypeMode && kbFocusActive) {
+            List<WordColumn> cols = lastRenderedColumns;
+            int colIdx = findFocusedColumnIndex(cols);
+            if (colIdx < 0) {
+                kbFocusActive = false;
+            } else {
+                WordColumn col = cols.get(colIdx);
+                int sugCount = col.suggestions.size();
+                if (keyCode == InputConstants.KEY_ESCAPE) {
+                    kbFocusActive = false;
+                    return true; // Only dismiss focus; keep chat open!
+                }
+                if (keyCode == InputConstants.KEY_UP) {
+                    // Bottom-up rows (#1 at bottom -> #3 at top), clamped cleanly without confusing wrap-around
+                    if (kbFocusedSugIdx < sugCount - 1) kbFocusedSugIdx++;
+                    return true;
+                }
+                if (keyCode == InputConstants.KEY_DOWN) {
+                    if (kbFocusedSugIdx > 0) kbFocusedSugIdx--;
+                    return true;
+                }
+                if (keyCode == InputConstants.KEY_LEFT && cols.size() > 1) {
+                    int nextCol = (colIdx - 1 + cols.size()) % cols.size();
+                    kbFocusedIssueStart = cols.get(nextCol).issue.start();
+                    kbFocusedSugIdx = 0;
+                    return true;
+                }
+                if (keyCode == InputConstants.KEY_RIGHT && cols.size() > 1) {
+                    int nextCol = (colIdx + 1) % cols.size();
+                    kbFocusedIssueStart = cols.get(nextCol).issue.start();
+                    kbFocusedSugIdx = 0;
+                    return true;
+                }
+                if (keyCode == InputConstants.KEY_DELETE) {
+                    if (cfg.quickRememberInChat && BeeShortcutKeys.isShift(modifiers)) {
+                        tryQuickRememberIssue(col.issue);
+                        kbFocusActive = false;
+                        return true;
+                    }
+                    ignoreIssueForCurrentMessage(col.issue, cols, colIdx);
+                    return true;
+                }
+                int plainNum = BeeShortcutKeys.plainNumberIndex(keyCode, modifiers);
+                if (plainNum >= 0 && plainNum < sugCount) {
+                    suppressNextCharCodepoint = '1' + plainNum;
+                    suppressNextCharUntilMs = System.currentTimeMillis() + 140L;
+                    kbFocusActive = false;
+                    applySuggestion(col.issue, col.suggestions.get(plainNum));
+                    return true;
+                }
+                if (BeeShortcutKeys.hasNoModifiers(modifiers)
+                        && (keyCode == InputConstants.KEY_RETURN
+                            || keyCode == InputConstants.KEY_NUMPADENTER
+                            || keyCode == InputConstants.KEY_TAB)) {
+                    int pickIdx = Math.max(0, Math.min(kbFocusedSugIdx, sugCount - 1));
+                    kbFocusActive = false;
+                    applySuggestion(col.issue, col.suggestions.get(pickIdx));
+                    return true;
+                }
+                // Keep focus alive while holding pure modifier keys (Shift / Ctrl / Alt)
+                if (!BeeShortcutKeys.isPureModifierKey(keyCode)) {
+                    kbFocusActive = false;
                 }
             }
         }
+
+        // 7. Gentle 2x-Enter confirmation pause on direct insults (active in BOTH Normal and selfTypeMode!)
         if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
-            ModConfig cfg = ModConfig.get();
             if (cfg.safeFamilyFriendlyMode() != FamilyFriendlyFilter.FilterMode.OFF) {
                 int bodyStart = TextTokenizer.extractChatBodyStart(text);
                 if (bodyStart >= 0 && bodyStart < text.length()) {
@@ -976,15 +1199,256 @@ public final class BeeChatBar {
             }
             return false;
         }
-        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
-        if (ctrl && keyCode == InputConstants.KEY_PERIOD) {
-            SpellEngine.Issue active = pickActiveIssue();
-            if (active != null && !active.suggestions().isEmpty()) {
-                applySuggestion(active, active.suggestions().get(0));
-                return true;
+        return false;
+    }
+
+    private boolean isIssueIgnored(SpellEngine.Issue issue) {
+        return issue != null && issue.typed() != null
+            && ignoredIssuesInCurrentMessage.contains(issue.typed().toLowerCase(Locale.GERMAN));
+    }
+
+    private void ignoreIssueForCurrentMessage(SpellEngine.Issue issue, List<WordColumn> cols, int colIdx) {
+        if (issue == null || issue.typed() == null) {
+            kbFocusActive = false;
+            return;
+        }
+        ignoredIssuesInCurrentMessage.add(issue.typed().toLowerCase(Locale.GERMAN));
+        showPraise("Übersprungen: „" + issue.typed() + "“");
+        // Advance to next visible column if any, otherwise exit focus cleanly
+        if (cols != null && cols.size() > 1) {
+            int nextIdx = (colIdx + 1) % cols.size();
+            SpellEngine.Issue nextIss = cols.get(nextIdx).issue;
+            if (!isIssueIgnored(nextIss)) {
+                kbFocusedIssueStart = nextIss.start();
+                kbFocusedSugIdx = 0;
+                return;
             }
         }
-        return false;
+        kbFocusActive = false;
+    }
+
+    private void tryQuickRememberIssue(SpellEngine.Issue issue) {
+        if (issue == null || issue.typed() == null || issue.typed().isBlank()) return;
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        String word = issue.typed().trim();
+        if (!engine.canQuickRememberIssue(issue)) {
+            showPraise("Lieber in „Wörter & Namen“ prüfen");
+            return;
+        }
+        if (CustomWordsStore.addWord(word)) {
+            engine.addCustomWords(List.of(word));
+            pushUndo(new UndoEntry(input.getValue(), input.getCursorPosition(), List.of(), word));
+            kbFocusActive = false;
+            showPraise("Gemerkt: „" + word + "“ (Strg+Z rückgängig)");
+            playGentleChime(1.2f);
+            tracker.updateImmediately(input.getValue(), engine);
+        } else {
+            showPraise("„" + word + "“ ist schon gemerkt");
+        }
+    }
+
+    private void pushUndo(UndoEntry entry) {
+        undoStack.push(entry);
+        while (undoStack.size() > MAX_UNDO_ENTRIES) {
+            undoStack.removeLast();
+        }
+    }
+
+    private void performUndo() {
+        if (undoStack.isEmpty()) return;
+        UndoEntry entry = undoStack.pop();
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        kbFocusActive = false;
+        lastActiveIssue = null;
+
+        if (entry.rememberedWordToRemove() != null) {
+            String removed = entry.rememberedWordToRemove();
+            CustomWordsStore.removeWord(removed);
+            engine.removeCustomWord(removed);
+            showPraise("Wieder entfernt: „" + removed + "“");
+            tracker.updateImmediately(input.getValue(), engine);
+            return;
+        }
+
+        for (String w : entry.ignoredWordsToAdd()) {
+            if (w != null && !w.isBlank()) {
+                ignoredIssuesInCurrentMessage.add(w.toLowerCase(Locale.GERMAN));
+            }
+        }
+        input.setValue(entry.prevText());
+        int clamped = Math.max(0, Math.min(entry.prevText().length(), entry.prevCursor()));
+        input.setCursorPosition(clamped);
+        input.setHighlightPos(clamped);
+        showPraise("Rückgängig gemacht");
+        tracker.updateImmediately(entry.prevText(), engine);
+    }
+
+    private boolean handleQuickFixShortcut(String text, boolean alwaysConsume) {
+        if (text == null || text.isBlank()) return alwaysConsume;
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return alwaysConsume;
+
+        // If already in keyboard-focus mode, confirm the highlighted suggestion and exit focus cleanly (no auto-trap!)
+        if (kbFocusActive) {
+            int colIdx = findFocusedColumnIndex(lastRenderedColumns);
+            if (colIdx >= 0) {
+                WordColumn col = lastRenderedColumns.get(colIdx);
+                int pickIdx = Math.max(0, Math.min(kbFocusedSugIdx, col.suggestions.size() - 1));
+                kbFocusActive = false;
+                applySuggestion(col.issue, col.suggestions.get(pickIdx));
+                return true;
+            }
+            kbFocusActive = false;
+        }
+
+        // Priority 1: Visible Caps-Lock or Flood banner takes precedence over spelling issues!
+        if (capsConvertBtnW > 0) {
+            fixCapsLockInInput();
+            return true;
+        }
+        if (spamBtnW > 0) {
+            fixFloodInInput();
+            return true;
+        }
+
+        // Priority 2: Surgical single-word Quick-Fix on the cursor-closest non-ignored issue
+        tracker.updateImmediately(text, engine);
+        SpellEngine.Issue target = pickActiveIssue();
+        if (target == null || target.suggestions().isEmpty()) {
+            return alwaysConsume;
+        }
+
+        if (target.suggestions().size() == 1) {
+            applySuggestion(target, target.suggestions().get(0));
+            return true;
+        }
+
+        // 2-3 suggestions -> enter calm keyboard-focus mode on that exact word!
+        kbFocusActive = true;
+        kbFocusedIssueStart = target.start();
+        kbFocusedSugIdx = 0;
+        return true;
+    }
+
+    private boolean handleBatchFixShortcut(String text, boolean alwaysConsume) {
+        if (text == null || text.isBlank()) return alwaysConsume;
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (!engine.isReady()) return alwaysConsume;
+
+        if (capsConvertBtnW > 0) {
+            fixCapsLockInInput();
+            return true;
+        }
+        if (spamBtnW > 0) {
+            fixFloodInInput();
+            return true;
+        }
+
+        tracker.updateImmediately(text, engine);
+        List<SpellEngine.Issue> unambiguous = new ArrayList<>();
+        for (SpellEngine.Issue iss : tracker.currentIssues()) {
+            if (isIssueIgnored(iss)) continue;
+            if (iss.suggestions().size() == 1) {
+                unambiguous.add(iss);
+            }
+        }
+        if (unambiguous.isEmpty()) {
+            return alwaysConsume;
+        }
+        applyAllUnambiguousIssues(unambiguous);
+        return true;
+    }
+
+    private int findFocusedColumnIndex(List<WordColumn> cols) {
+        if (cols == null || cols.isEmpty()) return -1;
+        for (int i = 0; i < cols.size(); i++) {
+            if (cols.get(i).issue.start() == kbFocusedIssueStart) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int findCursorClosestColumnIndex(List<WordColumn> cols) {
+        if (cols == null || cols.isEmpty()) return -1;
+        int cursor = input.getCursorPosition();
+        int bestIdx = 0;
+        int bestDist = Integer.MAX_VALUE;
+        for (int i = 0; i < cols.size(); i++) {
+            int dist = cursorDistance(cursor, cols.get(i).issue);
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
+    }
+
+    private SpellEngine.Issue pickKeyboardTargetIssue(String text) {
+        if (kbFocusActive) {
+            int colIdx = findFocusedColumnIndex(lastRenderedColumns);
+            if (colIdx >= 0) return lastRenderedColumns.get(colIdx).issue;
+        }
+        SpellEngine engine = BuchstabierbieneClient.engine();
+        if (engine.isReady() && text != null && !text.isBlank()) {
+            tracker.updateImmediately(text, engine);
+        }
+        return pickActiveIssue();
+    }
+
+    private void applyAllUnambiguousIssues(List<SpellEngine.Issue> unambiguous) {
+        if (unambiguous.size() == 1) {
+            applySuggestion(unambiguous.get(0), unambiguous.get(0).suggestions().get(0));
+            return;
+        }
+        String text = input.getValue();
+        int origCursor = input.getCursorPosition();
+        int cursor = origCursor;
+        // Sort right-to-left so earlier indices never shift while replacing
+        List<SpellEngine.Issue> sorted = new ArrayList<>(unambiguous);
+        sorted.sort(Comparator.comparingInt(SpellEngine.Issue::start).reversed());
+
+        int applied = 0;
+        List<String> revertedWords = new ArrayList<>();
+        StringBuilder sb = new StringBuilder(text);
+        int lastStart = Integer.MAX_VALUE;
+        for (SpellEngine.Issue issue : sorted) {
+            if (issue.start() < 0 || issue.end() > sb.length() || issue.end() > lastStart) continue;
+            if (!sb.substring(issue.start(), issue.end()).equals(issue.typed())) continue;
+
+            String replacement = issue.suggestions().get(0).word();
+            int delta = replacement.length() - issue.typed().length();
+            sb.replace(issue.start(), issue.end(), replacement);
+            lastStart = issue.start();
+            revertedWords.add(issue.typed());
+
+            if (cursor > issue.end()) {
+                cursor += delta;
+            } else if (cursor >= issue.start()) {
+                cursor = issue.start() + replacement.length();
+            }
+
+            assistedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
+            recordAssistedIssue(issue);
+            BienenHeft.recordImproved(issue.typed(), replacement, false);
+            if (issue.ruleId() != null && !issue.ruleId().isBlank()) {
+                BienenHeft.recordRuleTriggered(issue.ruleId());
+            }
+            applied++;
+        }
+        if (applied == 0) return;
+
+        pushUndo(new UndoEntry(text, origCursor, revertedWords, null));
+        String updated = sb.toString();
+        lastActiveIssue = null;
+        kbFocusActive = false;
+        input.setValue(updated);
+        int clampedCursor = Math.max(0, Math.min(updated.length(), cursor));
+        input.setCursorPosition(clampedCursor);
+        input.setHighlightPos(clampedCursor);
+        showPraise(applied + " Wörter verbessert!");
+        playGentleChime(1.15f);
+        tracker.updateImmediately(updated, BuchstabierbieneClient.engine());
     }
 
     public void onMessageSent(String message) {
@@ -1110,6 +1574,9 @@ public final class BeeChatBar {
     }
 
     private void clearCurrentMessageTracking() {
+        kbFocusActive = false;
+        undoStack.clear();
+        ignoredIssuesInCurrentMessage.clear();
         assistedWordsInCurrentMessage.clear();
         shownSuggestionsInCurrentMessage.clear();
         assistedBasicWordsInCurrentMessage.clear();
@@ -1118,6 +1585,7 @@ public final class BeeChatBar {
     }
 
     private void onTextChanged(String newText, SpellEngine engine) {
+        kbFocusActive = false;
         String prevText = tracker.lastText();
         // Track manual corrections of any visible suggestion in BOTH modes (so fixing a shown suggestion by hand
         // never awards a free chat-mastery star or biases Schreib-Sicherheit), while only adding to the Bienen-Heft
@@ -1165,14 +1633,29 @@ public final class BeeChatBar {
         if (issue.start() < 0 || issue.end() > text.length()) return;
         if (!text.regionMatches(issue.start(), issue.typed(), 0, issue.typed().length())) return;
 
+        int oldCursor = input.getCursorPosition();
         String replacement = suggestion.word();
+        int delta = replacement.length() - issue.typed().length();
+        pushUndo(new UndoEntry(text, oldCursor, List.of(issue.typed()), null));
         String updated = text.substring(0, issue.start()) + replacement + text.substring(issue.end());
         input.setValue(updated);
-        int newCursor = Math.min(updated.length(), issue.start() + replacement.length());
+
+        // Preserve logical cursor position: if cursor was already past the word (e.g. after trailing space or at end
+        // of sentence), keep it there instead of jumping back mid-sentence!
+        int newCursor;
+        if (oldCursor > issue.end()) {
+            newCursor = oldCursor + delta;
+        } else if (oldCursor < issue.start()) {
+            newCursor = oldCursor;
+        } else {
+            newCursor = issue.start() + replacement.length();
+        }
+        newCursor = Math.max(0, Math.min(updated.length(), newCursor));
         input.setCursorPosition(newCursor);
         input.setHighlightPos(newCursor);
 
         lastActiveIssue = null;
+        kbFocusActive = false;
         assistedWordsInCurrentMessage.add(replacement.toLowerCase(Locale.GERMAN));
         recordAssistedIssue(issue);
         boolean alreadyInHeft = BienenHeft.hasWord(replacement);
@@ -1196,6 +1679,7 @@ public final class BeeChatBar {
         int bestDist = Integer.MAX_VALUE;
         for (SpellEngine.Issue issue : issues) {
             if (issue.suggestions().isEmpty()) continue;
+            if (isIssueIgnored(issue)) continue;
             if (cursor >= issue.start() && cursor <= issue.end() + 1) {
                 return issue;
             }
@@ -1243,7 +1727,9 @@ public final class BeeChatBar {
 
         for (SpellEngine.Issue issue : tracker.currentIssues()) {
             if (issue.suggestions().isEmpty()) continue;
-            if (isActivelyTypingIssue(issue, text, now)) continue;
+            if (isIssueIgnored(issue)) continue;
+            if (!(kbFocusActive && issue.start() == kbFocusedIssueStart)
+                    && isActivelyTypingIssue(issue, text, now)) continue;
             if (issue.end() <= displayPos) continue;
             int visStart = Math.max(0, issue.start() - displayPos);
             int visEnd = Math.min(visiblePrefixBase.length(), issue.end() - displayPos);
@@ -1302,6 +1788,7 @@ public final class BeeChatBar {
         if (start < 0 || start >= text.length()) return;
         SpellEngine engine = BuchstabierbieneClient.engine();
         String fixed = getCachedCapsFixed(text, engine);
+        pushUndo(new UndoEntry(text, input.getCursorPosition(), List.of(), null));
         input.setValue(fixed);
         input.setCursorPosition(fixed.length());
         input.setHighlightPos(fixed.length());
@@ -1326,6 +1813,7 @@ public final class BeeChatBar {
         String text = input.getValue();
         SpellEngine engine = BuchstabierbieneClient.engine();
         String fixed = getCachedFloodFixed(text, engine);
+        pushUndo(new UndoEntry(text, input.getCursorPosition(), List.of(), null));
         input.setValue(fixed);
         input.setCursorPosition(fixed.length());
         input.setHighlightPos(fixed.length());

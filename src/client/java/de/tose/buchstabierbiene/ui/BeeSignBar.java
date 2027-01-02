@@ -40,6 +40,8 @@ public final class BeeSignBar {
 
     private String selfTypeNudge = null;
     private long selfTypeNudgeUntilMs = 0L;
+    private int lastUndoLine = -1;
+    private String lastUndoText = null;
 
     private record ChipRect(int x, int y, int w, int h, int lineIndex, SpellEngine.Issue issue, SpellEngine.Suggestion suggestion) {
         boolean contains(double mx, double my) {
@@ -190,6 +192,7 @@ public final class BeeSignBar {
         if (active == null || targetLine < 0) return;
 
         List<SpellEngine.Suggestion> sugs = active.suggestions();
+        boolean ctrlPeek = !cfg.selfTypeMode && BeeShortcutKeys.isControlPeekHeld();
         String linePrefix = (targetLine != activeLine) ? ("Zeile " + (targetLine + 1) + ": ") : "";
         String srcWord = linePrefix + active.typed();
         String arrow = " → ";
@@ -197,16 +200,17 @@ public final class BeeSignBar {
         int srcW = font.width(srcWord);
         int arrowW = font.width(arrow);
         int selfW = cfg.selfTypeMode ? font.width(selfTag) : 0;
+        int numPad = ctrlPeek ? 9 : 0;
         int totalW = 24 + srcW + arrowW + 2 + selfW;
         int[] chipWidths = new int[sugs.size()];
         for (int i = 0; i < sugs.size(); i++) {
-            chipWidths[i] = font.width(sugs.get(i).word()) + 12;
+            chipWidths[i] = font.width(sugs.get(i).word()) + 12 + numPad;
             totalW += chipWidths[i] + 4;
         }
         totalW += 4;
 
         int bx = Math.max(4, (screenWidth - totalW) / 2);
-        HoneyUi.drawRoundedBox(g, bx, barY, totalW, 22, BAR_BG, cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER);
+        HoneyUi.drawRoundedBox(g, bx, barY, totalW, 22, BAR_BG, cfg.selfTypeMode ? COPY_CARD_BORDER : (ctrlPeek ? TEXT_CHANGED : BAR_BORDER));
         BeeSprite.drawBee(g, bx + 5, barY + 6, 1, false);
         g.text(font, srcWord, bx + 24, barY + 7, 0xFFE2D3B8, false);
         g.text(font, arrow, bx + 24 + srcW, barY + 7, cfg.selfTypeMode ? COPY_CARD_BORDER : BAR_BORDER, false);
@@ -223,6 +227,10 @@ public final class BeeSignBar {
             HoneyUi.drawRoundedBox(g, cx, cy, cw, ch, bg, border);
 
             int tx = cx + 6;
+            if (ctrlPeek) {
+                g.text(font, Integer.toString(i + 1), cx + 4, cy + 4, hovered ? TEXT_CHANGED : 0xFFD6B982, false);
+                tx += 9;
+            }
             for (WordDiff.Segment seg : sug.diff()) {
                 g.text(font, seg.text(), tx, cy + 4, seg.changed() ? TEXT_CHANGED : TEXT_NORMAL, false);
                 tx += font.width(seg.text());
@@ -248,32 +256,78 @@ public final class BeeSignBar {
 
         for (ChipRect chip : chips) {
             if (chip.contains(mouseX, mouseY)) {
-                if (cfg.selfTypeMode) {
-                    selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
-                    selfTypeNudgeUntilMs = System.currentTimeMillis() + 2000L;
-                    return true;
-                }
-                int idx = chip.lineIndex;
-                if (idx < 0 || idx >= messages.length) return false;
-                String currentLine = messages[idx] == null ? "" : messages[idx];
-                int start = chip.issue.start();
-                int end = chip.issue.end();
-                if (start < 0 || end > currentLine.length()
-                        || !currentLine.regionMatches(start, chip.issue.typed(), 0, chip.issue.typed().length())) {
-                    return false;
-                }
-                String updated = currentLine.substring(0, start) + chip.suggestion.word() + currentLine.substring(end);
-                lineSetter.accept(idx, updated);
-                BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), false);
-                if (cfg.playSounds && Minecraft.getInstance().getSoundManager() != null) {
-                    Minecraft.getInstance().getSoundManager().play(
-                        SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
-                    );
-                }
-                trackers[idx].updateImmediately(updated, BuchstabierbieneClient.engine());
-                return true;
+                return applyChip(chip, messages, lineSetter, cfg);
             }
         }
         return false;
+    }
+
+    public boolean keyPressed(int keyCode, int modifiers, int activeLine, String[] messages, BiConsumer<Integer, String> lineSetter) {
+        ModConfig cfg = ModConfig.get();
+        if (!cfg.enabled || !cfg.enableSigns || messages == null) return false;
+
+        if (!cfg.selfTypeMode && BeeShortcutKeys.isUndoKey(keyCode, modifiers)
+                && lastUndoLine >= 0 && lastUndoLine < messages.length && lastUndoText != null) {
+            int idx = lastUndoLine;
+            String prev = lastUndoText;
+            lastUndoLine = -1;
+            lastUndoText = null;
+            lineSetter.accept(idx, prev);
+            trackers[idx].updateImmediately(prev, BuchstabierbieneClient.engine());
+            return true;
+        }
+
+        int pickIdx = -1;
+        boolean alwaysConsume = false;
+        if (BeeShortcutKeys.isQuickFixKey(keyCode, modifiers)) {
+            pickIdx = 0;
+            alwaysConsume = (keyCode == InputConstants.KEY_TAB);
+        } else {
+            pickIdx = BeeShortcutKeys.ctrlNumberIndex(keyCode, modifiers);
+        }
+        if (pickIdx < 0) return false;
+
+        if (cfg.selfTypeMode) {
+            if (!chips.isEmpty()) {
+                selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+                selfTypeNudgeUntilMs = System.currentTimeMillis() + 2000L;
+                return true;
+            }
+            return alwaysConsume;
+        }
+
+        if (pickIdx < chips.size()) {
+            return applyChip(chips.get(pickIdx), messages, lineSetter, cfg);
+        }
+        return alwaysConsume;
+    }
+
+    private boolean applyChip(ChipRect chip, String[] messages, BiConsumer<Integer, String> lineSetter, ModConfig cfg) {
+        if (cfg.selfTypeMode) {
+            selfTypeNudge = "Tippe es selbst ab — du schaffst das!";
+            selfTypeNudgeUntilMs = System.currentTimeMillis() + 2000L;
+            return true;
+        }
+        int idx = chip.lineIndex;
+        if (idx < 0 || idx >= messages.length) return false;
+        String currentLine = messages[idx] == null ? "" : messages[idx];
+        int start = chip.issue.start();
+        int end = chip.issue.end();
+        if (start < 0 || end > currentLine.length()
+                || !currentLine.regionMatches(start, chip.issue.typed(), 0, chip.issue.typed().length())) {
+            return false;
+        }
+        lastUndoLine = idx;
+        lastUndoText = currentLine;
+        String updated = currentLine.substring(0, start) + chip.suggestion.word() + currentLine.substring(end);
+        lineSetter.accept(idx, updated);
+        BienenHeft.recordImproved(chip.issue.typed(), chip.suggestion.word(), false);
+        if (cfg.playSounds && Minecraft.getInstance().getSoundManager() != null) {
+            Minecraft.getInstance().getSoundManager().play(
+                SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15f, 0.14f)
+            );
+        }
+        trackers[idx].updateImmediately(updated, BuchstabierbieneClient.engine());
+        return true;
     }
 }

@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -67,6 +68,14 @@ public abstract class ChatScreenMixin extends Screen {
         if (this.buchstabierbiene$bar != null && this.buchstabierbiene$bar.keyPressed(event.key(), event.modifiers())) {
             cir.setReturnValue(true);
         }
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (this.buchstabierbiene$bar != null && this.buchstabierbiene$bar.charTyped(event.codepoint())) {
+            return true;
+        }
+        return super.charTyped(event);
     }
 
     @Inject(method = "handleChatInput", at = @At("HEAD"))

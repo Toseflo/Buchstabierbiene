@@ -19,7 +19,7 @@ public final class ModConfigScreen extends Screen {
     private int leftX, colW, gapX, fullW, topY, strictY, strictBtnH, strictDescY;
     private int adaptY, adaptH, adaptStatusX, adaptStatusW;
     private boolean confirmResetProfile = false;
-    private HoneyUi.HoneyButton relaxedBtn, normalBtn, strictBtn, adaptiveToggleBtn;
+    private HoneyUi.HoneyButton relaxedBtn, normalBtn, strictBtn, adaptiveToggleBtn, quickRememberBtn;
 
     public ModConfigScreen(Screen parent) {
         super(Component.literal("Buchstabierbiene — Einstellungen"));
@@ -154,18 +154,20 @@ public final class ModConfigScreen extends Screen {
             "Lob-Ton", "Leises Pling beim Verbessern",
             () -> cfg.playSounds, v -> cfg.playSounds = v);
 
-        // Compact 1-line adaptive scaffolding bar ("Mitwachsende Tipps: AN" + warm level label + "Zurücksetzen")
+        // Compact 1-line utility bar: adaptive scaffolding ("Auto-Tipps: AN" + status + "Reset") + opt-in Quick-Remember
         adaptY = startY + gridH + adaptGap;
         int adaptGapX = 4;
-        int toggleW = Math.min(168, (int) Math.round(fullW * 0.38));
-        int resetW = Math.min(92, (int) Math.round(fullW * 0.21));
+        int toggleW = Math.min(104, (int) Math.round(fullW * 0.23));
+        int resetW = Math.min(62, (int) Math.round(fullW * 0.14));
+        int rememberW = Math.min(148, (int) Math.round(fullW * 0.33));
         adaptStatusX = leftX + toggleW + adaptGapX;
-        adaptStatusW = Math.max(60, fullW - toggleW - resetW - adaptGapX * 2);
+        adaptStatusW = Math.max(54, fullW - toggleW - resetW - rememberW - adaptGapX * 3);
         int resetX = adaptStatusX + adaptStatusW + adaptGapX;
+        int rememberX = resetX + resetW + adaptGapX;
 
         adaptiveToggleBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
             leftX, adaptY, toggleW, adaptH,
-            Component.literal("Mitwachsende Tipps: " + (cfg.adaptiveScaffolding ? "AN" : "AUS")),
+            Component.literal("Auto-Tipps: " + (cfg.adaptiveScaffolding ? "AN" : "AUS")),
             cfg.adaptiveScaffolding ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
             () -> {
                 boolean next = !cfg.adaptiveScaffolding;
@@ -178,7 +180,7 @@ public final class ModConfigScreen extends Screen {
 
         this.addRenderableWidget(new HoneyUi.HoneyButton(
             resetX, adaptY, resetW, adaptH,
-            Component.literal(confirmResetProfile ? "Wirklich?" : "Zurücksetzen"),
+            Component.literal(confirmResetProfile ? "Wirklich?" : "Reset"),
             confirmResetProfile ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
             () -> {
                 if (!confirmResetProfile) {
@@ -190,6 +192,17 @@ public final class ModConfigScreen extends Screen {
                     BuchstabierbieneClient.engine().setScaffoldingLevel(LearnerProfileStore.levelNumber());
                     this.rebuildWidgets();
                 }
+            }
+        ));
+
+        quickRememberBtn = this.addRenderableWidget(new HoneyUi.HoneyButton(
+            rememberX, adaptY, rememberW, adaptH,
+            Component.literal("Schnell-Merken: " + (cfg.quickRememberInChat ? "AN" : "AUS")),
+            cfg.quickRememberInChat ? HoneyUi.ButtonStyle.PRIMARY : HoneyUi.ButtonStyle.SECONDARY,
+            () -> {
+                cfg.quickRememberInChat = !cfg.quickRememberInChat;
+                confirmResetProfile = false;
+                this.rebuildWidgets();
             }
         ));
 
@@ -293,11 +306,18 @@ public final class ModConfigScreen extends Screen {
             graphics.centeredText(this.font, fitStatus, adaptStatusX + adaptStatusW / 2, adaptY + (adaptH - 8) / 2, HoneyUi.TEXT_SUBTITLE);
         }
 
-        // Crisp hover explanation above the adaptive scaffolding toggle
+        // Crisp hover explanation above the adaptive scaffolding or quick-remember toggles
         if (adaptiveToggleBtn != null && adaptiveToggleBtn.isHovered()) {
             String tip = this.font.plainSubstrByWidth("Passt Sprachregeln automatisch an dein Schreib-Tempo an", Math.max(80, fullW - 12));
             int tw = this.font.width(tip) + 12;
             int tx = Math.max(leftX, Math.min(leftX + fullW - tw, leftX));
+            int ty = Math.max(4, adaptY - 19);
+            HoneyUi.drawRoundedBox(graphics, tx, ty, tw, 17, HoneyUi.BAR_BG, HoneyUi.BORDER_HONEY);
+            graphics.text(this.font, tip, tx + 6, ty + 5, HoneyUi.TEXT_GOLD, false);
+        } else if (quickRememberBtn != null && quickRememberBtn.isHovered()) {
+            String tip = this.font.plainSubstrByWidth("Profi-Option (Standard AUS für Kinder): Rechtsklick / Strg++ merkt Wörter im Chat", Math.max(80, fullW - 12));
+            int tw = this.font.width(tip) + 12;
+            int tx = Math.max(leftX, leftX + fullW - tw);
             int ty = Math.max(4, adaptY - 19);
             HoneyUi.drawRoundedBox(graphics, tx, ty, tw, 17, HoneyUi.BAR_BG, HoneyUi.BORDER_HONEY);
             graphics.text(this.font, tip, tx + 6, ty + 5, HoneyUi.TEXT_GOLD, false);
